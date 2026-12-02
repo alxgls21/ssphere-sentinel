@@ -115,6 +115,7 @@ describe('the form', () => {
     expect(field('Name')).toHaveAttribute('aria-invalid', 'true')
     expect(createServer).not.toHaveBeenCalled()
     expect(shell.announce).toHaveBeenCalledWith('Some values are not valid.')
+    await waitFor(() => expect(screen.getByRole('alert').parentElement).toHaveFocus())
     await user.type(field('Name'), 'w')
     expect(screen.queryByRole('alert')).toBeNull()
   })
