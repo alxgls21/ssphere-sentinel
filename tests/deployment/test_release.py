@@ -158,11 +158,19 @@ class ReleaseWorkflowTests(unittest.TestCase):
             self.assertNotIn("if", job)
             self.assertNotIn("continue-on-error", job)
 
-    def test_ci_runs_in_full_on_the_tagged_commit(self):
+    def test_ci_runs_on_the_tagged_commit_with_extended_rehearsals_available_manually(self):
         self.assertEqual(self.jobs["ci"]["uses"], "./.github/workflows/ci.yml")
         ci = load_yaml(self, (ROOT / ".github" / "workflows" / "ci.yml").read_text())
         self.assertIn("workflow_call", ci[True])
-        self.assertNotIn("inputs", ci[True]["workflow_call"] or {})
+        self.assertIn("workflow_dispatch", ci[True])
+        self.assertEqual(
+            ci["jobs"]["deployment"]["if"],
+            "startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'",
+        )
+        for job in ("first-run", "compose-compatibility", "separate-roles", "database-upgrade"):
+            with self.subTest(job=job):
+                self.assertEqual(ci["jobs"][job]["if"], "github.event_name == 'workflow_dispatch'")
+        self.assertIn("!startsWith(github.ref, 'refs/tags/')", ci["jobs"]["postgres"]["if"])
 
     def test_each_job_may_do_only_its_own_part(self):
         expected = {

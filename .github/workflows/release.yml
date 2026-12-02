@@ -1,6 +1,6 @@
 name: Release
 
-# A version tag on main (vX.Y.Z, or vX.Y.Z-rc.N for a pre-release): every check of CI on the tagged commit,
+# A version tag on main (vX.Y.Z, or vX.Y.Z-rc.N for a pre-release): core CI and the stack smoke test on the tagged commit,
 # the server and proxy images on the GitHub Container Registry, the installation bundle tested as a server
 # runs it (on a clean runner, from the images, without a checkout or a build), then the GitHub Release.
 # Each job starts only when the ones before it passed: no release points at an untested image.

@@ -1,4 +1,4 @@
-ρει# Standalone host agent distribution (ssphere-sentinel-agent).
+# Standalone host agent distribution (ssphere-sentinel-agent).
 #
 # The agent lives in this directory as the importable package ``agent`` and is
 # packaged on its own so monitored hosts never install Django, Gunicorn or a

@@ -382,8 +382,8 @@ for deployment warnings that must not be relaxed for convenience.
 
 ## Support policy
 
-What is supported is what CI tests: on every push, and for a release also in Docker (the image, the
-Compose versions below, updates and the PostgreSQL upgrade):
+The support matrix below is covered by branch CI, the release smoke test, and
+the extended Docker and PostgreSQL rehearsals available through manual CI.
 
 | Part | Supported | Why |
 | --- | --- | --- |
@@ -400,8 +400,9 @@ Anything else may work, and is not tested.
 A release is a tag `vX.Y.Z` (or `vX.Y.Z-rc.N` for a pre-release) on `main`,
 after the version in `pyproject.toml` and `agent/__init__.py` has been set to
 `X.Y.Z` in a commit. Pushing the tag starts
-[`.github/workflows/release.yml`](.github/workflows/release.yml): the whole CI
-on the tagged commit, then the server and proxy images on the GitHub Container
+[`.github/workflows/release.yml`](.github/workflows/release.yml). It runs core CI
+and the Compose stack and systemd agent smoke test on the tagged commit, then builds
+the server and proxy images on the GitHub Container
 Registry (linux/amd64, with an SBOM and a provenance attestation), then the
 installation bundle installed by the release's own `scripts/install.sh` on a
 clean runner and checked, and only then the GitHub Release with the bundle,
@@ -410,6 +411,10 @@ release also moves the images' `X.Y` and `latest` tags; a pre-release does not.
 A release that fails part-way publishes no release and moves no tag (images
 it already pushed keep only their version tag): fix the cause and tag the next
 patch version.
+
+Use **Actions → CI → Run workflow** to run the extended rehearsals for first
+installation, Compose compatibility and rollback, separate database logins,
+and PostgreSQL 16 to 18 upgrades.
 
 The first release creates the two packages on GitHub as private: make them
 public once, in each package's settings (*Package settings → Change
