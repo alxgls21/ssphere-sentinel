@@ -1,3 +1,4 @@
+import { announcer, shellState as state } from '@/test/queries'
 import { act, fireEvent, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useShell } from '@/app/shell'
@@ -38,9 +39,7 @@ function Probe() {
   )
 }
 
-const state = () => JSON.parse(screen.getByLabelText('state').textContent ?? '{}')
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
-const announcer = () => screen.getByRole('status', { name: 'Announcements' })
 
 describe('sidebar', () => {
   it('opens as the rail below 1440px and expanded from 1440px up', () => {

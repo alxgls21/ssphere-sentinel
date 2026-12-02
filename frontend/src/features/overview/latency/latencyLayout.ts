@@ -241,7 +241,7 @@ export function placeLimitLabel(
   return scored[0]?.candidate.position ?? 'insideStartTop'
 }
 
-export type LabelAlign = 'left' | 'center' | 'right'
+type LabelAlign = 'left' | 'center' | 'right'
 
 /**
  * How the worst-spike label aligns to its triangle so that it stays inside the

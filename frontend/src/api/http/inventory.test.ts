@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { crudTransport as transport } from './testing'
+import { describe, expect, it } from 'vitest'
 import {
   createInventoryDevice,
   deleteInventoryDevice,
@@ -7,7 +8,6 @@ import {
   parseInventoryDevice,
   updateInventoryDevice,
 } from './inventory'
-import type { Transport } from './transport'
 
 /** The shapes below are what apps/console serves (device_config.py). */
 const agent = {
@@ -46,19 +46,6 @@ const detail = (over: Record<string, unknown> = {}) => ({
   generatedAt: '2026-10-17T10:00:05.000Z',
   item: device(over),
 })
-
-const transport = (answer: unknown) => {
-  const get = vi.fn(async () => answer)
-  const post = vi.fn(async () => answer)
-  const patch = vi.fn(async () => answer)
-  const del = vi.fn(async () => answer)
-  return { get, post, patch, delete: del } as unknown as Transport & {
-    get: typeof get
-    post: typeof post
-    patch: typeof patch
-    delete: typeof del
-  }
-}
 
 describe('the inventory of devices', () => {
   it('lists them with the scope, the search and the filters', async () => {

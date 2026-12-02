@@ -9,7 +9,7 @@ import type {
 } from '@/api/types'
 import type { FieldErrors } from '@/hooks/useSaveForm'
 import { isOneOf, nextListSort, setQueryParam, wholePage } from '@/lib/listQuery'
-import { ADMIN_PAGE_SIZE, tooLong, wholeField } from './adminModel'
+import { adminListRequest, tooLong, wholeField } from './adminModel'
 
 /**
  * What the targets list of Settings asks for, and the form of a target: what is typed, what is
@@ -27,10 +27,10 @@ export interface TargetsQuery {
   page: number
 }
 
-export const DEFAULT_TARGETS_QUERY: TargetsQuery = { q: '', sort: 'name', dir: 'asc', page: 1 }
-export const TARGETS_SORT_KEYS: readonly TargetsSortKey[] = ['name', 'status']
+const DEFAULT_TARGETS_QUERY: TargetsQuery = { q: '', sort: 'name', dir: 'asc', page: 1 }
+const TARGETS_SORT_KEYS: readonly TargetsSortKey[] = ['name', 'status']
 export const TARGETS_SORT_LABEL: Record<TargetsSortKey, string> = { name: 'Name', status: 'State' }
-export const TARGETS_FIRST_DIR: Record<TargetsSortKey, SortDirection> = {
+const TARGETS_FIRST_DIR: Record<TargetsSortKey, SortDirection> = {
   name: 'asc',
   status: 'desc',
 }
@@ -61,16 +61,9 @@ export const nextTargetsSort = (
   key: TargetsSortKey,
 ): Pick<TargetsQuery, 'sort' | 'dir'> => nextListSort(query, key, TARGETS_FIRST_DIR)
 
-/** The list is the Network list's, unscoped: every target the account may see, by name or state. */
-export const targetsRequest = (query: TargetsQuery, q: string): TargetListOptions => ({
-  q,
-  sort: query.sort,
-  dir: query.dir,
-  page: query.page,
-  pageSize: ADMIN_PAGE_SIZE,
-})
+export const targetsRequest: (query: TargetsQuery, q: string) => TargetListOptions =
+  adminListRequest
 
-export const PROTOCOLS: readonly TargetProtocol[] = ['icmp', 'tcp']
 export const PROTOCOL_CHOICES: { value: TargetProtocol; label: string }[] = [
   { value: 'icmp', label: 'ICMP (ping)' },
   { value: 'tcp', label: 'TCP (connect to a port)' },
@@ -104,7 +97,7 @@ export interface TargetDraft {
   agentId: string
 }
 
-export type TargetField = keyof TargetDraft
+type TargetField = keyof TargetDraft
 export const TARGET_FIELDS: readonly TargetField[] = [
   'name',
   'address',

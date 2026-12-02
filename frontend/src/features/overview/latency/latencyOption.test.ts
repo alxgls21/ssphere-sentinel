@@ -1,3 +1,4 @@
+import { chartColors, chartTokens } from '@/test/charts'
 import { describe, expect, it, vi } from 'vitest'
 import type {
   BarSeriesOption,
@@ -6,7 +7,6 @@ import type {
   LineSeriesOption,
 } from '@/charts/echarts'
 import { isReferenceSeries } from '@/charts/testing/referenceSeries'
-import { CHART_COLOR_TOKENS, type ChartColors, type ChartTokens } from '@/charts/theme'
 import { LATENCY_WARN_MS, LOSS_WARN_PERCENT } from '@/lib/thresholds'
 import { LATENCY_CHART_HEIGHT_PX, LATENCY_GEOMETRY } from './latencyGeometry'
 import { SPIKE_HEADROOM_PX } from './latencyLayout'
@@ -19,10 +19,8 @@ import {
 import { T0, makeSeries } from './testSeries'
 
 /** Every token is a marker string, so an assertion shows exactly which token a mark is wired to. */
-const colors = Object.fromEntries(
-  Object.keys(CHART_COLOR_TOKENS).map((name) => [name, `token:${name}`]),
-) as ChartColors
-const tokens: ChartTokens = { colors, fontFamily: 'mono', scale: 1 }
+const colors = chartColors()
+const tokens = chartTokens(colors)
 
 function build(overrides: Partial<LatencyOptionInput> = {}): ChartOption {
   return buildLatencyOption({

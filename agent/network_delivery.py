@@ -3,13 +3,19 @@
 from __future__ import annotations
 
 import logging
-import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 from agent.acknowledgement import Acknowledgement, parse_acknowledgement
+from agent.delivery import (
+    BATCH_BACKOFF_BASE_SECONDS as BATCH_BACKOFF_BASE_SECONDS,
+    BATCH_BACKOFF_MAX_SECONDS as BATCH_BACKOFF_MAX_SECONDS,
+    MAX_LOGGED_DROPS,
+    BatchBackoff,
+    rejection_detail,
+)
 from agent.errors import safe_text
 from agent.measurement_queue import MeasurementQueue, QueueError
 from agent.network import NETWORK_PAYLOAD_VERSION
@@ -18,9 +24,6 @@ logger = logging.getLogger("sentinel_agent")
 
 # Must not exceed the server's MAX_MEASUREMENTS_PER_REPORT.
 MAX_BATCH_SIZE = 100
-BATCH_BACKOFF_BASE_SECONDS = 30.0
-BATCH_BACKOFF_MAX_SECONDS = 600.0
-MAX_LOGGED_DROPS = 5
 
 
 @dataclass(frozen=True)
@@ -53,15 +56,11 @@ class NetworkDelivery:
     ) -> None:
         self.queue = queue
         self.batch_size = max(1, min(batch_size, MAX_BATCH_SIZE))
-        self._time_fn = time_fn
-        self._lock = threading.Lock()
-        self._consecutive_failures = 0
-        self._backoff_until = 0.0
+        self._backoff = BatchBackoff(time_fn)
 
     @property
     def backoff_remaining(self) -> float:
-        with self._lock:
-            return max(0.0, self._backoff_until - self._time_fn())
+        return self._backoff.remaining
 
     def prepare_batch(self) -> DeliveryBatch:
         if self.backoff_remaining > 0:
@@ -87,9 +86,7 @@ class NetworkDelivery:
             self._back_off(ack.batch_failure or "ambiguous response", len(batch.measurements))
             return ack
 
-        with self._lock:
-            self._consecutive_failures = 0
-            self._backoff_until = 0.0
+        self._backoff.reset()
 
         _log_permanent_rejections(ack.permanent)
         if ack.unresolved:
@@ -106,15 +103,7 @@ class NetworkDelivery:
         return ack
 
     def _back_off(self, reason: str, count: int) -> None:
-        with self._lock:
-            self._consecutive_failures += 1
-            # The exponent is capped: after about a week of failures (a server
-            # that never learns SNMP, say) 2 ** n no longer fits a float.
-            delay = min(
-                BATCH_BACKOFF_BASE_SECONDS * (2 ** min(self._consecutive_failures - 1, 16)),
-                BATCH_BACKOFF_MAX_SECONDS,
-            )
-            self._backoff_until = self._time_fn() + delay
+        delay = self._backoff.record_failure()
         logger.warning(
             "Network batch of %d measurement(s) not acknowledged (%s); "
             "kept queued, next attempt in %ds",
@@ -135,5 +124,5 @@ def _log_permanent_rejections(permanent: dict[str, str]) -> None:
         logger.warning(
             "Rejected measurement %s: %s",
             measurement_id,
-            "".join(ch if ch.isprintable() else " " for ch in reason)[:200] or "-",
+            rejection_detail(reason),
         )

@@ -151,7 +151,7 @@ export function parseTargetDetail(raw: unknown): TargetDetail {
   }
 }
 
-export function parseTargetDeleted(raw: unknown): TargetDeleted {
+function parseTargetDeleted(raw: unknown): TargetDeleted {
   const row = record(raw)
   const deleted = record(row.deleted)
   return {
@@ -220,7 +220,7 @@ export function parseTargetSeries(raw: unknown): TargetSeries {
   }
 }
 
-export function parseTargetListSeries(raw: unknown): TargetListSeries {
+function parseTargetListSeries(raw: unknown): TargetListSeries {
   const row = record(raw)
   const t = array(row.t).map(number)
   const column = parallel(t)

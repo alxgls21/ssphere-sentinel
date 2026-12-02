@@ -22,7 +22,7 @@ import type { Transport } from './transport'
  * write carries is named field by field too.
  */
 
-export function parseCustomer(raw: unknown): CustomerRecord {
+function parseCustomer(raw: unknown): CustomerRecord {
   const row = record(raw)
   return {
     id: text(row.id),
@@ -38,7 +38,7 @@ export function parseCustomer(raw: unknown): CustomerRecord {
   }
 }
 
-export function parseSite(raw: unknown): SiteRecord {
+function parseSite(raw: unknown): SiteRecord {
   const row = record(raw)
   return {
     id: text(row.id),
@@ -63,7 +63,7 @@ export function parseCustomerDetail(raw: unknown): CustomerDetail {
   }
 }
 
-export function parseSiteDetail(raw: unknown): SiteDetail {
+function parseSiteDetail(raw: unknown): SiteDetail {
   const row = record(raw)
   return { generatedAt: time(row.generatedAt), item: parseSite(row.item) }
 }

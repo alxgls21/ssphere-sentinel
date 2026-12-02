@@ -1,5 +1,5 @@
+import { testCounts as counts } from '@/test/list'
 import { describe, expect, it } from 'vitest'
-import type { StatusCounts } from '@/api/types'
 import {
   blockBar,
   blockMeter,
@@ -8,15 +8,6 @@ import {
   nonZeroCounts,
   spokenStatus,
 } from './blocks'
-
-const counts = (partial: Partial<StatusCounts>): StatusCounts => ({
-  healthy: 0,
-  warning: 0,
-  critical: 0,
-  unknown: 0,
-  idle: 0,
-  ...partial,
-})
 
 const run = (text: string, char: string) => [...text].filter((c) => c === char).length
 

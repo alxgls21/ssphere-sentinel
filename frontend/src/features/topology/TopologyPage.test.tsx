@@ -1,6 +1,7 @@
+import { LocationOutput as Where } from '@/test/routes'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes, useLocation } from 'react-router'
+import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SentinelApi } from '@/api/client'
 import { ApiError } from '@/api/errors'
@@ -120,11 +121,6 @@ afterEach(() => {
   overrides.restore()
   vi.unstubAllGlobals()
 })
-
-function Where() {
-  const location = useLocation()
-  return <output aria-label="location">{location.pathname + location.search}</output>
-}
 
 const served = (...answers: (Topology | Error)[]) => {
   const getTopology = vi.fn<SentinelApi['getTopology']>(async () => {

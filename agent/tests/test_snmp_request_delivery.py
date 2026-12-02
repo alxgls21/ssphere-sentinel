@@ -8,7 +8,6 @@ holding back the ones behind it; and a failed request never costs a poll.
 """
 
 import json
-import unittest
 import urllib.error
 from unittest.mock import patch
 
@@ -29,9 +28,8 @@ from agent.tests.request_budget_helpers import (
     QUOTE,
     SERVER_LIMIT,
     TELEMETRY,
-    FakeSentinel,
+    HeartbeatRequestTestCase,
     Harness,
-    agent_logs,
     docker_for_request,
     docker_section,
     pad_poll,
@@ -43,14 +41,7 @@ from agent.tests.request_budget_helpers import (
 CONFIG = Config(sentinel_url="https://sentinel.example.com", agent_token="not-a-real-token")
 
 
-class DeliveryTestCase(unittest.TestCase):
-    def setUp(self):
-        self.agent = Harness()
-        self.addCleanup(self.agent.close)
-        self.server = FakeSentinel()
-        self.enterContext(self.server.installed())
-        self.logs = self.enterContext(agent_logs())
-
+class DeliveryTestCase(HeartbeatRequestTestCase):
     def requests(self):
         return [json.loads(body) for body in self.server.bodies]
 
@@ -60,11 +51,6 @@ class DeliveryTestCase(unittest.TestCase):
     def docker_leaving(self, room):
         """A Docker section that leaves ``room`` bytes in a request for polls, next to the telemetry."""
         return docker_for_request([], MAX_REQUEST_BYTES - room)
-
-    def assert_every_request_within_the_limit(self):
-        for body in self.server.bodies:
-            self.assertLessEqual(len(body), MAX_REQUEST_BYTES)
-        self.assertEqual(self.server.refused, 0)
 
 
 class SerializationTests(DeliveryTestCase):

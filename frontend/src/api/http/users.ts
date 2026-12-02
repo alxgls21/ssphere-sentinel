@@ -93,12 +93,12 @@ export function parseAccountList(raw: unknown): AccountList {
   }
 }
 
-export function parseAccountDetail(raw: unknown): AccountDetail {
+function parseAccountDetail(raw: unknown): AccountDetail {
   const row = record(raw)
   return { generatedAt: time(row.generatedAt), item: parseAccount(row.item) }
 }
 
-export function parsePasswordChanged(raw: unknown): PasswordChanged {
+function parsePasswordChanged(raw: unknown): PasswordChanged {
   const row = record(raw)
   return { generatedAt: time(row.generatedAt), changedAt: time(row.changedAt) }
 }

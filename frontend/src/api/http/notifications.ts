@@ -84,7 +84,7 @@ const BLOCKS: readonly ReceivingBlock[] = [
   'no_console_access',
 ]
 
-export function parseUserNotifications(raw: unknown): UserNotifications {
+function parseUserNotifications(raw: unknown): UserNotifications {
   const row = record(raw)
   const email = record(row.email)
   const user = record(row.user)

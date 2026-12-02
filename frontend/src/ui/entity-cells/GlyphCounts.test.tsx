@@ -1,16 +1,7 @@
+import { testCounts as counts } from '@/test/list'
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import type { StatusCounts } from '@/api/types'
 import { GlyphCounts } from './GlyphCounts'
-
-const counts = (over: Partial<StatusCounts>): StatusCounts => ({
-  healthy: 0,
-  warning: 0,
-  critical: 0,
-  unknown: 0,
-  idle: 0,
-  ...over,
-})
 
 /** Each mark with the figure beside it, in drawing order. */
 const figures = (root: HTMLElement) =>

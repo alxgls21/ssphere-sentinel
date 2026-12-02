@@ -1,3 +1,4 @@
+import { fleetStatusButton as bar } from '@/test/queries'
 import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -9,8 +10,6 @@ afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
 })
-
-const bar = () => screen.getByRole('button', { name: /^Fleet status:/ })
 
 describe('VerdictBar', () => {
   it('is one 40px line: glyph, word and how many need attention', () => {

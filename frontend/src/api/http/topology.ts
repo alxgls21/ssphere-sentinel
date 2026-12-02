@@ -47,7 +47,7 @@ const EDGE_KINDS: readonly TopologyEdge['kind'][] = ['probes', 'polls']
 const INCLUDES: readonly TopologyInclude[] = ['containers', 'interfaces']
 
 /** The one synthetic node: what belongs to no site. */
-export const UNASSIGNED_GROUP = 'group:unassigned'
+const UNASSIGNED_GROUP = 'group:unassigned'
 
 /** The kinds a node of each kind may belong to; none for the outermost ones. */
 const PARENT_KINDS: Record<TopologyNodeKind, readonly TopologyNodeKind[]> = {

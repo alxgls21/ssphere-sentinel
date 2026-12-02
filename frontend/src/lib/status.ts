@@ -97,6 +97,11 @@ export function emptyCounts(): StatusCounts {
   return { healthy: 0, warning: 0, critical: 0, unknown: 0, idle: 0 }
 }
 
+export const countWithStatus = (
+  entities: readonly { status: HealthStatus }[],
+  status: HealthStatus,
+) => entities.filter((entity) => entity.status === status).length
+
 export function countStatuses(statuses: Iterable<HealthStatus>): StatusCounts {
   const counts = emptyCounts()
   for (const status of statuses) counts[status] += 1
@@ -135,7 +140,7 @@ export const DISPLAY_ORDER: readonly DisplayStatus[] = [
   'healthy',
 ]
 
-export type DisplayCounts = Record<DisplayStatus, number>
+type DisplayCounts = Record<DisplayStatus, number>
 
 /**
  * Counts for a composition: critical without its offline members, and offline

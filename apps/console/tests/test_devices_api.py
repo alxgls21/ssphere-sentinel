@@ -37,10 +37,6 @@ class DeviceTestCase(ConsoleDataTestCase):
         self.seen(self.agent, 5)
         self.admin = make_user("ops", all_customers=True)
 
-    def seen(self, agent, ago):
-        agent.last_seen_at = None if ago is None else self.now - timedelta(seconds=ago)
-        agent.save(update_fields=["last_seen_at"])
-
     def device(self, name="core-sw", *, site="hq", agent="default", interval=300, polled=10, reachable=True,
                configured=True, **fields):
         device = Device.objects.create(
@@ -534,12 +530,6 @@ class ContractTests(DeviceTestCase):
 
 
 class QueryBoundTests(DeviceTestCase):
-    def count(self, client, path):
-        client.get(API + path)
-        with CaptureQueriesContext(connection) as queries:
-            self.assertEqual(client.get(API + path).status_code, 200)
-        return len(queries)
-
     def grow(self, devices, interfaces, *, start):
         made = []
         for d in range(start, start + devices):
@@ -557,11 +547,11 @@ class QueryBoundTests(DeviceTestCase):
         first = self.grow(2, 2, start=0)[0]
         paths = ["devices/", "devices/?sort=response", "devices/?q=dev&status=healthy", f"devices/{first.pk}/",
                  f"devices/{first.pk}/series/?range=24h", f"devices/{first.pk}/interfaces/1/series/?range=24h"]
-        small = {path: self.count(client, path) for path in paths}
+        small = {path: self.query_count(client, path) for path in paths}
         self.grow(30, 2, start=2)
         for i in range(3, 40):
             self.sample(self.interface(first, i), 30)
-        large = {path: self.count(client, path) for path in paths}
+        large = {path: self.query_count(client, path) for path in paths}
         self.assertEqual(small, large)
 
     def test_the_interface_series_reads_only_its_window(self):

@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { getTransport as transport } from './testing'
+import { describe, expect, it } from 'vitest'
 import { listAuditLog, parseAuditEntry, parseAuditLog } from './audit'
-import type { Transport } from './transport'
 
 /** The shapes below are what apps/console serves (audit_log.py). */
 const entry = (over: Record<string, unknown> = {}) => ({
@@ -24,11 +24,6 @@ const log = (items: unknown[]) => ({
   actions: [{ value: 'customer_changed', label: 'Customer changed' }],
   targetTypes: [{ value: 'customer', label: 'Customer' }],
 })
-
-const transport = (answer: unknown) => {
-  const get = vi.fn(async () => answer)
-  return { get } as unknown as Transport & { get: typeof get }
-}
 
 describe('the audit log', () => {
   it('lists the entries with the filters offered, sending only the filters that narrow', async () => {

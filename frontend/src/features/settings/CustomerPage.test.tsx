@@ -1,6 +1,8 @@
+import { routeState as state } from '@/test/queries'
+import { RoutePathAndState as Where } from '@/test/routes'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes, useLocation } from 'react-router'
+import { Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SentinelApi } from '@/api/client'
 import { ApiError } from '@/api/errors'
@@ -11,16 +13,6 @@ import { can } from './testing'
 
 const shell = createFakeShell()
 beforeEach(() => vi.mocked(shell.announce).mockClear())
-
-function Where() {
-  const { pathname, search, state } = useLocation()
-  return (
-    <>
-      <span data-testid="where">{pathname + search}</span>
-      <span data-testid="state">{JSON.stringify(state ?? null)}</span>
-    </>
-  )
-}
 
 function setup({
   capabilities = can('manageCustomers'),
@@ -60,7 +52,6 @@ function setup({
 }
 
 const where = () => screen.getByTestId('where').textContent
-const state = (): unknown => JSON.parse(screen.getByTestId('state').textContent ?? 'null')
 
 describe('who may open it', () => {
   it('says so without the capability, and asks the server for nothing', () => {

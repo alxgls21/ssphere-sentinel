@@ -1,3 +1,4 @@
+import { body as writeBody } from './records'
 import type { SentinelApi } from '../client'
 import type {
   AgentChange,
@@ -156,7 +157,7 @@ export function parseAgent(raw: unknown): MonitoringAgent {
   }
 }
 
-export function parseServerDetail(raw: unknown): ServerDetail {
+function parseServerDetail(raw: unknown): ServerDetail {
   const row = record(raw)
   return {
     generatedAt: time(row.generatedAt),
@@ -170,7 +171,7 @@ export function parseServerDetail(raw: unknown): ServerDetail {
  * The one answer that carries a plaintext token. The token is read as text and handed on, nothing
  * more; the address is null while the server has none to give (no `SENTINEL_URL`).
  */
-export function parseAgentEnrollment(raw: unknown): AgentEnrollment {
+function parseAgentEnrollment(raw: unknown): AgentEnrollment {
   const row = record(raw)
   const token = text(row.token)
   const serverUrl = nullableText(row.serverUrl)
@@ -178,12 +179,12 @@ export function parseAgentEnrollment(raw: unknown): AgentEnrollment {
   return { generatedAt: time(row.generatedAt), item: parseAgent(row.item), token, serverUrl }
 }
 
-export function parseAgentChange(raw: unknown): AgentChange {
+function parseAgentChange(raw: unknown): AgentChange {
   const row = record(raw)
   return { generatedAt: time(row.generatedAt), item: parseAgent(row.item) }
 }
 
-export function parseServerSeries(raw: unknown): ServerSeries {
+function parseServerSeries(raw: unknown): ServerSeries {
   const row = record(raw)
   const t = array(row.t).map(number)
   const column = parallel(t)
@@ -197,7 +198,7 @@ export function parseServerSeries(raw: unknown): ServerSeries {
   }
 }
 
-export function parseServerListSeries(raw: unknown): ServerListSeries {
+function parseServerListSeries(raw: unknown): ServerListSeries {
   const row = record(raw)
   const t = array(row.t).map(number)
   const column = parallel(t)
@@ -260,20 +261,17 @@ const agentPath = (id: string) => `agents/${encodeURIComponent(id)}/`
  * address, no site), and a blank hostname is left to the server, which names the host by its name.
  */
 function serverBody(input: ServerPatch): Record<string, unknown> {
-  const out: Record<string, unknown> = {}
-  const set = (name: string, value: unknown) => {
-    if (value !== undefined) out[name] = value
-  }
-  set('name', input.name)
-  set('hostname', input.hostname)
-  set('description', input.description)
-  set('operatingSystem', input.operatingSystem)
-  set('ipAddress', input.ipAddress)
-  set('siteId', input.siteId)
-  return out
+  return writeBody({
+    name: input.name,
+    hostname: input.hostname,
+    description: input.description,
+    operatingSystem: input.operatingSystem,
+    ipAddress: input.ipAddress,
+    siteId: input.siteId,
+  })
 }
 
-export function parseServerDeleted(raw: unknown): ServerDeleted {
+function parseServerDeleted(raw: unknown): ServerDeleted {
   const row = record(raw)
   const deleted = record(row.deleted)
   return {

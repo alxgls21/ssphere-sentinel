@@ -8,7 +8,7 @@ import { usePrefs } from '@/app/prefs'
 import { ShellContext } from '@/app/shell'
 import { useViewSearch, useViewTo } from '@/app/viewSearch'
 import { useResource } from '@/hooks/useResource'
-import { useSaveForm } from '@/hooks/useSaveForm'
+import { createDraftEditor, useSaveForm } from '@/hooks/useSaveForm'
 import { formatAgo, formatClock } from '@/lib/format'
 import { Fact } from '@/ui/Fact'
 import { FormNotice } from '@/ui/FormNotice'
@@ -127,10 +127,7 @@ function Editor({ account, scope, onSaved, onCreated }: EditorProps) {
   const scoped = scopedRole(draft.role)
   const self = account?.self ?? false
 
-  const edit = (changes: Partial<AccountDraft>) => {
-    setDraft((current) => ({ ...current, ...changes }))
-    form.touched()
-  }
+  const edit = createDraftEditor(setDraft, form.touched)
 
   const submit = () =>
     form.submit(

@@ -7,7 +7,7 @@ import { useAuth } from '@/app/auth/auth'
 import { ShellContext } from '@/app/shell'
 import { useViewSearch, useViewTo } from '@/app/viewSearch'
 import { useResource } from '@/hooks/useResource'
-import { useSaveForm } from '@/hooks/useSaveForm'
+import { createDraftEditor, useSaveForm } from '@/hooks/useSaveForm'
 import { DeleteConfirm } from '@/ui/DeleteConfirm'
 import { FormNotice } from '@/ui/FormNotice'
 import { Panel } from '@/ui/Panel'
@@ -53,10 +53,7 @@ function Editor({ record, openedFor, scope, onSaved, onCreated }: EditorProps) {
   const changed = record ? sitePatch(draft, record) !== null : true
   const moving = record !== undefined && draft.customerId !== record.customerId
 
-  const edit = (changes: Partial<SiteDraft>) => {
-    setDraft((current) => ({ ...current, ...changes }))
-    form.touched()
-  }
+  const edit = createDraftEditor(setDraft, form.touched)
 
   const submit = () =>
     form.submit(

@@ -39,6 +39,11 @@ export interface Place {
   customerName?: string
 }
 
+export const placeNames = (place: Place): Pick<Place, 'customerName' | 'siteName'> => ({
+  ...(place.customerName ? { customerName: place.customerName } : {}),
+  ...(place.siteName ? { siteName: place.siteName } : {}),
+})
+
 export interface Lookup {
   serverById: Map<string, Server>
   siteById: Map<string, Site>

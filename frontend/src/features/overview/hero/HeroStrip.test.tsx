@@ -1,3 +1,4 @@
+import { fleetSummary as strip } from '@/test/queries'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -6,8 +7,6 @@ import { ShellContext } from '@/app/shell'
 import { renderApp } from '@/test/render'
 import { HeroStrip } from './HeroStrip'
 import { makeResource, makeShell, renderHero } from './testing'
-
-const strip = () => screen.getByRole('region', { name: 'Fleet summary' })
 
 describe('HeroStrip', () => {
   it('is a labelled region holding the verdict, then the five tiles in order', async () => {

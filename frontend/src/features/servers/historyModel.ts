@@ -11,7 +11,7 @@ import { RANGE_MS, RANGE_WORDS } from '@/lib/range'
  * same samples, so they cannot disagree.
  */
 
-export type HistoryMetric = 'cpu' | 'memory' | 'disk'
+type HistoryMetric = 'cpu' | 'memory' | 'disk'
 
 interface HistorySpec {
   id: HistoryMetric
@@ -46,7 +46,7 @@ export function historyLabel(metric: string, name: string, series: ServerSeries)
 export const valuesOf = (series: ServerSeries, id: HistoryMetric) => series[id]
 
 /** Index of the newest sample that has a value, or -1. */
-export function lastSampleIndex(series: ServerSeries): number {
+function lastSampleIndex(series: ServerSeries): number {
   for (let i = series.t.length - 1; i >= 0; i -= 1) {
     if (HISTORY_IDS.some((id) => valuesOf(series, id)[i] != null)) return i
   }

@@ -30,7 +30,7 @@ export interface DeliveriesQuery {
   recipient: string
 }
 
-export const DEFAULT_DELIVERIES_QUERY: DeliveriesQuery = {
+const DEFAULT_DELIVERIES_QUERY: DeliveriesQuery = {
   q: '',
   status: 'all',
   kind: 'all',
@@ -50,14 +50,14 @@ export const DELIVERY_STATUSES: readonly DeliveryStatus[] = [
 ]
 const STATUS_FILTERS: readonly DeliveryStatusFilter[] = ['all', ...DELIVERY_STATUSES]
 const KIND_FILTERS: readonly DeliveryKindFilter[] = ['all', 'opened', 'recovered']
-export const DELIVERY_SORT_KEYS: readonly DeliverySortKey[] = ['created', 'status', 'recipient']
+const DELIVERY_SORT_KEYS: readonly DeliverySortKey[] = ['created', 'status', 'recipient']
 export const DELIVERY_SORT_LABEL: Record<DeliverySortKey, string> = {
   created: 'When',
   status: 'Status',
   recipient: 'Recipient',
 }
 /** The newest first; A to Z for the others. */
-export const DELIVERY_FIRST_DIR: Record<DeliverySortKey, SortDirection> = {
+const DELIVERY_FIRST_DIR: Record<DeliverySortKey, SortDirection> = {
   created: 'desc',
   status: 'asc',
   recipient: 'asc',

@@ -1,6 +1,6 @@
+import { chartColors } from '@/test/charts'
 import { describe, expect, it, vi } from 'vitest'
 import type { ChartInstance } from './echarts'
-import { CHART_COLOR_TOKENS, type ChartColors } from './theme'
 import {
   growingGridHeight,
   niceAxis,
@@ -147,9 +147,7 @@ describe('timeCursorX', () => {
 })
 
 describe('referenceLine', () => {
-  const colors = Object.fromEntries(
-    Object.keys(CHART_COLOR_TOKENS).map((name) => [name, `token:${name}`]),
-  ) as ChartColors
+  const colors = chartColors()
   const line = (scale = 1) =>
     referenceLine({
       id: 'latency',

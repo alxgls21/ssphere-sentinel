@@ -5,7 +5,7 @@ import { Sparkline } from '@/ui/meters'
 
 const NAME = { cpu: 'CPU', memory: 'RAM', disk: 'Disk' } as const
 
-export type TrendMetric = keyof typeof NAME
+type TrendMetric = keyof typeof NAME
 
 /**
  * The history of one resource of one server, from the page's series, as a sparkline. Nothing where the

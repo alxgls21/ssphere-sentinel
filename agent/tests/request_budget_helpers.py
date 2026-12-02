@@ -8,6 +8,7 @@ from __future__ import annotations
 import io
 import json
 import logging
+import unittest
 import urllib.error
 import uuid
 from collections.abc import Callable
@@ -23,7 +24,7 @@ from agent.measurement_queue import MeasurementQueue
 from agent.network_delivery import NetworkDelivery
 from agent.snmp_delivery import SnmpDelivery
 from agent.snmp_payload import sanitize_poll
-from agent.tests.queue_helpers import Clock, measurement
+from agent.tests.queue_helpers import Clock, enqueue_measurements, measurement
 
 # Django's default DATA_UPLOAD_MAX_MEMORY_SIZE (2.5 MiB). settings.py does not
 # override it, so a request body of more bytes is refused with HTTP 400
@@ -361,10 +362,7 @@ class Harness:
         return [poll["poll_id"] for poll in polls]
 
     def enqueue_measurements(self, count: int) -> list[str]:
-        items = [measurement() for _ in range(count)]
-        for item in items:
-            self.queue.enqueue(item)
-        return [item["measurement_id"] for item in items]
+        return enqueue_measurements(self.queue, count)
 
     def beat(
         self,
@@ -399,3 +397,20 @@ class Harness:
             self.cycle(config, **sections)
             sent += 1
         return sent
+
+
+class HeartbeatRequestTestCase(unittest.TestCase):
+    snmp = True
+    network = False
+
+    def setUp(self):
+        self.agent = Harness(snmp=self.snmp, network=self.network)
+        self.addCleanup(self.agent.close)
+        self.server = FakeSentinel()
+        self.enterContext(self.server.installed())
+        self.logs = self.enterContext(agent_logs())
+
+    def assert_every_request_within_the_limit(self):
+        for body in self.server.bodies:
+            self.assertLessEqual(len(body), http_client.MAX_REQUEST_BYTES)
+        self.assertEqual(self.server.refused, 0)

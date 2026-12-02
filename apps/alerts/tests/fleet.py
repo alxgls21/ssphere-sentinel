@@ -181,6 +181,11 @@ def incidents(**filters) -> list[Incident]:
 class EngineTestCase(TestCase):
     """Only the rules a test turns on are enabled (the defaults are, until then, off)."""
 
+    def open_incident(self) -> Incident:
+        evaluate(91)
+        evaluate(150)
+        return Incident.objects.get()
+
     def setUp(self) -> None:
         AlertRule.objects.update(enabled=False)
         self.fleet = Fleet()

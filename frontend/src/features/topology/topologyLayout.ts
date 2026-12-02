@@ -14,8 +14,8 @@ export interface Point {
 }
 
 /** A leaf's cell: the mark and its label underneath. */
-export const CELL_WIDTH = 168
-export const CELL_HEIGHT = 76
+const CELL_WIDTH = 168
+const CELL_HEIGHT = 76
 /** Inside a holder's frame, and room for its label at the top. */
 const PADDING = 24
 const TITLE = 20

@@ -1,11 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { getTransport as transport } from './testing'
+import { describe, expect, it } from 'vitest'
 import { listDeliveries, parseDeliveryList } from './deliveries'
-import type { Transport } from './transport'
-
-const transport = (answer: unknown) => {
-  const get = vi.fn(async () => answer)
-  return { get } as unknown as Transport & { get: typeof get }
-}
 
 const item = (over: Record<string, unknown> = {}) => ({
   id: 12,

@@ -37,7 +37,7 @@ export function historyGridHeight(containerPx: number | undefined, scale: number
   )
 }
 
-export interface HistoryOptionInput {
+interface HistoryOptionInput {
   series: ServerSeries
   tz: Timezone
   hidden: ReadonlySet<string>

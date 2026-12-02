@@ -1,6 +1,7 @@
+import { LocationSpan as Where } from '@/test/routes'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes, useLocation } from 'react-router'
+import { Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import type { EngineStatus, IncidentOverview } from '@/api/types'
 import { AlertsContext, type AlertsState } from '@/app/alerts'
@@ -29,11 +30,6 @@ const alerts = (
   overview: 'status' in open ? open : resource(open),
   engine: 'status' in state ? state : resource(state),
 })
-
-function Where() {
-  const location = useLocation()
-  return <span data-testid="location">{location.pathname + location.search}</span>
-}
 
 function bell(value: AlertsState | null, route = '/') {
   return renderApp(

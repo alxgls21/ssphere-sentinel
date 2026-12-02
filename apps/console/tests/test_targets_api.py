@@ -39,10 +39,6 @@ class TargetTestCase(ConsoleDataTestCase):
         self.seen(self.agent, 5)
         self.admin = make_user("ops", all_customers=True)
 
-    def seen(self, agent, ago):
-        agent.last_seen_at = None if ago is None else self.now - timedelta(seconds=ago)
-        agent.save(update_fields=["last_seen_at"])
-
     def target(self, name="edge-gw", *, site="hq", agent="default", **fields):
         values = {
             "hostname_or_ip": "192.0.2.10",
@@ -488,21 +484,15 @@ class TargetPerformanceTests(TargetTestCase):
         )
         return created
 
-    def count(self, client, path):
-        client.get(API + path)
-        with CaptureQueriesContext(connection) as queries:
-            self.assertEqual(client.get(API + path).status_code, 200)
-        return len(queries)
-
     def test_the_number_of_queries_does_not_grow_with_the_targets(self):
         client = signed_in_client(make_user("acme", customers=[self.acme]))
         self.grow(3, 5)
         first = NetworkTarget.objects.order_by("name").first()
         paths = ["targets/", "targets/?sort=latency", "targets/?q=t-&status=healthy", f"targets/{first.pk}/",
                  f"targets/{first.pk}/series/?range=24h"]
-        small = {path: self.count(client, path) for path in paths}
+        small = {path: self.query_count(client, path) for path in paths}
         self.grow(200, 5, start=3)
-        large = {path: self.count(client, path) for path in paths}
+        large = {path: self.query_count(client, path) for path in paths}
         self.assertEqual(small, large)
 
     def listing_cost(self):

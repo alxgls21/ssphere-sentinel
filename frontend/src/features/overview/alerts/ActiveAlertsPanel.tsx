@@ -13,8 +13,8 @@ import { StatusGlyph } from '@/ui/status'
  * Rows the panel lists: the few that matter most. The Alerts screen holds the rest. The panel is
  * 166px tall, so a line about the engine takes the room of a row.
  */
-export const LISTED = 3
-export const LISTED_WITH_ENGINE_LINE = 2
+const LISTED = 3
+const LISTED_WITH_ENGINE_LINE = 2
 
 function Rows({ data, nowMs, limit }: { data: IncidentOverview; nowMs: number; limit: number }) {
   const viewTo = useViewTo()

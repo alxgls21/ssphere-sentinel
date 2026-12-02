@@ -1,19 +1,10 @@
+import { testCounts as counts } from '@/test/list'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import type { StatusCounts } from '@/api/types'
 import { spokenStatus } from '@/lib/blocks'
 import type { DisplayStatus } from '@/lib/status'
 import { STATUS_NAME } from '@/ui/status'
 import { SegmentedBar } from './SegmentedBar'
-
-const counts = (partial: Partial<StatusCounts>): StatusCounts => ({
-  healthy: 0,
-  warning: 0,
-  critical: 0,
-  unknown: 0,
-  idle: 0,
-  ...partial,
-})
 
 const segments = (bar: HTMLElement) => [...bar.querySelectorAll<HTMLElement>('[data-status]')]
 

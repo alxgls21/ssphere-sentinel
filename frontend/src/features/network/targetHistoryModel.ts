@@ -24,7 +24,7 @@ import { LOSS_LABEL } from '@/lib/targets'
 
 export type TargetHistoryId = 'latency' | 'latencyMax' | 'loss' | 'failed'
 
-export interface TargetHistorySpec {
+interface TargetHistorySpec {
   id: TargetHistoryId
   label: string
   /** Token slot, bound to the metric and never to its rank among the visible series. */

@@ -1,9 +1,9 @@
+import { fixedMockApi as mock } from '@/api/mock/testing'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Link, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/errors'
-import { createMockApi } from '@/api/mock/client'
 import type { ServerTelemetry } from '@/api/types'
 import { fakeCharts, resetFakeCharts } from '@/charts/testing/fakeEcharts'
 import { registryOverrides } from '@/config/testing'
@@ -15,10 +15,6 @@ import ServerDetailPage from './ServerDetailPage'
 vi.mock('@/charts/echarts', async () =>
   (await import('@/charts/testing/fakeEcharts')).fakeEchartsModule(),
 )
-
-const NOW = Date.parse('2026-10-12T14:00:00Z')
-const mock = (scenario: Parameters<typeof createMockApi>[0] = {}) =>
-  createMockApi({ now: () => NOW, delayMs: 0, ...scenario })
 
 const page = (id: string, api = mock(), search = '', state?: unknown) =>
   renderApp(

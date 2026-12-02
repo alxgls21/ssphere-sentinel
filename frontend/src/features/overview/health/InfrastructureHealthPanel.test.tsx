@@ -125,6 +125,8 @@ afterEach(() => {
   overrides.restore()
 })
 
+const rowOf = (label: string) => screen.getByText(label).closest('li') as HTMLElement
+
 describe('InfrastructureHealthPanel', () => {
   it('is panel [4]: a labelled, solid region marked mock (only BY SITE says it is not connected)', async () => {
     renderApp(<InfrastructureHealthPanel />, { api: apiWith() })
@@ -161,7 +163,6 @@ describe('InfrastructureHealthPanel', () => {
 
   describe('provenance', () => {
     const header = () => region().querySelector('header') as HTMLElement
-    const rowOf = (label: string) => screen.getByText(label).closest('li') as HTMLElement
     const overHttp = (data: HealthBreakdown = breakdown()) =>
       createTestApi({ getHealthBreakdown: vi.fn(async () => data), source: 'http' })
     /** Every domain counted from real figures, as a connected API answers. */
@@ -332,8 +333,6 @@ describe('InfrastructureHealthPanel', () => {
 
   describe('domain row details', () => {
     beforeEach(() => stubFocusVisible())
-
-    const rowOf = (label: string) => screen.getByText(label).closest('li') as HTMLElement
 
     /** The state rows of an open tooltip: word, count, share. */
     const tipRows = (tip: HTMLElement) =>

@@ -1,6 +1,8 @@
+import { LocationSpan as Where } from '@/test/routes'
+import { stubViewport } from '@/test/viewport'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes, useLocation } from 'react-router'
+import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SentinelApi } from '@/api/client'
 import { ApiError } from '@/api/errors'
@@ -10,15 +12,6 @@ import { createFakeAuth, createFakeShell, createTestApi, renderApp } from '@/tes
 import AlertsPage from './AlertsPage'
 import { detail, engine, incident, list, overview } from './testing'
 
-/** jsdom has no viewport: every media query answers the same, so a test picks "desktop" or "phone". */
-function stubViewport(wide: boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches: wide,
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  })) as unknown as typeof window.matchMedia
-}
 const realMatchMedia = window.matchMedia
 const overrides = registryOverrides()
 beforeEach(() => stubViewport(true))
@@ -26,11 +19,6 @@ afterEach(() => {
   window.matchMedia = realMatchMedia
   overrides.restore()
 })
-
-function Where() {
-  const location = useLocation()
-  return <span data-testid="location">{location.pathname + location.search}</span>
-}
 
 /** Every situation an operator has to tell apart. */
 const INCIDENTS: IncidentItem[] = [

@@ -58,7 +58,7 @@ export type OrderLockBinding = Pick<
   'onFocus' | 'onBlur' | 'onPointerMove' | 'onScroll' | 'onKeyDownCapture'
 >
 
-export interface OrderLock {
+interface OrderLock {
   /** What the table shows: the latest snapshot, or the frozen one while locked. */
   snapshot: QueueSnapshot | undefined
   previous: QueueSnapshot | undefined

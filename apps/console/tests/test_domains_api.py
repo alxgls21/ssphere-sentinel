@@ -5,12 +5,11 @@ import threading
 from datetime import timedelta
 from unittest.mock import patch
 
-from django.db import connection
 from django.test import Client, TestCase, TransactionTestCase
 from django.utils import timezone
 
 from apps.alerts.models import ConfigurationEvent
-from apps.console.tests.helpers import API, grant, make_user, signed_in_client
+from apps.console.tests.helpers import API, grant, make_user, post, run_at_once, signed_in_client
 from apps.inventory.models import Customer, Site
 from apps.web import dns_verification as dv
 from apps.web.management.commands.run_domain_verifier import Verifier
@@ -23,11 +22,6 @@ ALL = ("web.view_monitoreddomain", "web.add_monitoreddomain", "web.verify_monito
 def domain_admin(username="admin", *codenames):
     return grant(make_user(username, all_customers=True), *(codenames or ALL))
 
-
-def post(client: Client, path: str, body=None, **extra):
-    if body is None:
-        return client.post(path, **extra)
-    return client.post(path, json.dumps(body), content_type="application/json", **extra)
 
 
 def add(client, customer, name="example.com"):
@@ -338,24 +332,6 @@ class VerifyTests(TestCase):
 
 
 class ConcurrentTests(TransactionTestCase):
-    def run_at_once(self, count, action):
-        barrier = threading.Barrier(count)
-        statuses = []
-
-        def run():
-            try:
-                barrier.wait(timeout=10)
-                statuses.append(action().status_code)
-            finally:
-                connection.close()
-
-        threads = [threading.Thread(target=run) for _ in range(count)]
-        for thread in threads:
-            thread.start()
-        for thread in threads:
-            thread.join(timeout=30)
-        return sorted(statuses)
-
     def test_the_same_domain_added_at_once_is_added_once(self):
         acme = Customer.objects.create(name="Acme")
         admin = domain_admin()
@@ -370,7 +346,7 @@ class ConcurrentTests(TransactionTestCase):
                 client, name = next(actions)
             return add(client, acme, name)
 
-        self.assertEqual(self.run_at_once(4, action), [201, 409, 409, 409])
+        self.assertEqual(run_at_once(4, action), [201, 409, 409, 409])
         self.assertEqual(MonitoredDomain.objects.count(), 1)
 
     def test_verifications_asked_at_once_queue_one(self):
@@ -385,7 +361,7 @@ class ConcurrentTests(TransactionTestCase):
                 client = next(clients)
             return post(client, f"{DOMAINS}{domain_id}/verify/")
 
-        statuses = self.run_at_once(4, action)
+        statuses = run_at_once(4, action)
         self.assertEqual(statuses[0], 202)
         self.assertTrue(all(status in (409, 429) for status in statuses[1:]), statuses)
         self.assertEqual(DomainVerification.objects.count(), 1)

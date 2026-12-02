@@ -1,6 +1,9 @@
+import { routeState as state } from '@/test/queries'
+/** The browser's Back: the page that showed the token is replaced in the history, so this lands elsewhere. */
+import { BackButton as Back, RoutePathAndState as Where } from '@/test/routes'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes, useLocation, useNavigate } from 'react-router'
+import { Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NO_CAPABILITIES } from '@/api/auth'
 import type { SentinelApi } from '@/api/client'
@@ -23,26 +26,6 @@ beforeEach(() => {
   vi.mocked(shell.announce).mockClear()
   vi.mocked(shell.flashStatus).mockClear()
 })
-
-function Where() {
-  const { pathname, search, state } = useLocation()
-  return (
-    <>
-      <span data-testid="where">{pathname + search}</span>
-      <span data-testid="state">{JSON.stringify(state ?? null)}</span>
-    </>
-  )
-}
-
-/** The browser's Back: the page that showed the token is replaced in the history, so this lands elsewhere. */
-function Back() {
-  const navigate = useNavigate()
-  return (
-    <button type="button" data-testid="back" onClick={() => void navigate(-1)}>
-      back
-    </button>
-  )
-}
 
 async function createdDetail(name: string): Promise<ServerDetail> {
   const real = createMockApi({ now: () => NOW, delayMs: 0 })
@@ -93,7 +76,7 @@ function setup({
 }
 
 const where = () => screen.getByTestId('where').textContent
-const state = (): unknown => JSON.parse(screen.getByTestId('state').textContent ?? 'null')
+
 const field = (label: string) => screen.getByLabelText(label)
 const submit = () => screen.getByRole('button', { name: 'Add server' })
 

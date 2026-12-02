@@ -1,5 +1,6 @@
 import type {
   HealthStatus,
+  NotificationPreferencesInput,
   PreferenceChange,
   ReceivingBlock,
   NotifierState,
@@ -178,6 +179,22 @@ export function failureRows(
 }
 
 /* ------------------------------------------------------------- the account */
+
+export const NOTIFICATION_FIELDS = ['enabled', 'minSeverity', 'sendRecovery'] as const
+
+export const notificationDraft = (settings: {
+  preferences: NotificationPreferencesInput
+}): NotificationPreferencesInput => ({
+  enabled: settings.preferences.enabled,
+  minSeverity: settings.preferences.minSeverity,
+  sendRecovery: settings.preferences.sendRecovery,
+})
+
+export const samePreferences = (
+  a: NotificationPreferencesInput,
+  b: NotificationPreferencesInput,
+): boolean =>
+  a.enabled === b.enabled && a.minSeverity === b.minSeverity && a.sendRecovery === b.sendRecovery
 
 export const SEVERITY_CHOICES = [
   {

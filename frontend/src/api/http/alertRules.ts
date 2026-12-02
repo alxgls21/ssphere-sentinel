@@ -19,7 +19,7 @@ import type {
 } from '../types'
 import { parsePage } from './lists'
 import { array, flag, nullableText, oneOf, record, text, time, whole } from './parse'
-import { parseDeleted } from './records'
+import { body as writeBody, parseDeleted } from './records'
 import type { Transport } from './transport'
 
 /**
@@ -184,22 +184,19 @@ function listQuery(options: AlertRuleListOptions): Record<string, string | undef
  * server's default (a new rule); `null` is sent only for what means "none" (any reason, no customer).
  */
 function body(input: Partial<AlertRuleInput>): Record<string, unknown> {
-  const out: Record<string, unknown> = {}
-  const set = (name: string, value: unknown) => {
-    if (value !== undefined) out[name] = value
-  }
-  set('name', input.name)
-  set('description', input.description)
-  set('enabled', input.enabled)
-  set('kind', input.kind)
-  set('health', input.health)
-  set('reason', input.reason)
-  set('severity', input.severity)
-  set('activationSeconds', input.activationSeconds)
-  set('recoverySeconds', input.recoverySeconds)
-  set('customerId', input.customerId)
-  set('siteId', input.siteId)
-  return out
+  return writeBody({
+    name: input.name,
+    description: input.description,
+    enabled: input.enabled,
+    kind: input.kind,
+    health: input.health,
+    reason: input.reason,
+    severity: input.severity,
+    activationSeconds: input.activationSeconds,
+    recoverySeconds: input.recoverySeconds,
+    customerId: input.customerId,
+    siteId: input.siteId,
+  })
 }
 
 /** A rule id is a path segment: it is encoded, never trusted. */

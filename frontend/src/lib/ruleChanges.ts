@@ -33,7 +33,7 @@ export const valuesOf = (rule: AlertRule): RuleEffectValues => ({
   siteId: rule.scope.siteId,
 })
 
-export interface ClosureNote {
+interface ClosureNote {
   closes: RuleClosure
   /** Which of the open incidents: "all", or "outside the new scope" (the API's words). */
   which: string

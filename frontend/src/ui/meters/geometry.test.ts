@@ -1,3 +1,4 @@
+import { MINUTE, START, times } from '@/test/time'
 import { describe, expect, it } from 'vitest'
 import { formatTime } from '@/lib/format'
 import {
@@ -229,10 +230,6 @@ describe('describeSeries', () => {
 })
 
 describe('seriesFigures with the bucket times', () => {
-  const MINUTE = 60_000
-  const START = Date.parse('2026-10-12T13:00:00Z')
-  const times = (count: number) => Array.from({ length: count }, (_, i) => START + i * MINUTE)
-
   it('names the period, then now, min, max, average and that no sample is missing', () => {
     expect(seriesFigures([10, 20, 30, 40], 'percent', { times: times(4), tz: 'utc' })).toEqual([
       '13:00 to 13:03 UTC',

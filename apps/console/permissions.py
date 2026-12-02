@@ -174,15 +174,19 @@ def may_view_domains(user, visibility: Visibility) -> bool:
     return visibility.all_access and any(user.has_perm(name) for name in (VIEW_DOMAINS, ADD_DOMAINS, VERIFY_DOMAINS))
 
 
+def _is_active_superuser(user) -> bool:
+    return bool(user.is_active and user.is_superuser)
+
+
 def may_delete_domains(user, visibility: Visibility) -> bool:
     """Deleting a monitored domain: administrators (superusers) only. There is no lesser permission for it: a new one
     in the Editor role would rank every existing editor lower until it was granted to them, for a rare action."""
-    return bool(user.is_active and user.is_superuser)
+    return _is_active_superuser(user)
 
 
 def may_view_delivery_log(user, visibility: Visibility) -> bool:
     """The email delivery log names every customer's incidents and every recipient: administrators only."""
-    return bool(user.is_active and user.is_superuser)
+    return _is_active_superuser(user)
 
 
 def _configures_with(user, visibility: Visibility, *permissions: str) -> bool:
@@ -285,7 +289,7 @@ def may_manage_devices(user, visibility: Visibility) -> bool:
 
 def may_manage_users(user, visibility: Visibility) -> bool:
     """Accounts, roles, grants, passwords and lockouts: administrators (superusers) only."""
-    return bool(user.is_active and user.is_superuser)
+    return _is_active_superuser(user)
 
 
 def may_view_audit_log(user, visibility: Visibility) -> bool:

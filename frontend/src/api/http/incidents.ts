@@ -63,7 +63,7 @@ const ENGINE: readonly EngineState[] = ['running', 'failed', 'stale', 'never_sta
 const ERROR_CATEGORY = ['database', 'internal'] as const
 
 /** An empty string is how the API says "nothing": a reason or a name that is not there. */
-export function parseIncidentItem(raw: unknown): IncidentItem {
+function parseIncidentItem(raw: unknown): IncidentItem {
   const row = record(raw)
   const condition = record(row.condition)
   const entity = record(row.entity)

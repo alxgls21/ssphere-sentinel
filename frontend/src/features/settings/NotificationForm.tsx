@@ -1,3 +1,10 @@
+import {
+  SEVERITY_CHOICES,
+  changedByText,
+  notificationDraft,
+  samePreferences,
+  NOTIFICATION_FIELDS,
+} from '@/lib/settings'
 import { useContext, useState } from 'react'
 import { useApi } from '@/api/context'
 import type { NotificationPreferencesInput, NotificationSettings } from '@/api/types'
@@ -5,12 +12,9 @@ import { usePrefs } from '@/app/prefs'
 import { ShellContext } from '@/app/shell'
 import { describeWriteFailure, summaryOf, type FormFailure } from '@/lib/forms'
 import { formatStamp } from '@/lib/format'
-import { SEVERITY_CHOICES, changedByText } from '@/lib/settings'
 import { Panel } from '@/ui/Panel'
 import { Button, Checkbox, Field, RadioGroup, controlClass } from '@/ui/controls'
 import { Notice } from '@/ui/states'
-
-const FIELDS = ['enabled', 'minSeverity', 'sendRecovery'] as const
 
 interface NotificationFormProps {
   settings: NotificationSettings
@@ -18,15 +22,6 @@ interface NotificationFormProps {
   onSaved: (settings: NotificationSettings) => void
   className?: string
 }
-
-const draftOf = (settings: NotificationSettings): NotificationPreferencesInput => ({
-  enabled: settings.preferences.enabled,
-  minSeverity: settings.preferences.minSeverity,
-  sendRecovery: settings.preferences.sendRecovery,
-})
-
-const same = (a: NotificationPreferencesInput, b: NotificationPreferencesInput): boolean =>
-  a.enabled === b.enabled && a.minSeverity === b.minSeverity && a.sendRecovery === b.sendRecovery
 
 /**
  * The user's own email preferences: emails on or off, from which severity, and whether recoveries
@@ -38,13 +33,13 @@ export function NotificationForm({ settings, onSaved, className }: NotificationF
   const api = useApi()
   const { tz } = usePrefs()
   const shell = useContext(ShellContext)
-  const [draft, setDraft] = useState(() => draftOf(settings))
+  const [draft, setDraft] = useState(() => notificationDraft(settings))
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState<FormFailure | null>(null)
   const [saved, setSaved] = useState(false)
 
-  const kept = draftOf(settings)
-  const dirty = !same(draft, kept)
+  const kept = notificationDraft(settings)
+  const dirty = !samePreferences(draft, kept)
   const noAddress = settings.account.email === null
   // Without an address emails cannot be switched on, but they can always be switched off.
   const cannotEnable = noAddress && !draft.enabled
@@ -59,12 +54,12 @@ export function NotificationForm({ settings, onSaved, className }: NotificationF
     setSaved(false)
     try {
       const answer = await api.saveNotificationPreferences(draft)
-      setDraft(draftOf(answer))
+      setDraft(notificationDraft(answer))
       setSaved(true)
       onSaved(answer)
       shell?.announce('Notification preferences saved.')
     } catch (error) {
-      const found = describeWriteFailure(error, FIELDS)
+      const found = describeWriteFailure(error, NOTIFICATION_FIELDS)
       setFailure(found)
       shell?.announce('Notification preferences were not saved.')
     } finally {

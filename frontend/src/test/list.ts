@@ -1,4 +1,4 @@
-import type { HealthStatus, ServerList } from '@/api/types'
+import type { HealthStatus, ServerList, StatusCounts } from '@/api/types'
 import { countStatuses, emptyCounts } from '@/lib/status'
 
 type TestList<Item> = Omit<ServerList, 'items'> & { items: Item[] }
@@ -18,3 +18,8 @@ export function testList<Item extends { health: HealthStatus }>(
     ...over,
   }
 }
+
+export const testCounts = (over: Partial<StatusCounts> = {}): StatusCounts => ({
+  ...emptyCounts(),
+  ...over,
+})

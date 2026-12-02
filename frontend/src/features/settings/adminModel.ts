@@ -27,11 +27,11 @@ export interface RecordsQuery {
   page: number
 }
 
-export const DEFAULT_RECORDS_QUERY: RecordsQuery = { q: '', sort: 'name', dir: 'asc', page: 1 }
-export const RECORD_SORT_KEYS: readonly RecordSortKey[] = ['name', 'created']
+const DEFAULT_RECORDS_QUERY: RecordsQuery = { q: '', sort: 'name', dir: 'asc', page: 1 }
+const RECORD_SORT_KEYS: readonly RecordSortKey[] = ['name', 'created']
 export const RECORD_SORT_LABEL: Record<RecordSortKey, string> = { name: 'Name', created: 'Created' }
 /** Names A to Z; the most recently created first. */
-export const RECORD_FIRST_DIR: Record<RecordSortKey, SortDirection> = {
+const RECORD_FIRST_DIR: Record<RecordSortKey, SortDirection> = {
   name: 'asc',
   created: 'desc',
 }
@@ -63,13 +63,19 @@ export const nextRecordsSort = (
   key: RecordSortKey,
 ): Pick<RecordsQuery, 'sort' | 'dir'> => nextListSort(query, key, RECORD_FIRST_DIR)
 
-export const recordsRequest = (query: RecordsQuery, q: string): RecordListOptions => ({
+export const adminListRequest = <Key extends string>(
+  query: { sort: Key; dir: SortDirection; page: number },
+  q: string,
+) => ({
   q,
   sort: query.sort,
   dir: query.dir,
   page: query.page,
   pageSize: ADMIN_PAGE_SIZE,
 })
+
+export const recordsRequest: (query: RecordsQuery, q: string) => RecordListOptions =
+  adminListRequest
 
 /** The site choices: none first, then every site the account may see, named with its customer. */
 export function siteChoices(scope: ScopeOptions, none: string): FieldSelectOption<string>[] {

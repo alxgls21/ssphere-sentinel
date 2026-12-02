@@ -1,6 +1,9 @@
+import { networkTargetsTable as table } from '@/test/queries'
+import { RoutePath as Where } from '@/test/routes'
+import { stubViewport } from '@/test/viewport'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes, useLocation } from 'react-router'
+import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SentinelApi } from '@/api/client'
 import { ApiError } from '@/api/errors'
@@ -9,14 +12,6 @@ import { createFakeAuth, createFakeShell, createTestApi, renderApp } from '@/tes
 import TargetsPage from './TargetsPage'
 import { can } from './testing'
 
-function stubViewport(wide: boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches: wide,
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  })) as unknown as typeof window.matchMedia
-}
 const realMatchMedia = window.matchMedia
 beforeEach(() => stubViewport(true))
 afterEach(() => {
@@ -25,11 +20,6 @@ afterEach(() => {
 
 const shell = createFakeShell()
 beforeEach(() => vi.mocked(shell.announce).mockClear())
-
-function Where() {
-  const { pathname, search } = useLocation()
-  return <span data-testid="where">{pathname + search}</span>
-}
 
 const NOW = '2026-10-18T10:00:00.000Z'
 
@@ -109,8 +99,6 @@ function setup({
   )
   return { listTargets, updateTarget }
 }
-
-const table = () => screen.findByRole('table', { name: 'Network targets' })
 
 describe('who may open it', () => {
   it('says so without the capability', () => {

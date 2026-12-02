@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 import uuid
 from datetime import datetime, timedelta
@@ -10,7 +11,9 @@ from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
+from django.db import connection
 from django.test import Client, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from unittest.mock import patch
 
@@ -79,6 +82,29 @@ def send(client: Client, method: str, path: str, body=None, **extra):
     if body is None:
         return getattr(client, method)(path, **extra)
     return getattr(client, method)(path, json.dumps(body), content_type="application/json", **extra)
+
+
+def post(client: Client, path: str, body=None, **extra):
+    return send(client, "post", path, body, **extra)
+
+
+def run_at_once(count, action):
+    barrier = threading.Barrier(count)
+    statuses = []
+
+    def run():
+        try:
+            barrier.wait(timeout=10)
+            statuses.append(action().status_code)
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=run) for _ in range(count)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+    return sorted(statuses)
 
 
 class Org:
@@ -238,6 +264,16 @@ class ConsoleDataTestCase(TestCase):
         patcher = patch("django.utils.timezone.now", return_value=self.now)
         patcher.start()
         self.addCleanup(patcher.stop)
+
+    def seen(self, agent, ago):
+        agent.last_seen_at = None if ago is None else self.now - timedelta(seconds=ago)
+        agent.save(update_fields=["last_seen_at"])
+
+    def query_count(self, client, path):
+        client.get(API + path)
+        with CaptureQueriesContext(connection) as queries:
+            self.assertEqual(client.get(API + path).status_code, 200)
+        return len(queries)
 
     def get(self, user, path: str, **params):
         return signed_in_client(user).get(API + path, params)

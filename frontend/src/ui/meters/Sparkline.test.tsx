@@ -1,3 +1,4 @@
+import { MINUTE, START, times } from '@/test/time'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -71,9 +72,6 @@ describe('Sparkline', () => {
   })
 })
 
-const MINUTE = 60_000
-const START = Date.parse('2026-10-12T13:00:00Z')
-const times = (count: number) => Array.from({ length: count }, (_, i) => START + i * MINUTE)
 const polylines = (root: HTMLElement) => [...root.querySelectorAll('polyline')]
 const dots = (root: HTMLElement) => root.querySelectorAll('circle')
 

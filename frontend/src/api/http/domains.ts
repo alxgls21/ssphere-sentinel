@@ -65,7 +65,7 @@ function parseEvidence(raw: unknown): DomainVerification['evidence'] {
   }
 }
 
-export function parseVerification(raw: unknown): DomainVerification {
+function parseVerification(raw: unknown): DomainVerification {
   const row = record(raw)
   return {
     id: text(row.id),
@@ -82,7 +82,7 @@ export function parseVerification(raw: unknown): DomainVerification {
   }
 }
 
-export function parseDomainDetail(raw: unknown): DomainDetail {
+function parseDomainDetail(raw: unknown): DomainDetail {
   const row = record(raw)
   const item = record(row.item)
   const rec = record(item.record)
@@ -99,7 +99,7 @@ export function parseDomainDetail(raw: unknown): DomainDetail {
   }
 }
 
-export function parseVerificationAnswer(raw: unknown): VerificationAnswer {
+function parseVerificationAnswer(raw: unknown): VerificationAnswer {
   const row = record(raw)
   return {
     generatedAt: time(row.generatedAt),
@@ -108,7 +108,7 @@ export function parseVerificationAnswer(raw: unknown): VerificationAnswer {
   }
 }
 
-export function parseDomainList(raw: unknown): DomainList {
+function parseDomainList(raw: unknown): DomainList {
   const list = parseRecordList(raw, parseDomain)
   const counts = record(record(raw).counts)
   const count = (status: DomainStatus) => {
@@ -180,7 +180,7 @@ export const getDomainVerification =
       ),
     )
 
-export function parseDomainDeleted(raw: unknown): DomainDeleted {
+function parseDomainDeleted(raw: unknown): DomainDeleted {
   const row = record(raw)
   const deleted = record(row.deleted)
   const customer = record(deleted.customer)

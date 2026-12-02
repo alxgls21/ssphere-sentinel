@@ -1,9 +1,8 @@
+import { jsonResponse as json } from '@/test/response'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../errors'
 import { createTransport } from './transport'
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const failure = (status: number, code: string, message = 'Nope.') =>
   json({ error: { code, message } }, status)
 const session = (csrfToken = 'tok-1') => json({ authenticated: false, csrfToken })

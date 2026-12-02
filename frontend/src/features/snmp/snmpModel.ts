@@ -1,5 +1,9 @@
-import { nextListSort, parseBasicListQuery, writeBasicListQuery } from '@/lib/listQuery'
-export { MAX_PAGE } from '@/lib/listQuery'
+import {
+  isDefaultStatusView,
+  nextListSort,
+  parseBasicListQuery,
+  writeBasicListQuery,
+} from '@/lib/listQuery'
 import type {
   DeviceListItem,
   DeviceListOptions,
@@ -89,8 +93,7 @@ export function nextSort(query: SnmpQuery, key: SortKey): Pick<SnmpQuery, 'sort'
   return nextListSort(query, key, FIRST_DIR)
 }
 
-export const isDefaultView = (query: SnmpQuery): boolean =>
-  query.q.trim() === '' && query.status === 'all'
+export const isDefaultView: (query: SnmpQuery) => boolean = isDefaultStatusView
 
 /** What the request carries: the query and the debounced search. */
 export const requestOf = (query: SnmpQuery, q: string): DeviceListOptions => ({

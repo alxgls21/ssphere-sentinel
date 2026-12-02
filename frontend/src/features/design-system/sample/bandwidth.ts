@@ -22,7 +22,7 @@ import { SAMPLE_TIME } from './data'
  * to give the chart contract test a second consumer. The numbers are invented.
  */
 
-export interface BandwidthSeries {
+interface BandwidthSeries {
   bucketMs: number
   t: number[]
   /** Bits per second received and sent: one unit, so one axis. */
@@ -48,7 +48,7 @@ function sampleBandwidth(): BandwidthSeries {
 
 export const SAMPLE_BANDWIDTH: BandwidthSeries = sampleBandwidth()
 
-export type BandwidthSeriesId = 'in' | 'out'
+type BandwidthSeriesId = 'in' | 'out'
 
 interface BandwidthSeriesSpec {
   id: BandwidthSeriesId

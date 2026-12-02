@@ -1,15 +1,7 @@
+import { testCounts as counts } from '@/test/list'
 import { describe, expect, it } from 'vitest'
 import type { OverviewSummary, StatusCounts } from '@/api/types'
 import { computeVerdict, sumCounts } from './verdict'
-
-const counts = (over: Partial<StatusCounts> = {}): StatusCounts => ({
-  healthy: 0,
-  warning: 0,
-  critical: 0,
-  unknown: 0,
-  idle: 0,
-  ...over,
-})
 
 function summary(
   servers: Partial<StatusCounts>,

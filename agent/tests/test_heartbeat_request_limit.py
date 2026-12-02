@@ -28,9 +28,8 @@ from agent.tests.request_budget_helpers import (
     EMOJI,
     GREEK,
     TELEMETRY,
-    FakeSentinel,
+    HeartbeatRequestTestCase,
     Harness,
-    agent_logs,
     docker_filling,
     docker_section,
     pad_poll,
@@ -42,28 +41,13 @@ from agent.tests.request_budget_helpers import (
 CONFIG = Config(sentinel_url="https://sentinel.example.com", agent_token="not-a-real-token")
 
 
-class LimitTestCase(unittest.TestCase):
-    snmp = True
-    network = False
-
-    def setUp(self):
-        self.agent = Harness(snmp=self.snmp, network=self.network)
-        self.addCleanup(self.agent.close)
-        self.server = FakeSentinel()
-        self.enterContext(self.server.installed())
-        self.logs = self.enterContext(agent_logs())
-
+class LimitTestCase(HeartbeatRequestTestCase):
     def sections(self):
         """The sections each request carried."""
         return [set(json.loads(body)) for body in self.server.bodies]
 
     def logged(self, level, text=""):
         return [message for message in self.logs if message.startswith(level) and text in message]
-
-    def assert_every_request_within_the_limit(self):
-        for body in self.server.bodies:
-            self.assertLessEqual(len(body), MAX_REQUEST_BYTES)
-        self.assertEqual(self.server.refused, 0)
 
     def networked_docker(self, total, measurements=5):
         """Queue ``measurements`` and size the Docker report so that the telemetry, it and them make ``total`` bytes."""

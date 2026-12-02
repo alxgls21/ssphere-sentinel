@@ -1,4 +1,6 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { elapse } from '@/test/timers'
+import { announcer } from '@/test/queries'
+import { act, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OverviewSummary } from '@/api/types'
 import { registryOverrides } from '@/config/testing'
@@ -129,18 +131,10 @@ describe('useDocumentStatus: title and favicon', () => {
 })
 
 describe('useDocumentStatus: announcing verdict changes', () => {
-  const announcer = () => screen.getByRole('status', { name: 'Announcements' })
-
   /** A summary the test can change between polls. */
   function liveSummary(first: OverviewSummary) {
     const box = { current: first }
     return { box, getOverviewSummary: async () => box.current }
-  }
-
-  async function elapse(ms: number) {
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(ms)
-    })
   }
 
   it('stays silent for the verdict the page starts with', async () => {

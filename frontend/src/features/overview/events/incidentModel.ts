@@ -3,9 +3,9 @@ import { RANGE_MS } from '@/lib/range'
 import { groupByParent } from '@/ui/events/eventModel'
 
 /** The levels an incident opens at. */
-export type IncidentSeverity = 'warning' | 'critical'
+type IncidentSeverity = 'warning' | 'critical'
 
-export interface IncidentRecovery {
+interface IncidentRecovery {
   /** Epoch ms. */
   at: number
   message: string
@@ -15,7 +15,7 @@ export interface IncidentRecovery {
  * Why an incident has no opening: its failure is older than the range, or the events do not reach
  * back to it (the panel holds only the newest ones, so a failure inside the range can fall outside them).
  */
-export type MissingOpening = 'before-range' | 'not-shown'
+type MissingOpening = 'before-range' | 'not-shown'
 
 /**
  * A failure and what became of it, read from the events of one range. Derived
@@ -56,7 +56,7 @@ function descendantsOf(
 const timeOf = (event: SentinelEvent) => Date.parse(event.at)
 
 /** The same monitored thing: both name it (a kind and an id), and the names agree. */
-export function sameSubject(a: SubjectRef, b: SubjectRef): boolean {
+function sameSubject(a: SubjectRef, b: SubjectRef): boolean {
   const named = (subject: SubjectRef) => Boolean(subject.kind) && Boolean(subject.id)
   return named(a) && named(b) && a.kind === b.kind && a.id === b.id
 }

@@ -1,3 +1,4 @@
+import { fact, summaryRegion as summary } from '@/test/queries'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router'
@@ -50,8 +51,6 @@ const page = (api: SentinelApi, search = '', id = 'tgt-1') =>
 const showing = (entry: TargetListItem, over: Partial<TargetDetail> = {}, extra: Served = {}) =>
   apiFor({ detail: detail(entry, over), ...extra })
 
-const summary = () => screen.findByRole('region', { name: 'Summary' })
-
 describe('identity and configuration', () => {
   it('names the target, its status word and where it is, and links back keeping the view', async () => {
     const { api } = showing(item())
@@ -70,13 +69,11 @@ describe('identity and configuration', () => {
     const { api } = showing(item({ protocol: 'tcp' }))
     page(api)
     const panel = await summary()
-    const fact = (label: string) =>
-      within(panel).getByText(label, { selector: 'dt' }).nextElementSibling as HTMLElement
-    expect(fact('Target')).toHaveTextContent('api.example.net:443')
-    expect(fact('Protocol')).toHaveTextContent('TCP 443')
-    expect(fact('Monitoring')).toHaveTextContent('every 60 s, timeout 5 s')
-    expect(fact('Circuit')).toHaveTextContent('CIR-0042')
-    expect(fact('Site')).toHaveTextContent('Athens DC')
+    expect(fact(panel, 'Target')).toHaveTextContent('api.example.net:443')
+    expect(fact(panel, 'Protocol')).toHaveTextContent('TCP 443')
+    expect(fact(panel, 'Monitoring')).toHaveTextContent('every 60 s, timeout 5 s')
+    expect(fact(panel, 'Circuit')).toHaveTextContent('CIR-0042')
+    expect(fact(panel, 'Site')).toHaveTextContent('Athens DC')
   })
 
   it('says monitoring is switched off for a disabled target, and shows no schedule', async () => {

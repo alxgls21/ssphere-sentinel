@@ -22,7 +22,7 @@ export interface CustomerDraft {
   notes: string
 }
 
-export type CustomerField = keyof CustomerDraft
+type CustomerField = keyof CustomerDraft
 export const CUSTOMER_FIELDS: readonly CustomerField[] = ['name', 'notes']
 export const EMPTY_CUSTOMER: CustomerDraft = { name: '', notes: '' }
 
@@ -60,7 +60,7 @@ export interface SiteDraft {
   description: string
 }
 
-export type SiteField = keyof SiteDraft
+type SiteField = keyof SiteDraft
 export const SITE_FIELDS: readonly SiteField[] = ['customerId', 'name', 'description']
 
 export const newSiteDraft = (customerId = ''): SiteDraft => ({

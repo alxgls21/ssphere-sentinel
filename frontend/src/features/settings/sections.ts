@@ -5,7 +5,7 @@ import type { SessionCapabilities } from '@/api/auth'
  * (`capabilities` of the session): a section is shown only when it has something for this account,
  * and a page still checks for itself, because a link can be followed by anyone.
  */
-export type SectionId =
+type SectionId =
   | 'notifications'
   | 'account'
   | 'alert-rules'

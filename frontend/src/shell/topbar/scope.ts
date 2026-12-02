@@ -7,7 +7,7 @@ import type { SelectOption } from '@/ui/controls'
 /** The option value that means "no filter". */
 export const ALL = ''
 
-export interface ScopeChoices {
+interface ScopeChoices {
   customers: SelectOption<string>[]
   sites: SelectOption<string>[]
 }

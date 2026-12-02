@@ -7,7 +7,7 @@ import { ADMIN_PAGE_SIZE } from './adminModel'
  * filters offered are the console API's. Pure, so it is tested without a screen.
  */
 
-export interface AuditQuery {
+interface AuditQuery {
   q: string
   /** One of the actions the API offers, or '' for any. */
   action: string
@@ -17,7 +17,7 @@ export interface AuditQuery {
   page: number
 }
 
-export const DEFAULT_AUDIT_QUERY: AuditQuery = { q: '', action: '', targetType: '', page: 1 }
+const DEFAULT_AUDIT_QUERY: AuditQuery = { q: '', action: '', targetType: '', page: 1 }
 
 /** A filter value from the URL is kept only if it looks like one of the API's own keys. */
 const KEY = /^[a-z_]{1,48}$/
@@ -63,7 +63,7 @@ export function valueText(value: AuditValue): string {
   return String(value)
 }
 
-export interface ChangeLine {
+interface ChangeLine {
   field: string
   before: string
   after: string

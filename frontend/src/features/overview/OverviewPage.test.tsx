@@ -1,3 +1,4 @@
+import { fleetSummary as strip } from '@/test/queries'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -41,7 +42,7 @@ function setup(wide = true, api = createMockApi({ delayMs: 0, now: () => NOW }))
 afterEach(() => vi.unstubAllGlobals())
 
 // jsdom applies no CSS, so the wide hero and the phone bar are both in the DOM: use the hero.
-const strip = () => screen.getByRole('region', { name: 'Fleet summary' })
+
 const loaded = () => within(strip()).findByText('CRITICAL')
 const loadedStrip = () => within(strip()).findByRole('button', { name: /^Fleet status:/ })
 

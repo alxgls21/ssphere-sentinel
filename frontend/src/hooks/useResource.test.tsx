@@ -1,3 +1,4 @@
+import { elapse } from '@/test/timers'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useResource } from './useResource'
@@ -5,6 +6,11 @@ import { useResource } from './useResource'
 afterEach(() => {
   vi.useRealTimers()
 })
+
+const setHidden = (hidden: boolean) => {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+  document.dispatchEvent(new Event('visibilitychange'))
+}
 
 describe('useResource', () => {
   it('goes loading -> success', async () => {
@@ -182,11 +188,6 @@ describe('useResource', () => {
   })
 
   describe('pause', () => {
-    const elapse = async (ms: number) => {
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(ms)
-      })
-    }
     const pausable = (fetcher: () => Promise<number>) =>
       renderHook(({ paused }) => useResource('k', fetcher, { refreshMs: 1000, paused }), {
         initialProps: { paused: false },
@@ -238,10 +239,6 @@ describe('useResource', () => {
   })
 
   describe('hidden tabs', () => {
-    const setHidden = (hidden: boolean) => {
-      Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
-      document.dispatchEvent(new Event('visibilitychange'))
-    }
     afterEach(() => setHidden(false))
 
     it('stops polling while hidden by default', async () => {
@@ -314,10 +311,6 @@ describe('useResource', () => {
   })
 
   describe('overlapping requests', () => {
-    const setHidden = (hidden: boolean) => {
-      Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
-      document.dispatchEvent(new Event('visibilitychange'))
-    }
     afterEach(() => setHidden(false))
 
     /** A request the test answers when it chooses, so completion order is exact. */

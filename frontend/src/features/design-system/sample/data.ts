@@ -163,7 +163,7 @@ const cpu = (index: number) => Math.round(32 + 14 * Math.sin(index / 6) + (index
 const keep = (indexes: readonly number[]) =>
   SPARK_TIMES.map((_, index) => (indexes.includes(index) ? cpu(index) : null))
 
-export interface SparkSpecimen {
+interface SparkSpecimen {
   name: string
   label: string
   /** Oldest first; null where a bucket held no sample. */

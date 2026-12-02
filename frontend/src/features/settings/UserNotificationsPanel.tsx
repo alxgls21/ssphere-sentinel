@@ -1,3 +1,11 @@
+import {
+  SEVERITY_CHOICES,
+  changedByText,
+  notificationDraft,
+  samePreferences,
+  NOTIFICATION_FIELDS,
+  RECEIVING_BLOCK_TEXT,
+} from '@/lib/settings'
 import { useContext, useState } from 'react'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
@@ -6,26 +14,13 @@ import { usePrefs } from '@/app/prefs'
 import { ShellContext } from '@/app/shell'
 import { useResource } from '@/hooks/useResource'
 import { describeWriteFailure, summaryOf, type FormFailure } from '@/lib/forms'
-import { RECEIVING_BLOCK_TEXT, changedByText } from '@/lib/settings'
-import { SEVERITY_CHOICES } from '@/lib/settings'
 import { Panel } from '@/ui/Panel'
 import { Button, Checkbox, RadioGroup } from '@/ui/controls'
 import { Notice } from '@/ui/states'
 import { StatusTag } from '@/ui/status'
 
-const FIELDS = ['enabled', 'minSeverity', 'sendRecovery'] as const
-
 /** The refusals that belong to the "emails on" box: the account cannot receive them. */
 const CANNOT_RECEIVE = new Set(['no_email_address', 'account_inactive', 'no_console_access'])
-
-const draftOf = (settings: UserNotifications): NotificationPreferencesInput => ({
-  enabled: settings.preferences.enabled,
-  minSeverity: settings.preferences.minSeverity,
-  sendRecovery: settings.preferences.sendRecovery,
-})
-
-const same = (a: NotificationPreferencesInput, b: NotificationPreferencesInput): boolean =>
-  a.enabled === b.enabled && a.minSeverity === b.minSeverity && a.sendRecovery === b.sendRecovery
 
 function Form({
   settings,
@@ -36,12 +31,12 @@ function Form({
 }) {
   const api = useApi()
   const shell = useContext(ShellContext)
-  const [draft, setDraft] = useState(() => draftOf(settings))
+  const [draft, setDraft] = useState(() => notificationDraft(settings))
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState<FormFailure | null>(null)
 
-  const kept = draftOf(settings)
-  const dirty = !same(draft, kept)
+  const kept = notificationDraft(settings)
+  const dirty = !samePreferences(draft, kept)
   // An account that cannot receive emails can still be switched off; it cannot be switched on.
   const blocked = settings.receivingBlockedBy !== null
   const change = (patch: Partial<NotificationPreferencesInput>) => {
@@ -65,10 +60,10 @@ function Form({
             'Someone else changed this just now. The values shown are the ones stored.',
           )
         } catch {
-          setFailure(describeWriteFailure(error, FIELDS))
+          setFailure(describeWriteFailure(error, NOTIFICATION_FIELDS))
         }
       } else {
-        setFailure(describeWriteFailure(error, FIELDS))
+        setFailure(describeWriteFailure(error, NOTIFICATION_FIELDS))
       }
       shell?.announce('Notification preferences were not saved.')
     } finally {

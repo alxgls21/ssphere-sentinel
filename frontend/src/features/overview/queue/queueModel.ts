@@ -155,7 +155,7 @@ export function filterItems<T extends AttentionItem>(
   return filter === 'all' ? [...items] : items.filter((item) => item.severity === filter)
 }
 
-export interface QueueCounts {
+interface QueueCounts {
   critical: number
   warning: number
   /** Everything that is a problem (idle rows are not), the number in the panel header. */

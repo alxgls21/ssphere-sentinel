@@ -17,7 +17,7 @@ const LABEL_CHARS = 26
 const clip = (label: string) =>
   label.length > LABEL_CHARS ? `${label.slice(0, LABEL_CHARS - 1)}…` : label
 
-export interface NodeData {
+interface NodeData {
   id: string
   /** What the map writes: the name and, for an entity, its health word. */
   display: string
@@ -27,7 +27,7 @@ export interface NodeData {
   parent?: string
 }
 
-export interface EdgeData {
+interface EdgeData {
   id: string
   source: string
   target: string
@@ -46,7 +46,7 @@ export function nodeData(node: TopologyNode): NodeData {
   }
 }
 
-export const edgeData = (edge: TopologyEdge): EdgeData => ({
+const edgeData = (edge: TopologyEdge): EdgeData => ({
   id: edge.id,
   source: edge.source,
   target: edge.target,

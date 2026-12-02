@@ -8,7 +8,7 @@ export type Simulation = 'none' | 'grayscale' | 'protanopia' | 'deuteranopia' | 
 
 type Filtered = Exclude<Simulation, 'none'>
 
-export interface SimulationOption {
+interface SimulationOption {
   value: Simulation
   label: string
   /** What is being simulated, for the tooltip. */

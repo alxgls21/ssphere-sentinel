@@ -1,6 +1,8 @@
+import { fact, summaryRegion as summary } from '@/test/queries'
+import { LocationSpan as Where } from '@/test/routes'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes, useLocation } from 'react-router'
+import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SentinelApi } from '@/api/client'
 import { ApiError } from '@/api/errors'
@@ -49,11 +51,6 @@ function apiFor(
   }
 }
 
-function Where() {
-  const location = useLocation()
-  return <span data-testid="location">{location.pathname + location.search}</span>
-}
-
 const page = (api: SentinelApi, search = '', id = 'dev-1', state?: unknown) =>
   renderApp(
     <>
@@ -73,7 +70,7 @@ const page = (api: SentinelApi, search = '', id = 'dev-1', state?: unknown) =>
 
 const showing = (d: DeviceDetail, extra: Omit<Served, 'detail'> = {}) =>
   apiFor({ detail: d, ...extra })
-const summary = () => screen.findByRole('region', { name: 'Summary' })
+
 const interfaces = () => screen.findByRole('table', { name: 'Interfaces' })
 const row = (table: HTMLElement, name: string) =>
   within(table).getByText(name).closest('tr') as HTMLElement
@@ -106,14 +103,12 @@ describe('identity', () => {
     const { api } = showing(detail(item()))
     page(api)
     const panel = await summary()
-    const fact = (label: string) =>
-      within(panel).getByText(label, { selector: 'dt' }).nextElementSibling as HTMLElement
-    expect(fact('SNMP')).toHaveTextContent('SNMPv2c port 161')
-    expect(fact('Polling')).toHaveTextContent('every 60 s, timeout 5 s, 2 retries')
-    expect(fact('Site')).toHaveTextContent('Athens DC')
-    expect(fact('sysName')).toHaveTextContent('ath-core-sw.example.net')
-    expect(fact('Uptime at the last poll')).toHaveTextContent('3d')
-    expect(fact('sysObjectID')).toHaveTextContent('1.3.6.1.4.1.9.1.1')
+    expect(fact(panel, 'SNMP')).toHaveTextContent('SNMPv2c port 161')
+    expect(fact(panel, 'Polling')).toHaveTextContent('every 60 s, timeout 5 s, 2 retries')
+    expect(fact(panel, 'Site')).toHaveTextContent('Athens DC')
+    expect(fact(panel, 'sysName')).toHaveTextContent('ath-core-sw.example.net')
+    expect(fact(panel, 'Uptime at the last poll')).toHaveTextContent('3d')
+    expect(fact(panel, 'sysObjectID')).toHaveTextContent('1.3.6.1.4.1.9.1.1')
     expect(within(panel).getByText('Example OS 12.4 on a 48-port switch')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/credential|community|password|secret|auth key/i)
   })

@@ -1,3 +1,4 @@
+import { listTransport as transport } from './testing'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../errors'
 import {
@@ -132,11 +133,6 @@ const detail = (over: Record<string, unknown> = {}) => ({
   interfaces: [iface()],
   ...over,
 })
-
-const transport = (answer: unknown) => {
-  const get = vi.fn(async () => answer)
-  return { get, post: vi.fn() } as unknown as Transport & { get: typeof get }
-}
 
 describe('devices list', () => {
   it('maps the answer onto the view-model, keeping the page, the counts and the scope total', async () => {

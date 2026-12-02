@@ -25,6 +25,13 @@ def measurement(**overrides):
     return payload
 
 
+def enqueue_measurements(queue: MeasurementQueue, count: int) -> list[str]:
+    items = [measurement() for _ in range(count)]
+    for item in items:
+        queue.enqueue(item)
+    return [item["measurement_id"] for item in items]
+
+
 def poll(count=2, **overrides):
     payload = {
         "poll_id": str(uuid.uuid4()),

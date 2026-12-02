@@ -1,3 +1,4 @@
+import { readyChart } from '@/charts/testing/readyChart'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useCallback, useMemo } from 'react'
@@ -7,7 +8,7 @@ import { ChartFrame, type ChartNavigation } from './ChartFrame'
 import type { LegendEntry } from './ChartLegend'
 import type { ChartTableModel } from './ChartTable'
 import type { ChartOption } from './echarts'
-import { fakeCharts, resetFakeCharts } from './testing/fakeEcharts'
+import { resetFakeCharts } from './testing/fakeEcharts'
 import { useSeriesVisibility } from './useSeriesVisibility'
 
 vi.mock('./echarts', async () => (await import('./testing/fakeEcharts')).fakeEchartsModule())
@@ -77,11 +78,6 @@ function renderInPanel(frame = <Frame />) {
       {frame}
     </section>,
   )
-}
-
-async function readyChart() {
-  await waitFor(() => expect(fakeCharts[0]?.setOption).toHaveBeenCalled())
-  return fakeCharts[0]!
 }
 
 beforeEach(() => resetFakeCharts())

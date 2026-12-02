@@ -10,11 +10,18 @@ import type {
   SiteBreakdown,
   SiteEntity,
 } from '@/api/types'
-import { compareSeverity, countStatuses, emptyCounts, worstStatus } from '@/lib/status'
+import {
+  countWithStatus,
+  compareSeverity,
+  countStatuses,
+  emptyCounts,
+  worstStatus,
+} from '@/lib/status'
 import type { Estate, Fleet } from './fixtures'
 import {
   containerHealthOf,
   makeLookup,
+  placeNames,
   offlineFlag,
   serverCounts,
   serverHealthOf,
@@ -113,9 +120,6 @@ function siteEntities(fleet: Fleet, lookup: Lookup, siteId: string): SiteEntity[
   )
 }
 
-const countOf = (entities: SiteEntity[], status: HealthStatus) =>
-  entities.filter((entity) => entity.status === status).length
-
 export function healthBreakdown({ fleet }: Estate, now: number): HealthBreakdown {
   const lookup = makeLookup(fleet)
   const sites: SiteBreakdown[] = fleet.sites.map((site) => ({
@@ -126,8 +130,8 @@ export function healthBreakdown({ fleet }: Estate, now: number): HealthBreakdown
   }))
   sites.sort(
     (a, b) =>
-      countOf(b.entities, 'critical') - countOf(a.entities, 'critical') ||
-      countOf(b.entities, 'warning') - countOf(a.entities, 'warning') ||
+      countWithStatus(b.entities, 'critical') - countWithStatus(a.entities, 'critical') ||
+      countWithStatus(b.entities, 'warning') - countWithStatus(a.entities, 'warning') ||
       a.customerName.localeCompare(b.customerName) ||
       a.siteName.localeCompare(b.siteName),
   )
@@ -156,10 +160,6 @@ const byName = (a: EntityIndexItem, b: EntityIndexItem) =>
 
 export function entityIndex({ fleet }: Estate, now: number): EntityIndex {
   const lookup = makeLookup(fleet)
-  const named = (place: ReturnType<typeof lookup.placeOfSite>) => ({
-    ...(place.customerName ? { customerName: place.customerName } : {}),
-    ...(place.siteName ? { siteName: place.siteName } : {}),
-  })
 
   const servers: EntityIndexItem[] = fleet.servers.map((server) => ({
     id: server.id,
@@ -168,7 +168,7 @@ export function entityIndex({ fleet }: Estate, now: number): EntityIndex {
     detail: server.ipAddress ? `${server.hostname} ${server.ipAddress}` : server.hostname,
     status: serverHealthOf(server),
     ...offlineFlag(server),
-    ...named(lookup.placeOfSite(server.siteId)),
+    ...placeNames(lookup.placeOfSite(server.siteId)),
   }))
   const containers: EntityIndexItem[] = fleet.containers.map((container) => ({
     id: container.id,
@@ -176,7 +176,7 @@ export function entityIndex({ fleet }: Estate, now: number): EntityIndex {
     name: container.name,
     detail: `${container.image} on ${lookup.serverById.get(container.serverId)?.name ?? 'unknown host'}`,
     status: containerHealthOf(container),
-    ...named(lookup.placeOfContainer(container)),
+    ...placeNames(lookup.placeOfContainer(container)),
   }))
   const siteStatus = new Map<string, HealthStatus>()
   const sites: EntityIndexItem[] = fleet.sites.map((site) => {
@@ -191,7 +191,7 @@ export function entityIndex({ fleet }: Estate, now: number): EntityIndex {
       name: site.name,
       detail: `${kinds('server')} servers, ${kinds('container')} containers`,
       status,
-      ...named(lookup.placeOfSite(site.id)),
+      ...placeNames(lookup.placeOfSite(site.id)),
     }
   })
   const customers: EntityIndexItem[] = fleet.customers.map((customer) => {

@@ -20,7 +20,7 @@ const RANGE_MS: Record<RangeKey, number> = {
  * (ongoing, resolved, recovered with no known start, clipped by the axis) beside info events that
  * are no incident.
  */
-export const STORY_EVENTS: readonly SentinelEvent[] = [
+const STORY_EVENTS: readonly SentinelEvent[] = [
   {
     id: 'evt-55559399',
     at: '2026-10-12T14:02:12.000Z',

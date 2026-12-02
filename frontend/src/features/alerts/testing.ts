@@ -1,3 +1,4 @@
+import { fixtureClock } from '@/test/time'
 import type {
   EngineState,
   EngineStatus,
@@ -10,8 +11,7 @@ import type {
 } from '@/api/types'
 
 /** Test fixtures only: incidents, their lists, details and the engine, at one fixed moment. */
-export const NOW = Date.parse('2026-10-18T10:00:00Z')
-export const iso = (secondsAgo: number) => new Date(NOW - secondsAgo * 1000).toISOString()
+export const { NOW, iso } = fixtureClock('2026-10-18T10:00:00Z')
 
 interface ItemOptions {
   id?: string

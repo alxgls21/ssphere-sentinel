@@ -22,7 +22,7 @@ import { deviceDetail, deviceReasonWord } from './devices'
 import { EMPTY, formatAge, formatPercent, withAgo } from './format'
 import { readingOf } from './serverList'
 import { reasonDetail, reasonWord } from './targets'
-import { compareSeverity } from './status'
+import { countWithStatus, needsAttention, compareSeverity } from './status'
 import { sumCounts } from './verdict'
 
 /**
@@ -304,12 +304,6 @@ const sortEntities = (entities: SiteEntity[]): SiteEntity[] =>
       a.name.localeCompare(b.name, 'en', { numeric: true }),
   )
 
-const countOf = (entities: readonly SiteEntity[], status: HealthStatus) =>
-  entities.filter((entity) => entity.status === status).length
-
-const needsALook = (status: HealthStatus): boolean =>
-  status === 'critical' || status === 'warning' || status === 'unknown'
-
 /**
  * How much of the fleet the per-site rows can rest on. Whole lists: all of it. Otherwise the
  * rows are the worst first, so when every problem of every list is among them the sites'
@@ -368,7 +362,7 @@ export function healthOf(
     sites.set(siteId, site)
   }
   for (const item of servers.items) {
-    if (item.server.siteId === null || (onlyProblems && !needsALook(item.health))) continue
+    if (item.server.siteId === null || (onlyProblems && !needsAttention(item.health))) continue
     place(item.server.siteId, item.customerName ?? '', item.siteName ?? '', {
       id: item.server.id,
       kind: 'server',
@@ -378,7 +372,7 @@ export function healthOf(
     })
   }
   for (const item of containers.items) {
-    if (onlyProblems && !needsALook(item.status)) continue
+    if (onlyProblems && !needsAttention(item.status)) continue
     if (!siteOf.has(item.container.serverId) && item.siteName) {
       // Its server is beyond the rows: where it belongs is not known.
       siteCoverage = 'none'
@@ -396,7 +390,7 @@ export function healthOf(
   }
   for (const item of targets.items) {
     const { target } = item
-    if (target.siteId === null || (onlyProblems && !needsALook(item.health))) continue
+    if (target.siteId === null || (onlyProblems && !needsAttention(item.health))) continue
     place(target.siteId, item.customerName ?? '', item.siteName ?? '', {
       id: target.id,
       kind: 'target',
@@ -406,7 +400,7 @@ export function healthOf(
   }
   for (const item of devices.items) {
     const { device } = item
-    if (device.siteId === null || (onlyProblems && !needsALook(item.health))) continue
+    if (device.siteId === null || (onlyProblems && !needsAttention(item.health))) continue
     place(device.siteId, item.customerName ?? '', item.siteName ?? '', {
       id: device.id,
       kind: 'device',
@@ -420,8 +414,8 @@ export function healthOf(
   }))
   ranked.sort(
     (a, b) =>
-      countOf(b.entities, 'critical') - countOf(a.entities, 'critical') ||
-      countOf(b.entities, 'warning') - countOf(a.entities, 'warning') ||
+      countWithStatus(b.entities, 'critical') - countWithStatus(a.entities, 'critical') ||
+      countWithStatus(b.entities, 'warning') - countWithStatus(a.entities, 'warning') ||
       a.customerName.localeCompare(b.customerName) ||
       a.siteName.localeCompare(b.siteName),
   )

@@ -24,7 +24,7 @@ export interface KeyContext {
   overlayOpen: boolean
 }
 
-export type Resolution =
+type Resolution =
   | { type: 'run'; action: ShortcutAction; binding: string }
   /** The first key of a sequence was accepted: wait for the second. */
   | { type: 'pending'; keys: string }

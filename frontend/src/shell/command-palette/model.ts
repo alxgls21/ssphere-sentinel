@@ -6,10 +6,10 @@ import { compareSeverity, needsAttention } from '@/lib/status'
 import { containsScore, fuzzyScore } from './fuzzy'
 import type { ParsedQuery, Scope } from './query'
 
-export type GroupId =
+type GroupId =
   'problems' | 'entities' | 'sites' | 'go-to' | 'actions' | 'scenario' | 'planned' | 'help'
 
-export const GROUP_LABEL: Record<GroupId, string> = {
+const GROUP_LABEL: Record<GroupId, string> = {
   problems: 'Problems',
   entities: 'Entities',
   sites: 'Sites and customers',

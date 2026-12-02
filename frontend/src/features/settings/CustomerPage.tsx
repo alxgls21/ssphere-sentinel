@@ -7,7 +7,7 @@ import { useAuth } from '@/app/auth/auth'
 import { ShellContext } from '@/app/shell'
 import { useViewSearch, useViewTo } from '@/app/viewSearch'
 import { useResource } from '@/hooks/useResource'
-import { useSaveForm } from '@/hooks/useSaveForm'
+import { createDraftEditor, useSaveForm } from '@/hooks/useSaveForm'
 import { cn } from '@/lib/cn'
 import { DeleteConfirm } from '@/ui/DeleteConfirm'
 import { FormNotice } from '@/ui/FormNotice'
@@ -109,10 +109,7 @@ function Editor({ record, onSaved, onCreated }: EditorProps) {
   const patch = record ? customerPatch(draft, record) : null
   const changed = record ? patch !== null : true
 
-  const edit = (changes: Partial<CustomerDraft>) => {
-    setDraft((current) => ({ ...current, ...changes }))
-    form.touched()
-  }
+  const edit = createDraftEditor(setDraft, form.touched)
 
   const submit = () =>
     form.submit(

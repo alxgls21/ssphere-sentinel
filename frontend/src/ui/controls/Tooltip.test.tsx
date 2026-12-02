@@ -23,6 +23,12 @@ function renderTooltip(content: ReactNode = 'Latest probe') {
   return screen.getByRole('button', { name: 'Probe' })
 }
 
+const probeTooltip = (content: string | null) => (
+  <Tooltip content={content}>
+    <button type="button">Probe</button>
+  </Tooltip>
+)
+
 describe('Tooltip on keyboard focus', () => {
   it('opens immediately and describes the trigger while open', async () => {
     const trigger = renderTooltip()
@@ -77,34 +83,24 @@ describe('Tooltip on keyboard focus', () => {
   })
 
   it('does not come back stale after its content was withdrawn while open', async () => {
-    const tooltip = (content: string | null) => (
-      <Tooltip content={content}>
-        <button type="button">Probe</button>
-      </Tooltip>
-    )
-    const { rerender } = render(tooltip('Rail label'))
+    const { rerender } = render(probeTooltip('Rail label'))
     await userEvent.tab()
     expect(screen.getByRole('tooltip')).toBeInTheDocument()
-    rerender(tooltip(null))
+    rerender(probeTooltip(null))
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
-    rerender(tooltip('Rail label'))
+    rerender(probeTooltip('Rail label'))
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
   it('keeps the very same trigger, and its focus, when content comes and goes', async () => {
-    const tooltip = (content: string | null) => (
-      <Tooltip content={content}>
-        <button type="button">Probe</button>
-      </Tooltip>
-    )
-    const { rerender } = render(tooltip(null))
+    const { rerender } = render(probeTooltip(null))
     await userEvent.tab()
     const trigger = screen.getByRole('button', { name: 'Probe' })
     expect(trigger).toHaveFocus()
-    rerender(tooltip('Rail label'))
+    rerender(probeTooltip('Rail label'))
     expect(screen.getByRole('button', { name: 'Probe' })).toBe(trigger)
     expect(trigger).toHaveFocus()
-    rerender(tooltip(null))
+    rerender(probeTooltip(null))
     expect(screen.getByRole('button', { name: 'Probe' })).toBe(trigger)
     expect(trigger).toHaveFocus()
   })

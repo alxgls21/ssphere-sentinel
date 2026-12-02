@@ -33,7 +33,7 @@ export function formatFigure(value: number | null): string {
   return value > 999 ? '999+' : formatInteger(value)
 }
 
-export interface VerdictText {
+interface VerdictText {
   /** The 48px figure: entities needing attention, or an em dash without data. */
   figure: string
   /** Under the verdict word: "need attention of 121", or why there is no verdict. */
@@ -46,7 +46,7 @@ export interface VerdictText {
   scope: string
 }
 
-export interface VerdictContext {
+interface VerdictContext {
   /** The summary resource has data (it may be old). */
   hasData: boolean
   freshness: Freshness

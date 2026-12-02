@@ -25,9 +25,9 @@ import {
  * they can never disagree with each other.
  */
 
-export type LatencySeriesId = 'p95' | 'p50' | 'loss' | 'failed'
+type LatencySeriesId = 'p95' | 'p50' | 'loss' | 'failed'
 
-export interface LatencySeriesSpec {
+interface LatencySeriesSpec {
   id: LatencySeriesId
   label: string
   /** The mark the series is drawn with: the legend and tooltip keys mirror it. */
@@ -45,7 +45,7 @@ export const LATENCY_SERIES: readonly LatencySeriesSpec[] = [
 
 export const LATENCY_SERIES_IDS: readonly LatencySeriesId[] = LATENCY_SERIES.map(({ id }) => id)
 
-export interface LatencySample {
+interface LatencySample {
   t: number
   p95: number | null
   p50: number | null
@@ -130,7 +130,7 @@ export function worstSpikeText(series: NetworkSeries, index: number, tz: Timezon
   return `${formatLatency(series.p95[index])} at ${formatClock(series.t[index] ?? 0, tz, false)}`
 }
 
-export type LimitedSeriesId = 'p95' | 'loss'
+type LimitedSeriesId = 'p95' | 'loss'
 
 /**
  * How far a sample is past its warning limit, in words ("62 ms over warn"), or

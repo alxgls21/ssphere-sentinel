@@ -1,5 +1,5 @@
+import { chartColors } from '@/test/charts'
 import { describe, expect, it } from 'vitest'
-import { CHART_COLOR_TOKENS, type ChartColors } from '@/charts/theme'
 import {
   describeDeviceBucket,
   describeInterfaceBucket,
@@ -16,9 +16,7 @@ import {
 } from './historyModel'
 import { deviceSeries, interfaceSeries } from './testing'
 
-const colors = Object.fromEntries(
-  Object.keys(CHART_COLOR_TOKENS).map((name) => [name, `token:${name}`]),
-) as ChartColors
+const colors = chartColors()
 
 describe('device history', () => {
   it('keeps null buckets null: a gap is never a zero or an interpolation', () => {

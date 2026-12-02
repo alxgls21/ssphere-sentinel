@@ -3,8 +3,6 @@ probes a target or polls a device. Never a token, never an agent of a hidden ser
 
 from __future__ import annotations
 
-from datetime import timedelta
-
 from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
@@ -34,10 +32,6 @@ class AgentListTests(ConsoleDataTestCase):
         self.lonely, _ = create_agent(server=make_server("lonely", site=None, now=self.now), name="lonely-agent")
         make_server("agentless", site=self.hq, now=self.now)
         self.admin = make_user("ops", all_customers=True)
-
-    def seen(self, agent, ago):
-        agent.last_seen_at = None if ago is None else self.now - timedelta(seconds=ago)
-        agent.save(update_fields=["last_seen_at"])
 
     def test_every_agent_of_a_visible_server_with_its_status(self):
         with CaptureQueriesContext(connection) as queries:

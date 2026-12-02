@@ -11,7 +11,7 @@ import { useLayoutMode } from '@/shell/layout'
 import { useViewSearch } from '@/app/viewSearch'
 
 /** One handler per bound action. `binding` is the matched key text ("g o", "3"). */
-export type HotkeyActions = Record<ShortcutAction, (binding: string) => void>
+type HotkeyActions = Record<ShortcutAction, (binding: string) => void>
 
 /**
  * What each registered shortcut does. A Record over every ShortcutAction, so

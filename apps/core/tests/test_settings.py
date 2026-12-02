@@ -60,12 +60,14 @@ def load_settings(**overrides):
     )
 
 
-class ProductionSettingsTests(SimpleTestCase):
+class SettingsTestCase(SimpleTestCase):
     def settings_for(self, **overrides):
         result = load_settings(**overrides)
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
 
+
+class ProductionSettingsTests(SettingsTestCase):
     def assert_refused(self, message, **overrides):
         result = load_settings(**overrides)
         self.assertNotEqual(result.returncode, 0)
@@ -210,13 +212,8 @@ class ProductionSettingsTests(SimpleTestCase):
         self.assertNotIn("app-secret", result.stderr)
 
 
-class SiteAddressTests(SimpleTestCase):
+class SiteAddressTests(SettingsTestCase):
     """SENTINEL_URL: the one setting a new installation needs."""
-
-    def settings_for(self, **overrides):
-        result = load_settings(**overrides)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        return json.loads(result.stdout)
 
     def test_an_https_address_gives_the_host_the_origin_the_emails_and_secure_cookies(self):
         conf = self.settings_for(SENTINEL_URL="https://Sentinel.Example.com/")

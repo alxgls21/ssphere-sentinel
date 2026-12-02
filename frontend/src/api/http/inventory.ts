@@ -57,7 +57,7 @@ export function parseInventoryDevice(raw: unknown): InventoryDevice {
   }
 }
 
-export function parseInventoryDeviceDetail(raw: unknown): InventoryDeviceDetail {
+function parseInventoryDeviceDetail(raw: unknown): InventoryDeviceDetail {
   const row = record(raw)
   return { generatedAt: time(row.generatedAt), item: parseInventoryDevice(row.item) }
 }

@@ -1,10 +1,6 @@
+import { fixedMockApi as api } from '@/api/mock/testing'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../errors'
-import { createMockApi } from './client'
-
-const NOW = Date.parse('2026-10-12T14:00:00Z')
-const api = (scenario: Parameters<typeof createMockApi>[0] = {}) =>
-  createMockApi({ now: () => NOW, delayMs: 0, ...scenario })
 
 describe('listServers', () => {
   it('lists the fleet with health, place and container counts, agreeing with the Overview', async () => {

@@ -11,7 +11,7 @@ import type { Transport } from './transport'
  * one ever sent, is not read.
  */
 
-export function parseAgentOption(raw: unknown): AgentOption {
+function parseAgentOption(raw: unknown): AgentOption {
   const row = record(raw)
   return {
     id: text(row.id),

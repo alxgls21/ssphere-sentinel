@@ -1,6 +1,6 @@
 import type { AuthClient, ConsoleSession, PublishedThresholds, SessionCapabilities } from '../auth'
 import type { ScopeOptions } from '../types'
-import { bad, isRecord } from './parse'
+import { bad, flag, isRecord, text } from './parse'
 import type { Transport } from './transport'
 
 /** Validates the session payload: the shape of a network answer is never trusted. */
@@ -39,10 +39,6 @@ export function parseSession(raw: unknown): ConsoleSession {
 
 function parseCapabilities(raw: unknown): SessionCapabilities {
   if (!isRecord(raw)) throw bad()
-  const flag = (value: unknown): boolean => {
-    if (typeof value !== 'boolean') throw bad()
-    return value
-  }
   return {
     acknowledgeIncidents: flag(raw.acknowledgeIncidents),
     viewAlertRules: flag(raw.viewAlertRules),
@@ -85,10 +81,6 @@ function parseThresholds(raw: unknown): PublishedThresholds {
 
 export function parseScope(raw: unknown): ScopeOptions {
   if (!isRecord(raw) || !Array.isArray(raw.customers) || !Array.isArray(raw.sites)) throw bad()
-  const text = (value: unknown): string => {
-    if (typeof value !== 'string') throw bad()
-    return value
-  }
   return {
     customers: raw.customers.map((row: unknown) => {
       if (!isRecord(row)) throw bad()

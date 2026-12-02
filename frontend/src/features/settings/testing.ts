@@ -1,3 +1,4 @@
+import { fixtureClock } from '@/test/time'
 import { NO_CAPABILITIES, type SessionCapabilities } from '@/api/auth'
 import type {
   AlertRule,
@@ -14,8 +15,7 @@ import type {
 } from '@/api/types'
 
 /** Test fixtures only: settings, alert rules, test emails and the system status, at one fixed moment. */
-export const NOW = Date.parse('2026-10-18T10:00:00Z')
-export const iso = (secondsAgo: number) => new Date(NOW - secondsAgo * 1000).toISOString()
+export const { NOW, iso } = fixtureClock('2026-10-18T10:00:00Z')
 
 /** The capabilities of an account that may do exactly these things. */
 export function can(...names: (keyof SessionCapabilities)[]): SessionCapabilities {

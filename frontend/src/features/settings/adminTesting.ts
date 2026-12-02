@@ -1,3 +1,4 @@
+import { fixtureClock } from '@/test/time'
 import type {
   Account,
   AccountDetail,
@@ -21,15 +22,13 @@ import type {
   PreferenceChange,
   ScopeOptions,
   SiteDetail,
-  SiteList,
   SiteRecord,
   UserNotifications,
   VerificationAnswer,
 } from '@/api/types'
 
 /** Test fixtures only: the records the administration pages show, at one fixed moment. */
-export const NOW = Date.parse('2026-10-18T10:00:00Z')
-export const iso = (secondsAgo: number) => new Date(NOW - secondsAgo * 1000).toISOString()
+export const { NOW, iso } = fixtureClock('2026-10-18T10:00:00Z')
 
 export const SCOPE: ScopeOptions = {
   customers: [
@@ -81,13 +80,6 @@ export const customerList = (items: CustomerRecord[], scopeTotal = items.length)
   items,
   page: page(items.length),
   scopeTotal,
-})
-
-export const siteList = (items: SiteRecord[]): SiteList => ({
-  generatedAt: iso(0),
-  items,
-  page: page(items.length),
-  scopeTotal: items.length,
 })
 
 export const customerDetail = (item: CustomerRecord, sites: SiteRecord[] = []): CustomerDetail => ({

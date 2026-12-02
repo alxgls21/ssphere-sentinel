@@ -1,3 +1,4 @@
+import { fixtureClock } from '@/test/time'
 import { testList } from '@/test/list'
 import type {
   TargetDetail,
@@ -10,8 +11,7 @@ import type {
 
 /** Fixtures for the Network tests, in the shapes the console API serves. Imported by tests only. */
 
-export const NOW = Date.parse('2026-10-17T10:00:00Z')
-export const iso = (secondsAgo: number) => new Date(NOW - secondsAgo * 1000).toISOString()
+export const { NOW, iso } = fixtureClock('2026-10-17T10:00:00Z')
 
 export const measurement = (over: Partial<TargetMeasurement> = {}): TargetMeasurement => ({
   measuredAt: iso(20),

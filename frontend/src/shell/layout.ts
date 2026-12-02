@@ -6,7 +6,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
  * the full desktop layout renders, which is the layout everything else is
  * written against.
  */
-export interface LayoutMode {
+interface LayoutMode {
   /** Below 768px: a 48px app bar replaces the topbar and the status bar is hidden. */
   phone: boolean
   /** Below 1024px: the sidebar is an off-canvas drawer behind a menu button. */

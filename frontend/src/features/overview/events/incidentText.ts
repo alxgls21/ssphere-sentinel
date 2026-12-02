@@ -132,7 +132,7 @@ export function incidentName(
   return parts.join(', ')
 }
 
-export interface IncidentFact {
+interface IncidentFact {
   label: string
   value: string
 }

@@ -1,7 +1,7 @@
 import type { SortDirection } from '@/api/types'
 
 /** The console API accepts pages 1 through 10,000. */
-export const MAX_PAGE = 10_000
+const MAX_PAGE = 10_000
 
 export const positiveWhole = (value: number | undefined, fallback: number): number =>
   value !== undefined && Number.isInteger(value) && value >= 1 ? value : fallback
@@ -22,7 +22,7 @@ export function nextListSort<Key extends string>(
   return { sort: key, dir: firstDir[key] }
 }
 
-export interface BasicListQuery<Status extends string, Key extends string> {
+interface BasicListQuery<Status extends string, Key extends string> {
   q: string
   status: Status
   sort: Key
@@ -71,14 +71,15 @@ export function writeBasicListQuery<Status extends string, Key extends string>(
   firstDir: Record<Key, SortDirection>,
 ): URLSearchParams {
   const next = new URLSearchParams(params)
-  const set = (name: string, value: string, isDefault: boolean) =>
-    setQueryParam(next, name, value, isDefault)
   // As typed: the search box shows this parameter back, so trimming it here would swallow the
   // space typed between two words. A blank search is no search.
-  set('q', query.q, query.q.trim() === '')
-  set('status', query.status, query.status === defaults.status)
-  set('sort', query.sort, query.sort === defaults.sort)
-  set('dir', query.dir, query.dir === firstDir[query.sort])
-  set('page', String(query.page), query.page === defaults.page)
+  setQueryParam(next, 'q', query.q, query.q.trim() === '')
+  setQueryParam(next, 'status', query.status, query.status === defaults.status)
+  setQueryParam(next, 'sort', query.sort, query.sort === defaults.sort)
+  setQueryParam(next, 'dir', query.dir, query.dir === firstDir[query.sort])
+  setQueryParam(next, 'page', String(query.page), query.page === defaults.page)
   return next
 }
+
+export const isDefaultStatusView = (query: { q: string; status: string }): boolean =>
+  query.q.trim() === '' && query.status === 'all'

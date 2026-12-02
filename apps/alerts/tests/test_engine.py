@@ -29,11 +29,6 @@ class ServerOfflineTests(EngineTestCase):
         self.rule = self.enable("server-offline")
         self.server = self.fleet.server("web-1", site=self.fleet.hq, seen=0)
 
-    def open_incident(self) -> Incident:
-        evaluate(91)
-        evaluate(150)
-        return Incident.objects.get()
-
     def test_the_condition_must_hold_for_the_activation_time(self):
         evaluate(80)
         self.assertFalse(AlertEvaluationState.objects.exists())

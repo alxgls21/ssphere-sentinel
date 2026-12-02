@@ -8,7 +8,7 @@ import { isTestEmailOpen } from '@/lib/settings'
 export const POLL_MS = 3000
 export const POLL_MAX_MS = 30_000
 
-export type PollTrouble = 'unreadable' | 'gone' | null
+type PollTrouble = 'unreadable' | 'gone' | null
 
 /**
  * Follows the user's latest test email. It asks for it again only while it is queued or being

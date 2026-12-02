@@ -1,15 +1,13 @@
+import { chartColors, chartTokens, optionList as list } from '@/test/charts'
 import { describe, expect, it } from 'vitest'
 import type { ServerSeries } from '@/api/types'
 import type { ChartOption, LineSeriesOption } from '@/charts/echarts'
-import { CHART_COLOR_TOKENS, type ChartColors, type ChartTokens } from '@/charts/theme'
 import type { IncidentSpan } from '@/charts/incidentSpans'
 import { describeSample, historyTable, summarizeHistory, tooltipContent } from './historyModel'
 import { HISTORY_CHART_HEIGHT_PX, buildHistoryOption, historyGridHeight } from './historyOption'
 
-const colors = Object.fromEntries(
-  Object.keys(CHART_COLOR_TOKENS).map((name) => [name, `token:${name}`]),
-) as ChartColors
-const tokens: ChartTokens = { colors, fontFamily: 'mono', scale: 1 }
+const colors = chartColors()
+const tokens = chartTokens(colors)
 
 const T0 = Date.parse('2026-10-12T13:38:00Z')
 const series = (over: Partial<ServerSeries> = {}): ServerSeries => ({
@@ -25,7 +23,6 @@ const series = (over: Partial<ServerSeries> = {}): ServerSeries => ({
 const build = (hidden: string[] = [], height?: number): ChartOption =>
   buildHistoryOption({ series: series(), tz: 'utc', hidden: new Set(hidden), tokens, height })
 const lines = (option: ChartOption) => [option.series ?? []].flat() as LineSeriesOption[]
-const list = (value: unknown) => [value ?? []].flat() as Record<string, unknown>[]
 
 describe('the warning limit it draws', () => {
   const marks = (limit?: { warn: number; origin: 'server' | 'default' }) =>

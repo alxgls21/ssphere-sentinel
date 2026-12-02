@@ -24,21 +24,22 @@ from the queue, with an error in the log, and the polls behind it go on.
 from __future__ import annotations
 
 import logging
-import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 from agent.acknowledgement import SNMP, Acknowledgement, parse_acknowledgement
+from agent.delivery import (
+    BATCH_BACKOFF_BASE_SECONDS as BATCH_BACKOFF_BASE_SECONDS,
+    BATCH_BACKOFF_MAX_SECONDS as BATCH_BACKOFF_MAX_SECONDS,
+    MAX_LOGGED_DROPS,
+    BatchBackoff,
+    rejection_detail,
+)
 from agent.errors import safe_text
 from agent.http_client import MAX_REQUEST_BYTES, encoded_size, size_with_member
 from agent.measurement_queue import MeasurementQueue, QueueError
-from agent.network_delivery import (
-    BATCH_BACKOFF_BASE_SECONDS,
-    BATCH_BACKOFF_MAX_SECONDS,
-    MAX_LOGGED_DROPS,
-)
 from agent.snmp_payload import (
     MAX_INTERFACES_PER_REPORT,
     MAX_POLLS_PER_REPORT,
@@ -93,15 +94,11 @@ class SnmpDelivery:
         time_fn: Callable[[], float] = time.monotonic,
     ) -> None:
         self.queue = queue
-        self._time_fn = time_fn
-        self._lock = threading.Lock()
-        self._consecutive_failures = 0
-        self._backoff_until = 0.0
+        self._backoff = BatchBackoff(time_fn)
 
     @property
     def backoff_remaining(self) -> float:
-        with self._lock:
-            return max(0.0, self._backoff_until - self._time_fn())
+        return self._backoff.remaining
 
     def prepare_batch(self, request_bytes: int = SNMP_ONLY_REQUEST_BYTES) -> SnmpBatch:
         """The polls to send now. ``request_bytes`` is the size of the request they would join, with
@@ -172,9 +169,7 @@ class SnmpDelivery:
             self._back_off(ack.batch_failure or "ambiguous response", len(batch.polls))
             return ack
 
-        with self._lock:
-            self._consecutive_failures = 0
-            self._backoff_until = 0.0
+        self._backoff.reset()
 
         _log_permanent_rejections(ack.permanent)
         if ack.unresolved:
@@ -196,15 +191,7 @@ class SnmpDelivery:
         return ack
 
     def _back_off(self, reason: str, count: int) -> None:
-        with self._lock:
-            self._consecutive_failures += 1
-            # The exponent is capped: after about a week of failures (a server
-            # that never learns SNMP, say) 2 ** n no longer fits a float.
-            delay = min(
-                BATCH_BACKOFF_BASE_SECONDS * (2 ** min(self._consecutive_failures - 1, 16)),
-                BATCH_BACKOFF_MAX_SECONDS,
-            )
-            self._backoff_until = self._time_fn() + delay
+        delay = self._backoff.record_failure()
         logger.warning(
             "SNMP batch of %d poll(s) not acknowledged (%s); kept queued, next attempt in %ds",
             count,
@@ -223,5 +210,5 @@ def _log_permanent_rejections(permanent: dict[str, str]) -> None:
         logger.warning(
             "Rejected SNMP poll %s: %s",
             poll_id,
-            "".join(ch if ch.isprintable() else " " for ch in reason)[:200] or "-",
+            rejection_detail(reason),
         )

@@ -43,7 +43,7 @@ export function targetGridHeight(containerPx: number | undefined, scale: number)
   return stackedGridHeight(containerPx, scale, FIXED, G.grid, GRIDS)
 }
 
-export interface TargetOptionInput {
+interface TargetOptionInput {
   protocol: TargetProtocol
   series: TargetSeries
   tz: Timezone

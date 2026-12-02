@@ -1,3 +1,4 @@
+import { fleetStatusButton as hero } from '@/test/queries'
 import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -23,8 +24,6 @@ function fleet(
     containers: { total: 0, counts: counts(containers) },
   })
 }
-
-const hero = () => screen.getByRole('button', { name: /^Fleet status:/ })
 
 describe('VerdictHero: critical (the reference story)', () => {
   it('shows 6 of 81 needing attention beside a CRITICAL word with its glyph', () => {

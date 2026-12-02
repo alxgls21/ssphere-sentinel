@@ -1,5 +1,5 @@
+import { chartColors } from '@/test/charts'
 import { describe, expect, it } from 'vitest'
-import { CHART_COLOR_TOKENS, type ChartColors } from '@/charts/theme'
 import {
   describeSample,
   hasHistory,
@@ -12,9 +12,7 @@ import {
 } from './targetHistoryModel'
 import { series } from './testing'
 
-const colors = Object.fromEntries(
-  Object.keys(CHART_COLOR_TOKENS).map((name) => [name, `token:${name}`]),
-) as ChartColors
+const colors = chartColors()
 
 describe('the series of a target', () => {
   it('names the loss series for what the protocol measures', () => {

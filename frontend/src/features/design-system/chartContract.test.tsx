@@ -1,10 +1,11 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { readyChart as drawn } from '@/charts/testing/readyChart'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServerSeries, TargetSeries } from '@/api/types'
 import type { ChartOption } from '@/charts/echarts'
-import { fakeCharts, resetFakeCharts } from '@/charts/testing/fakeEcharts'
+import { resetFakeCharts } from '@/charts/testing/fakeEcharts'
 import { isReferenceSeries } from '@/charts/testing/referenceSeries'
 import { CHART_COLOR_TOKENS } from '@/charts/theme'
 import LatencyChart from '@/features/overview/latency/LatencyChart'
@@ -158,11 +159,6 @@ const panel = (chart: ReactElement) =>
       {chart}
     </section>,
   )
-
-async function drawn() {
-  await waitFor(() => expect(fakeCharts[0]?.setOption).toHaveBeenCalled())
-  return fakeCharts[0]!
-}
 
 /** The option the chart was last given. */
 const optionOf = (chart: Awaited<ReturnType<typeof drawn>>) =>

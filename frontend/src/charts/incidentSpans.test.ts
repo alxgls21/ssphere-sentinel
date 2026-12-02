@@ -1,14 +1,11 @@
+import { chartColors } from '@/test/charts'
 import { describe, expect, it } from 'vitest'
 import { incident } from '@/features/alerts/testing'
 import type { IncidentItem } from '@/api/types'
-import type { ChartColors } from './theme'
-import { CHART_COLOR_TOKENS } from './theme'
 import { incidentSentence, incidentSeries, incidentSpans } from './incidentSpans'
 
 const T = (hhmm: string) => Date.parse(`2026-10-12T${hhmm}:00Z`)
-const colors = Object.fromEntries(
-  Object.keys(CHART_COLOR_TOKENS).map((name) => [name, `token:${name}`]),
-) as ChartColors
+const colors = chartColors()
 
 const at = (over: Partial<IncidentItem>, ref = 'srv-1'): IncidentItem => ({
   ...incident({ kind: 'server', ref }),

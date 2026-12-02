@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { crudTransport as transport } from './testing'
+import { describe, expect, it } from 'vitest'
 import {
   createCustomer,
   createSite,
@@ -12,7 +13,6 @@ import {
   updateCustomer,
   updateSite,
 } from './customers'
-import type { Transport } from './transport'
 
 /** The shapes below are what apps/console serves (customers.py). */
 const customer = (over: Record<string, unknown> = {}) => ({
@@ -54,19 +54,6 @@ const customerDetail = {
 }
 const siteDetail = { generatedAt: '2026-10-17T10:00:05.000Z', item: site() }
 const deleted = { generatedAt: '2026-10-17T10:00:05.000Z', deleted: { id: 'c1', name: 'Meridian' } }
-
-const transport = (answer: unknown) => {
-  const get = vi.fn(async () => answer)
-  const post = vi.fn(async () => answer)
-  const patch = vi.fn(async () => answer)
-  const del = vi.fn(async () => answer)
-  return { get, post, patch, delete: del } as unknown as Transport & {
-    get: typeof get
-    post: typeof post
-    patch: typeof patch
-    delete: typeof del
-  }
-}
 
 describe('customers', () => {
   it('lists them with the page and the scope total, sending only what differs from the defaults', async () => {

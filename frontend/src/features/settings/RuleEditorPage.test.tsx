@@ -1,6 +1,8 @@
+/** The browser's Back after such a jump: the page stays mounted and the address is the rule's again. */
+import { BackButton as Back, RoutePath as Where } from '@/test/routes'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes, useLocation, useNavigate } from 'react-router'
+import { Route, Routes, useNavigate } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SentinelApi } from '@/api/client'
 import { ApiError } from '@/api/errors'
@@ -29,11 +31,6 @@ const detailOf = (item: AlertRule): AlertRuleDetail => ({
   changeEffects: CHANGE_EFFECTS,
 })
 
-function Where() {
-  const { pathname, search } = useLocation()
-  return <span data-testid="where">{pathname + search}</span>
-}
-
 /** A jump inside the app, as the command palette's "New alert rule" makes: the page stays mounted. */
 function ToNewRule() {
   const navigate = useNavigate()
@@ -44,16 +41,6 @@ function ToNewRule() {
       onClick={() => void navigate('/settings/alert-rules/new')}
     >
       jump to a new rule
-    </button>
-  )
-}
-
-/** The browser's Back after such a jump: the page stays mounted and the address is the rule's again. */
-function Back() {
-  const navigate = useNavigate()
-  return (
-    <button type="button" data-testid="back" onClick={() => void navigate(-1)}>
-      back
     </button>
   )
 }

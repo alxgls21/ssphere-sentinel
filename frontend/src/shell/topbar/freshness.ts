@@ -8,7 +8,7 @@ export function compactAge(seconds: number): string {
   return `${Math.floor(seconds / 86_400)}d`
 }
 
-export interface FreshnessText {
+interface FreshnessText {
   /** What the chip shows. It ticks every second, so it is hidden from assistive technology. */
   text: string
   /**

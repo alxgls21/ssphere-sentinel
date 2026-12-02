@@ -1,5 +1,9 @@
-import { nextListSort, parseBasicListQuery, writeBasicListQuery } from '@/lib/listQuery'
-export { MAX_PAGE } from '@/lib/listQuery'
+import {
+  isDefaultStatusView,
+  nextListSort,
+  parseBasicListQuery,
+  writeBasicListQuery,
+} from '@/lib/listQuery'
 import type {
   SortDirection,
   TargetListItem,
@@ -91,8 +95,7 @@ export function nextSort(query: NetworkQuery, key: SortKey): Pick<NetworkQuery, 
   return nextListSort(query, key, FIRST_DIR)
 }
 
-export const isDefaultView = (query: NetworkQuery): boolean =>
-  query.q.trim() === '' && query.status === 'all'
+export const isDefaultView: (query: NetworkQuery) => boolean = isDefaultStatusView
 
 /** What the request carries: the query and the debounced search. */
 export const requestOf = (query: NetworkQuery, q: string): TargetListOptions => ({
@@ -112,7 +115,7 @@ export { agentServerPath } from '@/lib/paths'
 /* -------------------------------------------------------------- the values */
 
 /** A cell that is a current reading, or nothing and the reason why. */
-export interface ReadingCell {
+interface ReadingCell {
   text: string
   /** Why there is no current reading, and what the last measurement said. */
   note?: string

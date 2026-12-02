@@ -1,9 +1,9 @@
-import { useState, type RefObject } from 'react'
+import { useState, type Dispatch, type SetStateAction, type RefObject } from 'react'
 import { describeWriteFailure, summaryOf, type FormFailure } from '@/lib/forms'
 
 export type FieldErrors<Field extends string> = Partial<Record<Field, readonly string[]>>
 
-export interface SaveForm<Field extends string> {
+interface SaveForm<Field extends string> {
   /** What is wrong with each field: the form's own checks, then the server's answer. */
   errors: FieldErrors<Field>
   /** The names of the fields that are wrong, for the summary on top. */
@@ -24,6 +24,16 @@ export interface SaveForm<Field extends string> {
     action: () => Promise<void>,
     words: { failed: string },
   ) => Promise<boolean>
+}
+
+export function createDraftEditor<Draft>(
+  setDraft: Dispatch<SetStateAction<Draft>>,
+  touched: () => void,
+) {
+  return (changes: Partial<Draft>) => {
+    setDraft((current) => ({ ...current, ...changes }))
+    touched()
+  }
 }
 
 const hasAny = <Field extends string>(errors: FieldErrors<Field>): boolean =>

@@ -1,6 +1,13 @@
+import {
+  networkTargetsTable as table,
+  rowWithLink as rowOf,
+  rowNames as names,
+} from '@/test/queries'
+import { LocationOutput as Where } from '@/test/routes'
+import { stubViewport } from '@/test/viewport'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes, useLocation } from 'react-router'
+import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SentinelApi } from '@/api/client'
 import { ApiError } from '@/api/errors'
@@ -10,15 +17,6 @@ import { createTestApi, renderApp } from '@/test/render'
 import NetworkPage from './NetworkPage'
 import { NOW, item, iso, list, measurement } from './testing'
 
-/** jsdom has no viewport: every media query answers the same, so a test picks "desktop" or "phone". */
-function stubViewport(wide: boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches: wide,
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  })) as unknown as typeof window.matchMedia
-}
 const realMatchMedia = window.matchMedia
 const overrides = registryOverrides()
 beforeEach(() => stubViewport(true))
@@ -26,11 +24,6 @@ afterEach(() => {
   window.matchMedia = realMatchMedia
   overrides.restore()
 })
-
-function Where() {
-  const location = useLocation()
-  return <output aria-label="location">{location.pathname + location.search}</output>
-}
 
 /** A fleet with every situation an operator has to tell apart. */
 const FLEET: TargetListItem[] = [
@@ -93,15 +86,6 @@ const page = (route = '/network', api: SentinelApi = served(list(FLEET)).api) =>
     </>,
     { api, route },
   )
-
-const table = () => screen.findByRole('table', { name: 'Network targets' })
-const rowOf = (t: HTMLElement, name: string) =>
-  within(t).getByRole('link', { name }).closest('tr') as HTMLElement
-const names = (t: HTMLElement) =>
-  within(t)
-    .getAllByRole('row')
-    .slice(1)
-    .map((row) => within(row).getAllByRole('cell')[1]?.querySelector('a')?.textContent ?? '')
 
 describe('the inventory', () => {
   it('lists the targets as the API ordered them and says how many it shows', async () => {

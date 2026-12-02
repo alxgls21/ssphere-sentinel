@@ -1,6 +1,8 @@
+import { fact, summaryRegion as summary } from '@/test/queries'
+import { LocationSpan as Where } from '@/test/routes'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes, useLocation } from 'react-router'
+import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SentinelApi } from '@/api/client'
 import { ApiError } from '@/api/errors'
@@ -12,11 +14,6 @@ import { detail, incident, iso, NOW, overview, engine } from './testing'
 
 const overrides = registryOverrides()
 afterEach(() => overrides.restore())
-
-function Where() {
-  const location = useLocation()
-  return <span data-testid="location">{location.pathname + location.search}</span>
-}
 
 interface Served {
   detail?: IncidentDetail | Error
@@ -76,9 +73,6 @@ function page(
   return served
 }
 
-const summary = () => screen.findByRole('region', { name: 'Summary' })
-const fact = (panel: HTMLElement, label: string) =>
-  within(panel).getByText(label, { selector: 'dt' }).nextElementSibling as HTMLElement
 const header = () =>
   screen.getByRole('heading', { level: 1 }).parentElement?.parentElement as HTMLElement
 

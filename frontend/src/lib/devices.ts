@@ -236,7 +236,7 @@ export function invalidSentence(rates: InterfaceRates): string | null {
   }
 }
 
-export type RateKind = 'bps' | 'percent' | 'perSecond'
+type RateKind = 'bps' | 'percent' | 'perSecond'
 
 /** A rate cell: the value, or a dash and why there is none. Never 0 for a value that is not known. */
 export interface RateCell {

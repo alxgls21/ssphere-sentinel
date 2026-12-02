@@ -1,5 +1,5 @@
+import { chartColors } from '@/test/charts'
 import { describe, expect, it } from 'vitest'
-import { CHART_COLOR_TOKENS, type ChartColors } from '@/charts/theme'
 import {
   LATENCY_SERIES,
   LATENCY_WARN_LABEL,
@@ -22,9 +22,7 @@ import {
 } from './latencyModel'
 import { T0, makeEmptySeries, makeSeries } from './testSeries'
 
-const colors = Object.fromEntries(
-  Object.keys(CHART_COLOR_TOKENS).map((name) => [name, `token:${name}`]),
-) as ChartColors
+const colors = chartColors()
 
 describe('summarizeLatency', () => {
   it('says what the chart shows now: latest p95, the samples over the limit and the worst, the latest loss', () => {

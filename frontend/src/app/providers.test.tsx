@@ -1,3 +1,4 @@
+import { jsonResponse as reply } from '@/test/response'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -31,9 +32,6 @@ const SCOPE = {
   customers: [{ id: 'c1', name: 'Acme' }],
   sites: [{ id: 's1', customerId: 'c1', name: 'DC' }],
 }
-
-const reply = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 /** A console API in a function: who is signed in, and what each call sees. */
 function stubApi(initial: Record<string, unknown>) {

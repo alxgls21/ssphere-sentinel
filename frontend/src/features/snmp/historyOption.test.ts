@@ -1,6 +1,6 @@
+import { chartColors, chartTokens, optionList as list } from '@/test/charts'
 import { describe, expect, it } from 'vitest'
 import type { BarSeriesOption, ChartOption, LineSeriesOption } from '@/charts/echarts'
-import { CHART_COLOR_TOKENS, type ChartColors, type ChartTokens } from '@/charts/theme'
 import {
   SNMP_CHART_HEIGHT_PX,
   buildDeviceOption,
@@ -9,14 +9,12 @@ import {
 } from './historyOption'
 import { deviceSeries, interfaceSeries } from './testing'
 
-const colors = Object.fromEntries(
-  Object.keys(CHART_COLOR_TOKENS).map((name) => [name, `token:${name}`]),
-) as ChartColors
-const tokens: ChartTokens = { colors, fontFamily: 'mono', scale: 1 }
+const colors = chartColors()
+const tokens = chartTokens(colors)
 
 type Series = LineSeriesOption & BarSeriesOption
 const all = (option: ChartOption) => [option.series ?? []].flat() as Series[]
-const list = (value: unknown) => [value ?? []].flat() as Record<string, unknown>[]
+
 const valuesOf = (option: ChartOption, id: string) =>
   ((all(option).find((s) => s.id === id)?.data ?? []) as [number, number | null][]).map(
     ([, value]) => value,

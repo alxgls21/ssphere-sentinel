@@ -1,5 +1,4 @@
 import { isOneOf, nextListSort, setQueryParam, wholePage } from '@/lib/listQuery'
-export { MAX_PAGE } from '@/lib/listQuery'
 import type {
   AlertRule,
   AlertRuleListOptions,
@@ -122,17 +121,15 @@ export function parseQuery(params: URLSearchParams): RulesQuery {
 /** Writes a query into URL params, omitting defaults to keep links short. Other params are kept. */
 export function writeQuery(params: URLSearchParams, query: RulesQuery): URLSearchParams {
   const next = new URLSearchParams(params)
-  const set = (name: string, value: string, isDefault: boolean) =>
-    setQueryParam(next, name, value, isDefault)
   // As typed (the search box shows it back; see writeBasicListQuery). A blank search is no search.
-  set('q', query.q, query.q.trim() === '')
-  set('enabled', query.enabled, query.enabled === DEFAULT_QUERY.enabled)
-  set('kind', query.kind, query.kind === DEFAULT_QUERY.kind)
-  set('severity', query.severity, query.severity === DEFAULT_QUERY.severity)
-  set('scope', query.scope, query.scope === DEFAULT_QUERY.scope)
-  set('sort', query.sort, query.sort === DEFAULT_QUERY.sort)
-  set('dir', query.dir, query.dir === FIRST_DIR[query.sort])
-  set('page', String(query.page), query.page === DEFAULT_QUERY.page)
+  setQueryParam(next, 'q', query.q, query.q.trim() === '')
+  setQueryParam(next, 'enabled', query.enabled, query.enabled === DEFAULT_QUERY.enabled)
+  setQueryParam(next, 'kind', query.kind, query.kind === DEFAULT_QUERY.kind)
+  setQueryParam(next, 'severity', query.severity, query.severity === DEFAULT_QUERY.severity)
+  setQueryParam(next, 'scope', query.scope, query.scope === DEFAULT_QUERY.scope)
+  setQueryParam(next, 'sort', query.sort, query.sort === DEFAULT_QUERY.sort)
+  setQueryParam(next, 'dir', query.dir, query.dir === FIRST_DIR[query.sort])
+  setQueryParam(next, 'page', String(query.page), query.page === DEFAULT_QUERY.page)
   return next
 }
 

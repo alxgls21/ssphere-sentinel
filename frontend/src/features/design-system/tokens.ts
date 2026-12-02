@@ -7,9 +7,9 @@ import { contrastRatio, parseColor, type Rgba } from './colors'
  * src/styles/tokens.test.ts checks the file. A test keeps this list in step with
  * tokens.css: add a token there and it must be placed here.
  */
-export type TokenUse = 'surface' | 'text' | 'mark' | 'ordinal' | 'decorative' | 'exempt' | 'overlay'
+type TokenUse = 'surface' | 'text' | 'mark' | 'ordinal' | 'decorative' | 'exempt' | 'overlay'
 
-export interface TokenSpec {
+interface TokenSpec {
   /** The name after --color-. */
   name: string
   /** Where it is used, in a few words. */
@@ -17,7 +17,7 @@ export interface TokenSpec {
   use: TokenUse
 }
 
-export interface TokenGroup {
+interface TokenGroup {
   id: string
   label: string
   tokens: readonly TokenSpec[]
@@ -148,7 +148,7 @@ export interface ResolvedToken extends TokenSpec {
   passes: boolean | null
 }
 
-export interface ResolvedGroup {
+interface ResolvedGroup {
   id: string
   label: string
   tokens: readonly ResolvedToken[]

@@ -9,7 +9,7 @@
  */
 export type ApiMode = 'http' | 'mock'
 
-export interface RuntimeEnv {
+interface RuntimeEnv {
   PROD: boolean
   VITE_SENTINEL_API?: string | undefined
 }

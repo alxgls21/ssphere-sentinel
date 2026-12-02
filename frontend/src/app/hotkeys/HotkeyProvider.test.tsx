@@ -1,3 +1,4 @@
+import { shellState } from '@/test/queries'
 import { act, fireEvent, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NEXT_PROBLEM_EVENT, type NextProblemDetail } from '@/config/events'
@@ -59,7 +60,7 @@ function setup(route = '/') {
     { route },
   )
   return {
-    state: () => JSON.parse(screen.getByLabelText('state').textContent ?? '{}'),
+    state: shellState,
     /** Presses a shortcut; true means the page did not call preventDefault. */
     press: (spec: string, target: Element = document.body) =>
       fireEvent.keyDown(target, keyInit(spec)),

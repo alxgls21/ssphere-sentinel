@@ -13,10 +13,10 @@ import type { Fleet } from './fixtures'
 import {
   containerHealthOf,
   makeLookup,
+  placeNames,
   offlineFlag,
   serverHealthOf,
   type Lookup,
-  type Place,
 } from './lookup'
 import { toIso } from './time'
 
@@ -109,11 +109,6 @@ function describeContainer(container: DockerContainer, host: Server | undefined)
   }
 }
 
-const withPlace = (place: Place): Pick<AttentionItem, 'customerName' | 'siteName'> => ({
-  ...(place.customerName ? { customerName: place.customerName } : {}),
-  ...(place.siteName ? { siteName: place.siteName } : {}),
-})
-
 function isAttention(status: HealthStatus): status is AttentionSeverity {
   return status !== 'healthy'
 }
@@ -153,7 +148,7 @@ export function listAttention(fleet: Fleet, now: number, includeIdle: boolean): 
       severity,
       ...offlineFlag(server),
       ...describeServer(server, now),
-      ...withPlace(lookup.placeOfSite(server.siteId)),
+      ...placeNames(lookup.placeOfSite(server.siteId)),
     }))
   }
   for (const container of fleet.containers) {
@@ -165,7 +160,7 @@ export function listAttention(fleet: Fleet, now: number, includeIdle: boolean): 
       severity,
       ...describeContainer(container, host),
       ...(host ? { hostName: host.name } : {}),
-      ...withPlace(lookup.placeOfContainer(container)),
+      ...placeNames(lookup.placeOfContainer(container)),
     }))
   }
   return { generatedAt: toIso(now), items: items.sort(compareItems), hiddenIdle }

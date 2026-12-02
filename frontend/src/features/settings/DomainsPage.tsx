@@ -11,7 +11,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useListQuery } from '@/hooks/useListQuery'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useResource } from '@/hooks/useResource'
-import { useSaveForm } from '@/hooks/useSaveForm'
+import { createDraftEditor, useSaveForm } from '@/hooks/useSaveForm'
 import { cn } from '@/lib/cn'
 import { formatInteger } from '@/lib/format'
 import { FormNotice } from '@/ui/FormNotice'
@@ -174,10 +174,7 @@ function AddDomain() {
   const errors = { ...form.errors, ...(exists ? { name: [exists] } : {}) }
   const lines = exists ? [] : form.lines
 
-  const edit = (changes: Partial<DomainDraft>) => {
-    setDraft((current) => ({ ...current, ...changes }))
-    form.touched()
-  }
+  const edit = createDraftEditor(setDraft, form.touched)
   const submit = () =>
     form.submit(
       validateDomain(draft),

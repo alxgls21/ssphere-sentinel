@@ -29,7 +29,7 @@ export interface DevicesQuery {
   page: number
 }
 
-export const DEFAULT_DEVICES_QUERY: DevicesQuery = {
+const DEFAULT_DEVICES_QUERY: DevicesQuery = {
   q: '',
   snmp: 'all',
   sort: 'name',
@@ -43,14 +43,14 @@ export const SNMP_FILTER_LABEL: Record<InventorySnmpFilter, string> = {
   configured: 'SNMP',
   none: 'NOT POLLED',
 }
-export const DEVICE_SORT_KEYS: readonly InventorySortKey[] = ['name', 'type', 'address', 'created']
+const DEVICE_SORT_KEYS: readonly InventorySortKey[] = ['name', 'type', 'address', 'created']
 export const DEVICE_SORT_LABEL: Record<InventorySortKey, string> = {
   name: 'Name',
   type: 'Type',
   address: 'Address',
   created: 'Created',
 }
-export const DEVICE_FIRST_DIR: Record<InventorySortKey, SortDirection> = {
+const DEVICE_FIRST_DIR: Record<InventorySortKey, SortDirection> = {
   name: 'asc',
   type: 'asc',
   address: 'asc',
@@ -139,7 +139,7 @@ export interface DeviceDraft {
 }
 
 /** The fields the form draws an error under, by the names the server gives them (`snmp.<field>` for the SNMP block). */
-export type DeviceField =
+type DeviceField =
   | 'name'
   | 'type'
   | 'address'

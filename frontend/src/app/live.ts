@@ -11,7 +11,7 @@ interface ResourceReport {
   fetching: boolean
 }
 
-export interface LiveSnapshot {
+interface LiveSnapshot {
   /** Most recent successful load across all live resources (client clock). */
   lastUpdatedAt: number | null
   /** Every registered resource has failed and none has data. */

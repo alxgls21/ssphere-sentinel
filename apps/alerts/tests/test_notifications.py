@@ -263,11 +263,6 @@ class EngineOutboxTests(EngineTestCase):
         self.server = self.fleet.server("web-1", site=self.fleet.hq, seen=0)
         self.subscription = subscribe(console_user("ops", all_customers=True), send_recovery=True)
 
-    def open(self) -> Incident:
-        evaluate(91)
-        evaluate(150)
-        return Incident.objects.get()
-
     def recover(self, incident: Incident) -> Incident:
         self.fleet.heartbeat(self.server, 700)
         evaluate(700)
@@ -277,7 +272,7 @@ class EngineOutboxTests(EngineTestCase):
         return incident
 
     def test_an_incident_and_its_emails_are_recorded_together(self):
-        incident = self.open()
+        incident = self.open_incident()
         [row] = rows()
         self.assertEqual((row.incident, row.kind, row.status, row.created_at), (incident, "opened", "pending", t(150)))
 
@@ -297,19 +292,19 @@ class EngineOutboxTests(EngineTestCase):
         self.assertEqual(rows()[0].incident, Incident.objects.get())
 
     def test_the_recovery_is_emailed_with_it_to_those_who_asked(self):
-        incident = self.recover(self.open())
+        incident = self.recover(self.open_incident())
         self.assertEqual(incident.status, "recovered")
         recovered = rows(kind=RECOVERED)
         self.assertEqual([(row.incident, row.created_at) for row in recovered], [(incident, incident.closed_at)])
 
     def test_no_recovery_email_unless_asked(self):
         NotificationSubscription.objects.update(send_recovery=False)
-        incident = self.recover(self.open())
+        incident = self.recover(self.open_incident())
         self.assertEqual(incident.status, "recovered")
         self.assertEqual([row.kind for row in rows()], ["opened"])
 
     def test_acknowledging_closing_and_staying_open_email_nothing_more(self):
-        incident = self.open()
+        incident = self.open_incident()
         incident.acknowledge(make_user("operator"), at=t(160))
         for at in (200, 400, 3600):
             evaluate(at)
@@ -321,7 +316,7 @@ class EngineOutboxTests(EngineTestCase):
 
     @SMTP_OFF
     def test_without_email_incidents_open_and_nothing_is_queued(self):
-        self.recover(self.open())
+        self.recover(self.open_incident())
         self.assertFalse(Notification.objects.exists())
 
 

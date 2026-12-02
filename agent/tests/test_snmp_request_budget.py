@@ -12,7 +12,6 @@ The scenarios stay inside the budget the agent applies today (a stored report
 of at most ``STORED_BUDGET`` bytes) and are valid for the server.
 """
 
-import unittest
 
 from agent.config import Config
 from agent.heartbeat import build_heartbeat_payload
@@ -27,9 +26,8 @@ from agent.tests.request_budget_helpers import (
     SERVER_LIMIT,
     STORED_BUDGET,
     TELEMETRY,
-    FakeSentinel,
+    HeartbeatRequestTestCase,
     Harness,
-    agent_logs,
     docker_for_request,
     docker_section,
     short_poll,
@@ -41,14 +39,7 @@ from agent.tests.request_budget_helpers import (
 CONFIG = Config(sentinel_url="https://sentinel.example.com", agent_token="not-a-real-token")
 
 
-class RequestBudgetTestCase(unittest.TestCase):
-    def setUp(self):
-        self.agent = Harness()
-        self.addCleanup(self.agent.close)
-        self.server = FakeSentinel()
-        self.enterContext(self.server.installed())
-        self.logs = self.enterContext(agent_logs())
-
+class RequestBudgetTestCase(HeartbeatRequestTestCase):
     def assert_delivered(self, ids, *, cycles=8, **sections):
         """Every poll is stored exactly once, no request was refused, and none was over the server's limit."""
         sent = self.agent.drain(CONFIG, cycles=cycles, **sections)

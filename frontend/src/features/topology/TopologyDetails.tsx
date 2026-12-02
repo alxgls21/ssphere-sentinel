@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Scope, Topology, TopologyAgent, TopologyEdge, TopologyNode } from '@/api/types'
 import { useViewTo } from '@/app/viewSearch'
-import { formatAge, formatInteger } from '@/lib/format'
+import { formatAge, formatInteger, withAgo } from '@/lib/format'
 import { Button } from '@/ui/controls'
 import { EmptyState } from '@/ui/states'
 import { StatusTag } from '@/ui/status'
@@ -16,8 +16,6 @@ const AGENT_TAG: Record<
   offline: { status: 'offline', word: 'OFFLINE' },
   unknown: { status: 'unknown', word: 'NEVER SEEN' },
 }
-
-const ago = (age: string) => (age === 'now' ? 'just now' : `${age} ago`)
 
 interface TopologyDetailsProps {
   topology: Topology
@@ -194,7 +192,7 @@ function NodeDetails({
               <Row term="Last seen">
                 {node.agent.lastSeenAt === null
                   ? 'Never'
-                  : ago(formatAge(node.agent.lastSeenAt, nowMs))}
+                  : withAgo(formatAge(node.agent.lastSeenAt, nowMs))}
               </Row>
             </>
           ) : (

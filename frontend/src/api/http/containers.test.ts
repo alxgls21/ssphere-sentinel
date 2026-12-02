@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { listTransport as transport } from './testing'
+import { describe, expect, it } from 'vitest'
 import { ApiError } from '../errors'
 import { parseContainer } from './servers'
 import { listContainers, parseContainerList } from './containers'
-import type { Transport } from './transport'
 
 /** The shape below is what apps/console serves for `containers/` (containers.py). */
 const counts = { healthy: 2, warning: 1, critical: 1, unknown: 0, idle: 1 }
@@ -33,11 +33,6 @@ const list = (over: Record<string, unknown> = {}) => ({
   scopeTotal: 5,
   ...over,
 })
-
-const transport = (answer: unknown) => {
-  const get = vi.fn(async () => answer)
-  return { get, post: vi.fn() } as unknown as Transport & { get: typeof get }
-}
 
 describe('containers list', () => {
   it('maps the answer onto the view-model: the container, its status, the host and the place', async () => {

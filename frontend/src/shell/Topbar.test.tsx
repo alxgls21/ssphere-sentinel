@@ -1,3 +1,4 @@
+import { shellState as state } from '@/test/queries'
 import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router'
@@ -35,8 +36,6 @@ function Probe() {
     </output>
   )
 }
-
-const state = () => JSON.parse(screen.getByLabelText('state').textContent ?? '{}')
 
 async function setup(
   props: Partial<Parameters<typeof Topbar>[0]> = {},

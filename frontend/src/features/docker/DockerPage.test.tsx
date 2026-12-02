@@ -1,24 +1,17 @@
+import { NOW, fixedMockApi as mock } from '@/api/mock/testing'
+import { LocationOutput as Where } from '@/test/routes'
+import { stubViewport } from '@/test/viewport'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes, useLocation } from 'react-router'
+import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SentinelApi } from '@/api/client'
 import { ApiError } from '@/api/errors'
-import { createMockApi } from '@/api/mock/client'
 import type { ContainerList } from '@/api/types'
 import { registryOverrides } from '@/config/testing'
 import { createTestApi, renderApp } from '@/test/render'
 import DockerPage from './DockerPage'
 
-/** jsdom has no viewport: every media query answers the same, so a test picks "desktop" or "phone". */
-function stubViewport(wide: boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches: wide,
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  })) as unknown as typeof window.matchMedia
-}
 const realMatchMedia = window.matchMedia
 const overrides = registryOverrides()
 beforeEach(() => stubViewport(true))
@@ -26,15 +19,6 @@ afterEach(() => {
   window.matchMedia = realMatchMedia
   overrides.restore()
 })
-
-const NOW = Date.parse('2026-10-12T14:00:00Z')
-const mock = (scenario: Parameters<typeof createMockApi>[0] = {}) =>
-  createMockApi({ now: () => NOW, delayMs: 0, ...scenario })
-
-function Where() {
-  const location = useLocation()
-  return <output aria-label="location">{location.pathname + location.search}</output>
-}
 
 const page = (route = '/docker', api: SentinelApi = mock()) =>
   renderApp(

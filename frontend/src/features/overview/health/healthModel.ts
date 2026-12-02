@@ -74,7 +74,7 @@ const INTERFACE_ORDER: readonly HealthStatus[] = [
   'healthy',
 ]
 
-export interface InterfaceSummary {
+interface InterfaceSummary {
   /** What the sum covers: every device of the scope, or only the first of them. */
   heading: string
   /** Set when the sum is not the scope's: it must not be read as a total. */
@@ -138,7 +138,7 @@ export function shareText(count: number, total: number): string {
   return `${percent}%`
 }
 
-export interface DomainShare extends StatusCount {
+interface DomainShare extends StatusCount {
   /** Whole percent of the domain total, as text ("<1%", "81%"). */
   share: string
 }

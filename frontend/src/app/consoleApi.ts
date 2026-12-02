@@ -22,7 +22,7 @@ interface Worst {
 }
 
 /** Open incidents the Overview lists: the few that matter most, never a page of them. */
-export const OVERVIEW_INCIDENTS = 5
+const OVERVIEW_INCIDENTS = 5
 
 interface OpenIncidents {
   open: IncidentList

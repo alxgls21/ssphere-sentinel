@@ -4,12 +4,11 @@ import json
 import threading
 from unittest import mock
 
-from django.db import connection
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 
 from apps.agents.models import Agent
 from apps.agents.tokens import hash_token
-from apps.console.tests.helpers import API, grant, make_user, signed_in_client
+from apps.console.tests.helpers import API, grant, make_user, post, run_at_once, signed_in_client
 from apps.infrastructure.models import Server
 from apps.inventory.models import Customer, Site
 
@@ -27,11 +26,6 @@ def host_admin(username="ops", **options):
     """An account that may add hosts: it may change alert rules and holds the admin's permissions on servers and agents."""
     return grant(make_user(username, all_customers=True, **options), "alerts.change_alertrule", *MODEL_PERMISSIONS)
 
-
-def post(client: Client, path: str, body=None, **extra):
-    if body is None:
-        return client.post(path, **extra)
-    return client.post(path, json.dumps(body), content_type="application/json", **extra)
 
 
 def patch(client: Client, path: str, body, **extra):
@@ -493,24 +487,6 @@ class RotateTokenTests(EnrollmentTestCase):
 
 
 class ConcurrentTests(TransactionTestCase):
-    def run_at_once(self, count, action):
-        barrier = threading.Barrier(count)
-        statuses = []
-
-        def run():
-            try:
-                barrier.wait(timeout=10)
-                statuses.append(action().status_code)
-            finally:
-                connection.close()
-
-        threads = [threading.Thread(target=run) for _ in range(count)]
-        for thread in threads:
-            thread.start()
-        for thread in threads:
-            thread.join(timeout=30)
-        return sorted(statuses)
-
     def test_the_same_name_added_at_once_is_added_once(self):
         admin = host_admin()
         clients = iter([signed_in_client(admin) for _ in range(4)])
@@ -521,7 +497,7 @@ class ConcurrentTests(TransactionTestCase):
                 client = next(clients)
             return post(client, SERVERS, {"name": "web-1"})
 
-        self.assertEqual(self.run_at_once(4, action), [201, 409, 409, 409])
+        self.assertEqual(run_at_once(4, action), [201, 409, 409, 409])
         self.assertEqual(Server.objects.count(), 1)
 
     def test_agents_added_at_once_make_one_agent(self):
@@ -535,5 +511,5 @@ class ConcurrentTests(TransactionTestCase):
                 client = next(clients)
             return post(client, agents_of(server.pk), {})
 
-        self.assertEqual(self.run_at_once(4, action), [201, 409, 409, 409])
+        self.assertEqual(run_at_once(4, action), [201, 409, 409, 409])
         self.assertEqual(Agent.objects.count(), 1)

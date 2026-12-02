@@ -1,3 +1,4 @@
+import { testCounts as counts } from '@/test/list'
 import { render } from '@testing-library/react'
 import type { ReactElement, ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
@@ -5,7 +6,7 @@ import { vi } from 'vitest'
 import type { SentinelApi } from '@/api/client'
 import { ApiContext } from '@/api/context'
 import { createTestApi } from '@/test/render'
-import type { OverviewSummary, StatusCounts } from '@/api/types'
+import type { OverviewSummary } from '@/api/types'
 import { AlertsContext, type AlertsState } from '@/app/alerts'
 import { engine, overview } from '@/features/alerts/testing'
 import { LiveContext, LiveStore, type LiveControls } from '@/app/live'
@@ -13,16 +14,9 @@ import { ShellContext, type ShellApi } from '@/app/shell'
 import { SummaryContext } from '@/app/summary'
 import type { Resource } from '@/hooks/useResource'
 
-/** Test support for the hero: never imported by the app. */
+export { counts }
 
-export const counts = (over: Partial<StatusCounts> = {}): StatusCounts => ({
-  healthy: 0,
-  warning: 0,
-  critical: 0,
-  unknown: 0,
-  idle: 0,
-  ...over,
-})
+/** Test support for the hero: never imported by the app. */
 
 /**
  * The reference story: 16 servers (13 ok, 2 warn, 1 crit) and 68 containers

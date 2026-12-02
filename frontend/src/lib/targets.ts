@@ -54,7 +54,7 @@ export function lossSpoken(protocol: TargetProtocol, percent: number | null): st
 }
 
 /** What the measurements of one round are made of, per protocol: "probe packets" or "connection attempts". */
-export const PROBE_NOUN: Record<TargetProtocol, string> = {
+const PROBE_NOUN: Record<TargetProtocol, string> = {
   icmp: 'probe packets',
   tcp: 'connection attempts',
 }

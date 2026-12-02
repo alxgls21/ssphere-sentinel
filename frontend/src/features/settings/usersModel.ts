@@ -32,7 +32,7 @@ export interface UsersQuery {
   page: number
 }
 
-export const DEFAULT_USERS_QUERY: UsersQuery = {
+const DEFAULT_USERS_QUERY: UsersQuery = {
   q: '',
   active: 'all',
   locked: 'all',
@@ -70,14 +70,14 @@ export function emailsText(account: Account): string {
   return minSeverity === 'critical' ? 'Critical only' : 'Warning and critical'
 }
 
-export const USER_SORT_KEYS: readonly AccountSortKey[] = ['username', 'joined', 'lastLogin']
+const USER_SORT_KEYS: readonly AccountSortKey[] = ['username', 'joined', 'lastLogin']
 export const USER_SORT_LABEL: Record<AccountSortKey, string> = {
   username: 'User name',
   joined: 'Created',
   lastLogin: 'Last sign-in',
 }
 /** Names A to Z; the newest account first; the most recent sign-in first. */
-export const USER_FIRST_DIR: Record<AccountSortKey, SortDirection> = {
+const USER_FIRST_DIR: Record<AccountSortKey, SortDirection> = {
   username: 'asc',
   joined: 'desc',
   lastLogin: 'desc',
@@ -183,7 +183,7 @@ export interface AccountDraft {
   confirm: string
 }
 
-export type AccountField = keyof AccountDraft
+type AccountField = keyof AccountDraft
 export const ACCOUNT_FIELDS: readonly AccountField[] = [
   'username',
   'firstName',

@@ -1,5 +1,9 @@
-import { nextListSort, parseBasicListQuery, writeBasicListQuery } from '@/lib/listQuery'
-export { MAX_PAGE } from '@/lib/listQuery'
+import {
+  isDefaultStatusView,
+  nextListSort,
+  parseBasicListQuery,
+  writeBasicListQuery,
+} from '@/lib/listQuery'
 import type { ServerListItem, ServerSortKey, ServerStatusFilter, SortDirection } from '@/api/types'
 import { EMPTY, formatAge, formatDuration, withAgo } from '@/lib/format'
 import { readingOf, reportsLoad, uptimeOf } from '@/lib/serverList'
@@ -90,8 +94,7 @@ export function nextSort(query: ServersQuery, key: SortKey): Pick<ServersQuery, 
   return nextListSort(query, key, FIRST_DIR)
 }
 
-export const isDefaultView = (query: ServersQuery): boolean =>
-  query.q.trim() === '' && query.status === 'all'
+export const isDefaultView: (query: ServersQuery) => boolean = isDefaultStatusView
 
 /* -------------------------------------------------------------- the values */
 

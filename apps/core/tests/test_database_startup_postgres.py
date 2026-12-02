@@ -995,13 +995,6 @@ class SessionDrainTests(RoleCheckTestCase):
             self.open(user, password, self.other)
         return session
 
-    def wait_until_gone(self, pid):
-        for _ in range(300):
-            if not self.value("SELECT count(*) FROM pg_catalog.pg_stat_activity WHERE pid = %s", pid):
-                return
-            time.sleep(0.1)
-        self.fail(f"backend {pid} did not end")
-
     def test_a_session_left_open_elsewhere_stops_everything_until_it_ends(self):
         for user, password in (("sentinel_app", self.passwords[0]), ("sentinel_migrate", self.passwords[1])):
             with self.subTest(user=user):
@@ -1741,13 +1734,6 @@ class RecordProbes:
             self.fail(f"the creation did not pause: {line} {process.communicate()[1]}")
         return process, int(line[1]), {"INSERT": line[2], "UPDATE": line[3], "DELETE": line[4]}
 
-    def gone(self, pid):
-        for _ in range(300):
-            if not self.value("SELECT count(*) FROM pg_catalog.pg_stat_activity WHERE pid = %s", pid):
-                return
-            time.sleep(0.1)
-        self.fail(f"backend {pid} did not end")
-
     def run_migrate_service(self, *arguments):
         """A command of the migrate service: its entrypoint, checks included."""
         return self.entrypoint(*arguments, **self.migrate_settings())
@@ -1804,7 +1790,7 @@ class MigrationRecordTests(RecordProbes, ApplicationTestCase):
                 else:
                     out, _ = process.communicate("stop\n", timeout=120)
                     self.assertNotIn("committed", out)
-                self.gone(pid)
+                self.wait_until_gone(pid)
                 self.assertIsNone(self.record())
                 self.assertEqual(self.runtime_writes(), ABSENT)
         result = self.migrate_service()
@@ -1839,7 +1825,7 @@ class MigrationRecordTests(RecordProbes, ApplicationTestCase):
         service.wait()
         self.assertTrue(self.value("SELECT pg_catalog.pg_terminate_backend(%s)", pid))
         blocker.rollback()
-        self.gone(pid)
+        self.wait_until_gone(pid)
         recorded = [(app, name) for _, app, name, _ in self.record()]
         self.assertIn(("contenttypes", "0001_initial"), recorded)
         self.assertNotIn(("contenttypes", "0002_remove_content_type_name"), recorded)

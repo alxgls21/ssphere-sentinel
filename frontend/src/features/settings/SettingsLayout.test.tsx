@@ -1,15 +1,11 @@
+import { RoutePath as Where } from '@/test/routes'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes, useLocation } from 'react-router'
+import { Route, Routes } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { createFakeAuth, renderApp } from '@/test/render'
 import SettingsLayout from './SettingsLayout'
 import { can } from './testing'
-
-function Where() {
-  const { pathname, search } = useLocation()
-  return <span data-testid="where">{pathname + search}</span>
-}
 
 function page(route: string, capabilities = can()) {
   return renderApp(

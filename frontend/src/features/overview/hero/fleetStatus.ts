@@ -30,7 +30,7 @@ export function useFreshness(): Freshness {
   return useSyncExternalStore(subscribe, read, read)
 }
 
-export interface SummaryState {
+interface SummaryState {
   summary: Resource<OverviewSummary>
   freshness: Freshness
   /** What is on screen is old or failed to refresh: still shown, but dimmed. */
@@ -45,7 +45,7 @@ export function useSummaryState(): SummaryState {
   return { summary, freshness, stale }
 }
 
-export interface FleetStatus extends SummaryState {
+interface FleetStatus extends SummaryState {
   verdict: Verdict
 }
 

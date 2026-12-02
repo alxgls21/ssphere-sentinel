@@ -8,7 +8,7 @@ import { ShellContext } from '@/app/shell'
 import { useViewTo } from '@/app/viewSearch'
 import type { Resource } from '@/hooks/useResource'
 import { useResource } from '@/hooks/useResource'
-import { useSaveForm } from '@/hooks/useSaveForm'
+import { createDraftEditor, useSaveForm } from '@/hooks/useSaveForm'
 import { EMPTY } from '@/lib/format'
 import { DeleteConfirm } from '@/ui/DeleteConfirm'
 import { Fact } from '@/ui/Fact'
@@ -55,10 +55,7 @@ function EditForm({
   const changed = toPatch(draft, item.server) !== null
   const locked = form.saving
 
-  const edit = (changes: Partial<ServerDraft>) => {
-    setDraft((current) => ({ ...current, ...changes }))
-    form.touched()
-  }
+  const edit = createDraftEditor(setDraft, form.touched)
 
   const submit = () =>
     form.submit(

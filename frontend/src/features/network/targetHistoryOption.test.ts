@@ -1,16 +1,14 @@
+import { chartColors, chartTokens, optionList as list } from '@/test/charts'
 import { describe, expect, it } from 'vitest'
 import type { BarSeriesOption, ChartOption, LineSeriesOption } from '@/charts/echarts'
-import { CHART_COLOR_TOKENS, type ChartColors, type ChartTokens } from '@/charts/theme'
 import type { IncidentSpan } from '@/charts/incidentSpans'
 import { REFERENCE_SERIES_PREFIX } from '@/charts/timeSeries'
 import type { TargetLimits } from '@/lib/targets'
 import { TARGET_CHART_HEIGHT_PX, buildTargetOption, targetGridHeight } from './targetHistoryOption'
 import { series } from './testing'
 
-const colors = Object.fromEntries(
-  Object.keys(CHART_COLOR_TOKENS).map((name) => [name, `token:${name}`]),
-) as ChartColors
-const tokens: ChartTokens = { colors, fontFamily: 'mono', scale: 1 }
+const colors = chartColors()
+const tokens = chartTokens(colors)
 
 const build = (
   over: {
@@ -33,7 +31,6 @@ const all = (option: ChartOption) =>
   [option.series ?? []].flat() as (LineSeriesOption & BarSeriesOption)[]
 const data = (option: ChartOption) =>
   all(option).filter((s) => !String(s.id).startsWith(REFERENCE_SERIES_PREFIX))
-const list = (value: unknown) => [value ?? []].flat() as Record<string, unknown>[]
 
 describe('buildTargetOption', () => {
   it('draws latency, loss and failed measurements as three grids on one time axis', () => {

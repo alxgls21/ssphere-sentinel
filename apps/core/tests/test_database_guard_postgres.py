@@ -72,6 +72,14 @@ class ApplicationTestCase(DisposableClusterTestCase):
         self.superuser = (str(settings["user"]), str(settings.get("password", os.environ.get("PGPASSWORD", ""))))
         self.server = (str(settings.get("host", "localhost")), str(settings.get("port", "5432")))
 
+    def wait_until_gone(self, pid):
+        """Wait until PostgreSQL has noticed that the client of ``pid`` is gone."""
+        for _ in range(300):
+            if not self.value("SELECT count(*) FROM pg_catalog.pg_stat_activity WHERE pid = %s", pid):
+                return
+            time.sleep(0.1)
+        self.fail(f"backend {pid} did not end")
+
     def environment(self, settings):
         """The environment a container would give a process of the application."""
         environment = {
@@ -497,14 +505,6 @@ class ProvisioningRaceTests(ApplicationTestCase):
         for stream in (process.stdin, process.stdout):
             stream.close()
 
-    def backend_ended(self, pid):
-        """Wait until PostgreSQL has noticed that the client of ``pid`` is gone."""
-        for _ in range(300):
-            if not self.value("SELECT count(*) FROM pg_catalog.pg_stat_activity WHERE pid = %s", pid):
-                return
-            time.sleep(0.1)
-        self.fail(f"backend {pid} did not end")
-
     def paused_apply(self, *tables):
         """psql running apply, stopped after the preflight: before the roles, the ownership,
         the grants and the schema. Returns psql and what finishes the program."""
@@ -591,7 +591,7 @@ class ProvisioningRaceTests(ApplicationTestCase):
         # Nothing changed under the connection: the installation is still a legacy one.
         self.assertEqual(self.statement(session, "SELECT 1"), "ran")
         self.close(session)
-        self.backend_ended(pid)
+        self.wait_until_gone(pid)
         self.assertSucceeds(lambda: self.apply(*names))
         self.assertRefusedAfterProvisioning(self.session()[1])
 
@@ -610,7 +610,7 @@ class ProvisioningRaceTests(ApplicationTestCase):
         # A process that dies without closing its connection: PostgreSQL ends the session.
         sessions[0][0].kill()
         sessions[0][0].wait()
-        self.backend_ended(pids[0])
+        self.wait_until_gone(pids[0])
         status, stderr, finished, block = self.apply(*names)
         self.assertEqual((status, finished, block), (3, False, "sentinel_lock"), stderr)
         self.assertNotIn(f"(pid {pids[0]},", stderr)
@@ -618,14 +618,14 @@ class ProvisioningRaceTests(ApplicationTestCase):
 
         # The last one is in another database, where its lock is: still refused.
         self.close(sessions[1][0])
-        self.backend_ended(pids[1])
+        self.wait_until_gone(pids[1])
         status, stderr, finished, block = self.apply(*names)
         self.assertEqual((status, finished, block), (3, False, "sentinel_lock"), stderr)
         self.assertIn(f"(pid {pids[2]}, database {other},", stderr)
         self.assertUnprovisioned()
 
         self.close(sessions[2][0])
-        self.backend_ended(pids[2])
+        self.wait_until_gone(pids[2])
         self.assertSucceeds(lambda: self.apply(*names))
         self.assertRefusedAfterProvisioning(self.session()[1])
         self.assertRefusedAfterProvisioning(self.session(POSTGRES_DB=other)[1])
@@ -641,12 +641,12 @@ class ProvisioningRaceTests(ApplicationTestCase):
 
         process.kill()
         process.communicate()
-        self.backend_ended(backend)
+        self.wait_until_gone(backend)
         self.assertUnprovisioned()
         session, admission = self.session()  # nothing was provisioned: the legacy login works
         pid = self.assertAdmitted(admission)
         self.close(session)
-        self.backend_ended(pid)
+        self.wait_until_gone(pid)
 
         self.assertSucceeds(lambda: self.apply(*names))
         self.assertRefusedAfterProvisioning(self.session()[1])

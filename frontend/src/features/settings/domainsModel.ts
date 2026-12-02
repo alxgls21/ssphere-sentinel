@@ -24,14 +24,14 @@ export interface DomainsQuery {
   page: number
 }
 
-export const DEFAULT_DOMAINS_QUERY: DomainsQuery = {
+const DEFAULT_DOMAINS_QUERY: DomainsQuery = {
   q: '',
   status: 'all',
   sort: 'name',
   dir: 'asc',
   page: 1,
 }
-export const DOMAIN_SORT_KEYS: readonly DomainSortKey[] = ['name', 'customer', 'status', 'created']
+const DOMAIN_SORT_KEYS: readonly DomainSortKey[] = ['name', 'customer', 'status', 'created']
 export const DOMAIN_SORT_LABEL: Record<DomainSortKey, string> = {
   name: 'Domain',
   customer: 'Customer',
@@ -39,7 +39,7 @@ export const DOMAIN_SORT_LABEL: Record<DomainSortKey, string> = {
   created: 'Added',
 }
 /** The server's own first direction for each column. */
-export const DOMAIN_FIRST_DIR: Record<DomainSortKey, SortDirection> = {
+const DOMAIN_FIRST_DIR: Record<DomainSortKey, SortDirection> = {
   name: 'asc',
   customer: 'asc',
   status: 'asc',
@@ -117,7 +117,7 @@ export const STATUS_MEANING: Record<DomainStatus, string> = {
 /** The domain is added as typed; the server normalizes it. Only an empty or absurd name is refused here. */
 export const DOMAIN_NAME_MAX = 253
 export const DOMAIN_FIELDS = ['customerId', 'name'] as const
-export type DomainField = (typeof DOMAIN_FIELDS)[number]
+type DomainField = (typeof DOMAIN_FIELDS)[number]
 
 export interface DomainDraft {
   customerId: string

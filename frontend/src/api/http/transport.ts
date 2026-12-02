@@ -21,7 +21,7 @@ export interface TransportOptions {
   onForbidden?: () => void
 }
 
-export interface RequestInitLite {
+interface RequestInitLite {
   signal?: AbortSignal
   query?: Readonly<Record<string, string | undefined>>
 }
