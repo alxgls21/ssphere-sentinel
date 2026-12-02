@@ -516,8 +516,9 @@ To stop emailing, remove the `SENTINEL_SMTP_*` settings from `.env`, then
 
 ### Website domains
 
-A website is monitored only once its domain is verified: a customer proves the
-domain is theirs with a TXT record in its DNS. In the console, a user with the
+This release verifies domain ownership by checking a DNS TXT record. Periodic
+website uptime, HTTP response time, and TLS expiry checks are outside the
+current monitoring scope. In the console, a user with the
 domain permissions and access to every customer adds the domain for a customer
 (a registrable domain such as `example.co.uk`, or a name under one; never a
 public suffix such as `co.uk` or `github.io`, an IP address, or a name of local
@@ -572,8 +573,7 @@ ask for a domain's verification*) come with the roles given in **Settings →
 Users & access**. Domains are added and verified in **Settings → Domains**; only
 an administrator deletes one, and not while a verification waits or runs. Every
 domain added, verification asked for and answer is in the configuration trail.
-In this release a domain stays verified once
-verified; nothing is monitored yet.
+Once verified, a domain retains that status.
 
 ### Upgrades
 

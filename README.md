@@ -1,16 +1,16 @@
 # SSphere Sentinel
 
-Self-hosted infrastructure and network monitoring with a central Django server
-and lightweight host agents.
+Self-hosted monitoring for Linux servers, Docker workloads, and network devices
+across customer sites, with a central Django server and lightweight host agents.
 
 > **Status:** early development. Interfaces and data contracts may still change.
 > The browser console is under active development and clearly labels sample or
 > unconnected data; see the [frontend guide](frontend/README.md). Alerting
 > covers health incidents (an object that is down, crashed or unhealthy, and
 > servers and network targets over the fixed `SENTINEL_THRESHOLD_*` limits),
-> with optional email notifications; limits per server or customer, other
-> notification channels, SLA reporting, and remote target configuration are not
-> implemented.
+> with email as the notification channel. Those thresholds are set for the
+> deployment, and SLA reporting remains outside the current scope. Agents read
+> their network target configuration from a local file.
 
 ## What it monitors
 
@@ -19,6 +19,10 @@ and lightweight host agents.
 - ICMP and TCP reachability, latency, and packet loss.
 - SNMPv2c and SNMPv3 device reachability, system information, interfaces, and
   counters (optional).
+
+Domains support [DNS ownership verification](docs/server-deployment.md#website-domains).
+Periodic HTTP uptime checks, website response times, and TLS expiry monitoring
+are outside the current monitoring scope.
 
 The server stores current state and bounded history in PostgreSQL. Operators
 administer everything in the console (hosts, customers and sites, targets, devices, alert rules,
