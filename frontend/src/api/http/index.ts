@@ -252,5 +252,3 @@ export function createConsoleHttp(options: TransportOptions = {}): ConsoleHttp {
     listAuditLog: listAuditLog(transport),
   }
 }
-
-export { API_BASE } from './transport'

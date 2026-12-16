@@ -26,7 +26,7 @@ export type MenuItem =
     }
   | { type: 'separator' }
 
-export interface MenuProps {
+interface MenuProps {
   /** Names the trigger and the popup. For a text trigger it must contain the visible text. */
   label: string
   /** Shown inside the trigger button: an icon, text, or both. */

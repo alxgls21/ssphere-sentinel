@@ -1,6 +1,5 @@
 """Everything under /api/v1/console/ answers JSON, errors included."""
 
-import logging
 from unittest.mock import patch
 
 from django.core.exceptions import BadRequest, PermissionDenied, SuspiciousOperation

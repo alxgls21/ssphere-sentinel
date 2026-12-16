@@ -1,7 +1,6 @@
 import json
 import unittest
 import urllib.error
-import uuid
 from unittest.mock import patch
 
 from agent.acknowledgement import SNMP, parse_acknowledgement

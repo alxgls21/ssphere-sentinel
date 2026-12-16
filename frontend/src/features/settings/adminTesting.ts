@@ -28,7 +28,8 @@ import type {
 } from '@/api/types'
 
 /** Test fixtures only: the records the administration pages show, at one fixed moment. */
-export const { NOW, iso } = fixtureClock('2026-10-18T10:00:00Z')
+const { NOW, iso } = fixtureClock('2026-10-18T10:00:00Z')
+export { iso }
 
 export const SCOPE: ScopeOptions = {
   customers: [

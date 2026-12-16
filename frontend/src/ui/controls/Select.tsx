@@ -7,7 +7,7 @@ export interface SelectOption<T extends string> {
   label: string
 }
 
-export interface SelectProps<T extends string> {
+interface SelectProps<T extends string> {
   /** The accessible name; shown beside the control unless `hideLabel` is set. */
   label: string
   /** Keep the label as the accessible name but do not draw it (the selected option says enough). */

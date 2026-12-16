@@ -44,7 +44,7 @@ export const LAPTOP = 1100
 export const TABLET = 900
 export const PHONE = 390
 
-export function counts(partial: Partial<StatusCounts> = {}): StatusCounts {
+function counts(partial: Partial<StatusCounts> = {}): StatusCounts {
   return { ...emptyCounts(), ...partial }
 }
 

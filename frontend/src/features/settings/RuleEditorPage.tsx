@@ -35,7 +35,7 @@ import {
   type RuleDraft,
   type RuleErrors,
 } from './ruleDraft'
-import { NEW_RULE_PATH, rulePath } from './sections'
+import { rulePath } from './sections'
 
 interface EditorProps {
   options: AlertRuleOptions
@@ -478,5 +478,3 @@ export default function RuleEditorPage() {
     </div>
   )
 }
-
-export { NEW_RULE_PATH }

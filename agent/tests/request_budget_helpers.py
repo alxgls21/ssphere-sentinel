@@ -24,7 +24,7 @@ from agent.measurement_queue import MeasurementQueue
 from agent.network_delivery import NetworkDelivery
 from agent.snmp_delivery import SnmpDelivery
 from agent.snmp_payload import sanitize_poll
-from agent.tests.queue_helpers import Clock, enqueue_measurements, measurement
+from agent.tests.queue_helpers import Clock, enqueue_measurements
 
 # Django's default DATA_UPLOAD_MAX_MEMORY_SIZE (2.5 MiB). settings.py does not
 # override it, so a request body of more bytes is refused with HTTP 400
@@ -187,10 +187,6 @@ def docker_filling(total: int, *, network: dict[str, Any] | None = None) -> dict
     docker = docker_section(1, name_length=length)
     assert size(length) == total, (size(length), total)
     return docker
-
-
-def network_section(measurements: int = 5) -> dict[str, Any]:
-    return {"version": 1, "measurements": [measurement() for _ in range(measurements)]}
 
 
 def pad_poll(poll: dict[str, Any], size: int) -> dict[str, Any]:

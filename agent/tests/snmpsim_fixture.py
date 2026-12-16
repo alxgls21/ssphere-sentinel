@@ -157,8 +157,6 @@ def write_devices(directory: Path) -> None:
 class Simulator:
     """Starts snmpsim with several SNMPv3 engines and stops it again."""
 
-    V2C_PORT = 0
-
     def __init__(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self._tmp.name)

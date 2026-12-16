@@ -1,7 +1,7 @@
 import type { EventLevel, SentinelEvent } from '@/api/types'
 
 /** Test fixtures only: a small tail with one incident (failure and nested recovery). */
-export const at = (hms: string) => `2026-10-12T${hms}Z`
+const at = (hms: string) => `2026-10-12T${hms}Z`
 
 export const event = (
   id: string,

@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router'
 import { parseMockScenario, type MockScenario } from '@/api/mock/scenario'
 import { useApiMode } from './mode'
 
-export { MOCK_SCENARIO_SUMMARY, MOCK_SCENARIOS, type MockScenario } from '@/api/mock/scenario'
+export { MOCK_SCENARIO_SUMMARY, MOCK_SCENARIOS } from '@/api/mock/scenario'
 
 /**
  * The mock scenario lives in the URL (?mock=error), like the range and the

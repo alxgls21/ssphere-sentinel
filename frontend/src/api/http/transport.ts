@@ -8,7 +8,7 @@ import { ApiError } from '../errors'
  * handles an expired session the same way (see app/auth).
  */
 
-export const API_BASE = '/api/v1/console/'
+const API_BASE = '/api/v1/console/'
 const REQUEST_TIMEOUT_MS = 15_000
 
 export interface TransportOptions {

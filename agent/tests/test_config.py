@@ -5,7 +5,7 @@ import unittest
 from unittest import mock
 
 from agent.cli import run_agent
-from agent.config import Config, load_config
+from agent.config import load_config
 from agent.errors import ConfigError
 
 

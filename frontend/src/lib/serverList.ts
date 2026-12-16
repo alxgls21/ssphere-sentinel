@@ -24,7 +24,7 @@ import { compareSeverity, countStatuses } from './status'
  *   offline   the agent stopped reporting
  *   never     enrolled, never reported
  */
-export type Reading = 'current' | 'stale' | 'missing' | 'offline' | 'never'
+type Reading = 'current' | 'stale' | 'missing' | 'offline' | 'never'
 
 export function readingOf(item: ServerListItem): Reading {
   const { status, telemetry } = item.server
@@ -75,7 +75,7 @@ export function matchesSearch(item: ServerListItem, query: string): boolean {
   return words.every((word) => text.includes(word))
 }
 
-export const matchesStatus = (
+const matchesStatus = (
   item: ServerListItem,
   filter: NonNullable<ServerListOptions['status']>,
 ): boolean => filter === 'all' || item.health === filter

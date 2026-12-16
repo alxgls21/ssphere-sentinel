@@ -14,7 +14,7 @@ import type { PublishedThresholds } from './auth'
  * milliseconds; rates are bits/second.
  */
 
-export type Iso = string
+type Iso = string
 
 /**
  * The UI-wide status vocabulary. Every domain state maps onto one of these
@@ -815,7 +815,7 @@ export type InterfaceReason =
   'device_unavailable' | 'absent' | 'admin_down' | 'up' | 'down' | 'other'
 
 /** The agent that polls a device, as for a target: only where its server is visible to the user. */
-export type DeviceAgent = TargetAgent
+type DeviceAgent = TargetAgent
 
 export interface DeviceConfig {
   id: string
@@ -1431,7 +1431,7 @@ export interface RuleConditionOption {
   reasons: string[]
 }
 
-export interface RuleKindOption {
+interface RuleKindOption {
   value: IncidentEntityKind
   label: string
   conditions: RuleConditionOption[]
@@ -1529,7 +1529,7 @@ export interface SystemStatus {
 }
 
 /** The sign-in throttle now. Unknown names are only counted: no name, no address, and they cannot be unlocked. */
-export interface SignInStatus {
+interface SignInStatus {
   lockedAccounts: number
   /** Buckets for names that do not exist that are locked: a sign that names are being guessed. */
   lockedUnknownNameBuckets: number
@@ -1636,12 +1636,12 @@ export type SitePatch = Partial<SiteInput>
  */
 export type UserRole = 'viewer' | 'operator' | 'editor' | 'administrator'
 
-export interface CustomerGrant {
+interface CustomerGrant {
   id: string
   name: string
 }
 
-export interface SiteGrant {
+interface SiteGrant {
   id: string
   customerId: string
   customerName: string

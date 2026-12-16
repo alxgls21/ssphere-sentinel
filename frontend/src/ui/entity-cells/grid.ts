@@ -17,14 +17,14 @@ export interface GridPos {
   col: number
 }
 
-export interface GridGroup {
+interface GridGroup {
   kind: EntityKind
   /** Index of the group's first row in the flat list. */
   firstRow: number
   rows: SiteEntity[][]
 }
 
-export interface GridLayout {
+interface GridLayout {
   groups: GridGroup[]
   /** Every row of every group, in reading order. The DOM mirrors this exactly. */
   rows: SiteEntity[][]

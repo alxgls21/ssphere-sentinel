@@ -7,7 +7,7 @@
  * through textContent. There is no innerHTML anywhere in this file.
  */
 
-export type TooltipKey = 'line' | 'rect' | 'diamond'
+type TooltipKey = 'line' | 'rect' | 'diamond'
 
 export interface TooltipRow {
   /** The mark the series is drawn with, so the key mirrors the legend. */

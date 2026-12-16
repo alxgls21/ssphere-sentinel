@@ -344,5 +344,3 @@ export function AttentionQueuePanel({ className }: { className?: string }) {
     </Panel>
   )
 }
-
-export default AttentionQueuePanel

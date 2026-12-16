@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from apps.console.http import CONSOLE_SESSION_KEY
 from apps.console.models import LoginThrottle
-from apps.console.tests.helpers import PASSWORD, load_contract, make_user, signed_in_client, start_console_session
+from apps.console.tests.helpers import PASSWORD, load_contract, make_user, signed_in_client
 
 SESSION = "/api/v1/console/session/"
 LOGIN = "/api/v1/console/auth/login/"

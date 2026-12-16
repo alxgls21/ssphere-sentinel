@@ -84,7 +84,7 @@ function needsDecals(): boolean {
 /** Fixed series slots, in order. Color follows the entity, never its rank. */
 const SERIES_COLOR_ORDER = ['primary', 'series2', 'series3', 'series4', 'seriesOther'] as const
 
-export interface ChartTheme {
+interface ChartTheme {
   color: string[]
   backgroundColor: string
   textStyle: { fontFamily: string; fontSize: number; color: string }

@@ -79,7 +79,7 @@ from apps.console.permissions import may_add_devices, may_change_devices, may_de
 from apps.console.serializers import agent_server_names, assigned_agent_payload, iso
 from apps.console.target_config import visible_agent_id
 from apps.inventory.models import Device, Site
-from apps.snmp.models import CREDENTIAL_PROFILE_RE, DevicePoll, InterfaceSample, SnmpConfig
+from apps.snmp.models import DevicePoll, InterfaceSample, SnmpConfig
 
 logger = logging.getLogger("apps.console")
 

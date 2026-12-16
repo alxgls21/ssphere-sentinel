@@ -7,7 +7,7 @@ import { vi, type Mock } from 'vitest'
  *
  *   vi.mock('@/charts/echarts', async () => (await import('@/charts/testing/fakeEcharts')).fakeEchartsModule())
  */
-export interface FakeChart {
+interface FakeChart {
   setOption: Mock
   resize: Mock
   dispose: Mock

@@ -20,7 +20,7 @@ import { DEFAULT_RESOURCE_LIMITS, resourceLevel, type ResourceLimits } from '@/l
 
 export type StatusFilter = ServerStatusFilter
 export type SortKey = ServerSortKey
-export type SortDir = SortDirection
+type SortDir = SortDirection
 
 export interface ServersQuery {
   q: string
@@ -180,13 +180,9 @@ export {
   filterServers,
   loadOf,
   matchesSearch,
-  matchesStatus,
-  readingOf,
   reportsLoad,
   seenAtOf,
   sortServers,
-  uptimeOf,
-  type Reading,
 } from '@/lib/serverList'
 
 export const FILTER_LABEL: Record<StatusFilter, string> = {

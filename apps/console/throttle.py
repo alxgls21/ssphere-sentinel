@@ -50,15 +50,13 @@ def begin_attempt(key: str, now: datetime, *, user_id: int | None = None) -> int
     # Creating the row can lose a race against another request that creates
     # and then (after a successful sign-in) deletes it, or against the deletion
     # of the account itself; both are retried, never surfaced as an error.
-    for attempt in range(3):
+    for _ in range(2):
         try:
             return _count_attempt(key, now, user_id)
         except IntegrityError:
-            if attempt == 2:
-                raise
             if user_id is not None and not get_user_model().objects.filter(pk=user_id).exists():
                 user_id = None  # the account was deleted meanwhile: count it like an unknown name
-    raise AssertionError("unreachable")  # pragma: no cover
+    return _count_attempt(key, now, user_id)
 
 
 def _count_attempt(key: str, now: datetime, user_id: int | None) -> int | None:

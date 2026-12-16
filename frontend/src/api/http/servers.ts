@@ -144,7 +144,7 @@ export function parseContainer(raw: unknown): ServerContainer {
 }
 
 /** The agent of a server: its identity and state. A token or a hash, were one ever sent, is not read. */
-export function parseAgent(raw: unknown): MonitoringAgent {
+function parseAgent(raw: unknown): MonitoringAgent {
   const row = record(raw)
   return {
     id: text(row.id),

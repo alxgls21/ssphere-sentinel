@@ -33,7 +33,7 @@ export const serverCounts = (servers: readonly Server[]): StatusCounts =>
 export const containerHealthOf = (container: DockerContainer): HealthStatus =>
   containerHealth(container.state, container.health)
 
-export interface Place {
+interface Place {
   siteId: string | null
   siteName?: string
   customerName?: string

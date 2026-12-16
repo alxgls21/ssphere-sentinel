@@ -12,7 +12,7 @@ const TICK_MS = 1000
  * second against the client clock. It returns a string, so a component only
  * re-renders when the state itself changes, not on every tick.
  */
-export function useFreshness(): Freshness {
+function useFreshness(): Freshness {
   const { store, paused } = useLive()
   const subscribe = useCallback(
     (onChange: () => void) => {

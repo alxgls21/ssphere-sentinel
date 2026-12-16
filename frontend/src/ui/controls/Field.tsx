@@ -5,13 +5,13 @@ import { STATUS_TEXT, StatusGlyph } from '@/ui/status'
 import { controlClass } from './controlClass'
 
 /** What a form control needs from its field: its id, and the ids of what describes it. */
-export interface FieldAria {
+interface FieldAria {
   id: string
   'aria-describedby': string | undefined
   'aria-invalid': true | undefined
 }
 
-export interface FieldProps {
+interface FieldProps {
   label: string
   /** Quiet help under the control. */
   hint?: ReactNode

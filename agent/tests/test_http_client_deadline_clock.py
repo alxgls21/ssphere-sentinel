@@ -20,7 +20,6 @@ from unittest.mock import patch
 
 from agent import http_client
 from agent.acknowledgement import parse_acknowledgement
-from agent.errors import HeartbeatError
 from agent.heartbeat import log_subsystem_status
 from agent.http_client import post_json
 

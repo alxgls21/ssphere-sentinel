@@ -32,8 +32,8 @@ export type FeatureId =
   | 'customers'
   | 'site-links'
 
-export type Backend = 'console-api' | 'stored' | 'unsupported' | 'unknown'
-export type Configuration = 'complete' | 'missing' | 'unknown'
+type Backend = 'console-api' | 'stored' | 'unsupported' | 'unknown'
+type Configuration = 'complete' | 'missing' | 'unknown'
 export type DataSource = 'mock' | 'http'
 
 /**

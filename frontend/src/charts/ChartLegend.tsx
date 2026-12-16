@@ -1,7 +1,7 @@
 import { cn } from '@/lib/cn'
 import type { SeriesVisibility } from './useSeriesVisibility'
 
-export type SeriesKeyShape = 'line' | 'rect' | 'diamond'
+type SeriesKeyShape = 'line' | 'rect' | 'diamond'
 
 export interface LegendEntry {
   id: string
@@ -25,7 +25,7 @@ interface SeriesKeyProps {
  * forced-colors and print; the label next to it stays in text tokens, because
  * a series hue is illegible as text and identity comes from the mark.
  */
-export function SeriesKey({ shape, color, dimmed = false }: SeriesKeyProps) {
+function SeriesKey({ shape, color, dimmed = false }: SeriesKeyProps) {
   const fill = { fill: color }
   return (
     <svg

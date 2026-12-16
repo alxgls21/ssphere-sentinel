@@ -48,7 +48,7 @@ export const ACTIVE_LABEL: Record<AccountActiveFilter, string> = {
   active: 'ACTIVE',
   inactive: 'INACTIVE',
 }
-export const NOTIFICATION_FILTERS: readonly AccountNotificationsFilter[] = ['all', 'on', 'off']
+const NOTIFICATION_FILTERS: readonly AccountNotificationsFilter[] = ['all', 'on', 'off']
 
 /** What the sign-in throttle says about an account: locked until when, how many failures count, or nothing. */
 export function signInText(account: Account, nowMs: number, tz: Timezone): string | null {

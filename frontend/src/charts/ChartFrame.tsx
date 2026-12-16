@@ -21,7 +21,7 @@ export interface ChartNavigation {
   describe: (index: number) => string
 }
 
-export interface ChartFrameProps {
+interface ChartFrameProps {
   /** One sentence on what the chart shows now. It names the figure for assistive tech. */
   summary: string
   /** Name of the focusable plot, e.g. "Latency and loss cursor". */

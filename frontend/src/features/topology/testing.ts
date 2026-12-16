@@ -9,9 +9,9 @@ import type {
 
 /** Fixtures for the Topology tests, in the shapes the console API's answer maps onto. Tests only. */
 
-export const NOW = Date.parse('2026-10-17T10:00:00Z')
+const NOW = Date.parse('2026-10-17T10:00:00Z')
 
-export const agent = (over: Partial<TopologyAgent> = {}): TopologyAgent => ({
+const agent = (over: Partial<TopologyAgent> = {}): TopologyAgent => ({
   id: 'agent-1',
   name: 'ath-probe',
   version: '1.4.0',
@@ -41,11 +41,7 @@ export function node(
   }
 }
 
-export const edge = (
-  kind: TopologyEdge['kind'],
-  server: string,
-  measured: string,
-): TopologyEdge => ({
+const edge = (kind: TopologyEdge['kind'], server: string, measured: string): TopologyEdge => ({
   id: `${kind === 'probes' ? 'monitors' : 'polls'}:${measured}`,
   source: server,
   target: measured,

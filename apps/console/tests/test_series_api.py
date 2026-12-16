@@ -14,7 +14,6 @@ from apps.console.tests.helpers import (
     make_server,
     make_user,
     signed_in_client,
-    start_console_session,
 )
 from apps.infrastructure.models import ServerTelemetrySample
 from apps.inventory.models import Customer, Site

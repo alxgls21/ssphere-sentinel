@@ -87,12 +87,6 @@ OPERATOR = "operator"
 EDITOR = "editor"
 ADMINISTRATOR = "administrator"
 ROLES = (VIEWER, OPERATOR, EDITOR, ADMINISTRATOR)
-ROLE_LABELS = {
-    VIEWER: "Viewer",
-    OPERATOR: "Operator",
-    EDITOR: "Editor",
-    ADMINISTRATOR: "Administrator",
-}
 _OPERATOR_PERMISSIONS = frozenset({USE_CONSOLE, ACKNOWLEDGE_INCIDENTS, SEND_TEST_EMAIL})
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     VIEWER: frozenset({USE_CONSOLE}),

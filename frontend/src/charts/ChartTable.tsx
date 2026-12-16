@@ -1,12 +1,12 @@
 import { cn } from '@/lib/cn'
 
-export interface ChartTableColumn {
+interface ChartTableColumn {
   label: string
   /** Numbers align right so a column reads as one scan line. */
   numeric?: boolean
 }
 
-export interface ChartTableRow {
+interface ChartTableRow {
   key: string
   /** The row header: the x value (a time) the cells belong to. */
   header: string

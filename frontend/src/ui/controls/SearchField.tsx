@@ -2,7 +2,7 @@ import { Search, X } from 'lucide-react'
 import { useId, useRef, type ChangeEvent } from 'react'
 import { cn } from '@/lib/cn'
 
-export interface SearchFieldProps {
+interface SearchFieldProps {
   /** The accessible name (also the placeholder). */
   label: string
   value: string

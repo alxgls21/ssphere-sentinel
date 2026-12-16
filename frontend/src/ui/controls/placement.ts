@@ -5,7 +5,7 @@ const EDGE = 8
 const TOOLTIP_GAP = 6
 const MENU_GAP = 4
 
-export interface Size {
+interface Size {
   width: number
   height: number
 }
@@ -17,14 +17,14 @@ export interface Anchor extends Size {
   bottom: number
 }
 
-export interface Spot {
+interface Spot {
   left: number
   top: number
   /** Menus cap their height to the room left below the trigger. */
   maxHeight?: number
 }
 
-export type Placer = (anchor: Anchor, overlay: Size, viewport: Size) => Spot
+type Placer = (anchor: Anchor, overlay: Size, viewport: Size) => Spot
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
 

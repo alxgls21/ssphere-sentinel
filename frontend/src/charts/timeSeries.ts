@@ -38,7 +38,7 @@ export function niceAxis(max: number, maxIntervals: number): NiceAxis {
   }
 }
 
-export interface TimeExtent {
+interface TimeExtent {
   min?: number
   max?: number
 }

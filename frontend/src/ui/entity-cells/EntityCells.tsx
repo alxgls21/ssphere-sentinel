@@ -7,7 +7,7 @@ interface EntityCellsBase {
   className?: string
 }
 
-export interface EntityStripProps extends EntityCellsBase {
+interface EntityStripProps extends EntityCellsBase {
   variant: 'strip'
   /** Most glyphs the row can hold (default 20); past it the strip becomes a bar plus counts. */
   capacity?: number
@@ -15,7 +15,7 @@ export interface EntityStripProps extends EntityCellsBase {
   label?: string
 }
 
-export interface EntityGridProps extends EntityCellsBase {
+interface EntityGridProps extends EntityCellsBase {
   variant: 'grid'
   /** Accessible name of the grid. */
   label: string
@@ -25,7 +25,7 @@ export interface EntityGridProps extends EntityCellsBase {
   onSelect?: (entity: SiteEntity) => void
 }
 
-export type EntityCellsProps = EntityStripProps | EntityGridProps
+type EntityCellsProps = EntityStripProps | EntityGridProps
 
 /**
  * One glyph cell per entity: the Customer / Site health grammar.

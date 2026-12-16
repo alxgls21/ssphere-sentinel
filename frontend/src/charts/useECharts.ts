@@ -20,7 +20,7 @@ export interface ChartEnv {
   height: number
 }
 
-export interface UseEChartsResult {
+interface UseEChartsResult {
   ref: RefObject<HTMLDivElement | null>
   /** The live instance; null until fonts have loaded and the chart is initialised. */
   chart: ChartInstance | null

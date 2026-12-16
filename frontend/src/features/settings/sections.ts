@@ -18,7 +18,7 @@ type SectionId =
   | 'email-log'
   | 'system'
 
-export interface Section {
+interface Section {
   id: SectionId
   label: string
   path: string

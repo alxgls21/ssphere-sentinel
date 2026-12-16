@@ -28,7 +28,7 @@ interface TriggerProps {
   'aria-describedby'?: string
 }
 
-export interface TooltipProps {
+interface TooltipProps {
   /**
    * Supplementary text only: a tooltip must never be the only place a piece of
    * information lives (touch has no hover). null, false or '' disables it.

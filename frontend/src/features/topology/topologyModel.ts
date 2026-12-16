@@ -23,7 +23,7 @@ export interface TopologyQuery {
 
 /** Node limits on offer. The console API takes 1 to 5000; a map past 2000 is unreadable. */
 export const LIMITS: readonly number[] = [250, 500, 1000, 2000]
-export const DEFAULT_LIMIT = 1000
+const DEFAULT_LIMIT = 1000
 
 export const DEFAULT_QUERY: TopologyQuery = {
   containers: false,

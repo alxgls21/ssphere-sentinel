@@ -81,7 +81,7 @@ export function trailingGap(
 }
 
 /** What the bucket times are written in, so the figures can say when. */
-export interface SeriesClock {
+interface SeriesClock {
   /** Start of each value's bucket, epoch ms, parallel to the values. */
   times: readonly number[]
   tz: Timezone

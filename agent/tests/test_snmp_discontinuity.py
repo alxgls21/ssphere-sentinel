@@ -27,7 +27,6 @@ from agent.snmp_deltas import CounterSnapshot, compute_delta, uptime_wrapped, us
 from agent.tests.snmp_helpers import Clock, FakeFetcher, device, ids, interface, raw_data, v3
 
 UPTIME = 1_000_000  # sysUpTime of the first poll, in ticks (hundredths of a second)
-STEP = 30_000  # ticks in one 300 s poll interval
 NO_64_BIT = {"in_octets64": None, "out_octets64": None}
 
 

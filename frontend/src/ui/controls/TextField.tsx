@@ -1,7 +1,7 @@
 import { useId, type ComponentProps } from 'react'
 import { cn } from '@/lib/cn'
 
-export interface TextFieldProps extends Omit<ComponentProps<'input'>, 'id' | 'onChange'> {
+interface TextFieldProps extends Omit<ComponentProps<'input'>, 'id' | 'onChange'> {
   label: string
   value: string
   onChange: (value: string) => void

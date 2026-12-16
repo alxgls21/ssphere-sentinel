@@ -97,8 +97,6 @@ CUSTOMER_TAKEN = next(c.violation_error_message for c in Customer._meta.constrai
 SITE_TAKEN = next(c.violation_error_message for c in Site._meta.constraints if c.name == "uniq_site_name_per_customer_ci")
 NOT_PERMITTED = "This account may not change customers and sites."
 # Nothing is deleted along with a customer or a site: what still belongs to one, by the name the message gives it.
-CUSTOMER_HOLDS = ("sites", "domains", "alertRules")
-SITE_HOLDS = ("servers", "devices", "targets", "alertRules", "incidents")
 HOLD_WORDS = {
     "sites": ("site", "sites"),
     "servers": ("server", "servers"),

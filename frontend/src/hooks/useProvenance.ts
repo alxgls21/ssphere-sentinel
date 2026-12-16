@@ -10,7 +10,7 @@ import {
   type Provenance as ProvenanceKind,
 } from '@/config/features'
 
-export interface Provenance {
+interface Provenance {
   /**
    * What the content behind these features may claim (`live`, `mock`, `unknown`), from their
    * availability and the adapter. The adapter alone never makes content live.

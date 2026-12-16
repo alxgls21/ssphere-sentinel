@@ -89,7 +89,7 @@ interface BandwidthOptionInput {
   height?: number
 }
 
-export function tooltipContent(
+function tooltipContent(
   series: BandwidthSeries,
   index: number,
   tz: Timezone,
