@@ -1,12 +1,10 @@
-import { positiveWhole } from '@/lib/listQuery'
+import { pageOf } from '@/lib/listQuery'
 import type {
   ContainerList,
   ContainerListItem,
   ContainerListOptions,
-  PageInfo,
   StatusCounts,
 } from '@/api/types'
-import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from './serverList'
 import { compareSeverity, countStatuses } from './status'
 
 /**
@@ -89,19 +87,10 @@ export function queryContainers(
   const sort = options.sort ?? 'status'
   const dir = options.dir ?? (sort === 'status' || sort === 'started' ? 'desc' : 'asc')
   const ordered = sortContainers(matching, { sort, dir })
-  const size = Math.min(positiveWhole(options.pageSize, DEFAULT_PAGE_SIZE), MAX_PAGE_SIZE)
-  const number = positiveWhole(options.page, 1)
   const counts: StatusCounts = countStatuses(searched.map((item) => item.status))
-  const page: PageInfo = {
-    number,
-    size,
-    total: ordered.length,
-    pages: Math.max(1, Math.ceil(ordered.length / size)),
-  }
   return {
     generatedAt,
-    items: ordered.slice((number - 1) * size, number * size),
-    page,
+    ...pageOf(ordered, options),
     counts,
     scopeTotal: q.trim() === '' ? searched.length : inServer.length,
   }

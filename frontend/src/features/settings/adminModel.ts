@@ -77,22 +77,15 @@ export const adminListRequest = <Key extends string>(
 export const recordsRequest: (query: RecordsQuery, q: string) => RecordListOptions =
   adminListRequest
 
-/** The site choices: none first, then every site the account may see, named with its customer. */
-export function siteChoices(scope: ScopeOptions, none: string): FieldSelectOption<string>[] {
-  const customers = new Map(scope.customers.map((customer) => [customer.id, customer.name]))
-  return [
-    { value: '', label: none },
-    ...scope.sites.map((site) => ({
-      value: site.id,
-      label: `${customers.get(site.customerId) ?? 'Unknown customer'} / ${site.name}`,
-    })),
-  ]
-}
+export { siteChoices, tooLong } from '@/lib/forms'
 
 /** The customer choices: a prompt first, then every customer the account may see. */
-export function customerChoices(scope: ScopeOptions): FieldSelectOption<string>[] {
+export function customerChoices(
+  scope: ScopeOptions,
+  prompt = 'Choose a customer',
+): FieldSelectOption<string>[] {
   return [
-    { value: '', label: 'Choose a customer' },
+    { value: '', label: prompt },
     ...scope.customers.map((customer) => ({ value: customer.id, label: customer.name })),
   ]
 }
@@ -143,5 +136,3 @@ export function siteHolds(record: SiteRecord): string {
     .filter(Boolean)
     .join(', ')
 }
-
-export const tooLong = (limit: number) => `At most ${limit} characters.`

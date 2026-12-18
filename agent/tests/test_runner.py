@@ -5,6 +5,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import MagicMock, patch
 
+from agent.tests.runtime_helpers import capture_signal
 from agent.config import Config
 from agent.errors import HeartbeatError
 from agent.http_client import HttpResponse
@@ -149,7 +150,7 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(stdout.getvalue(), "")
         self.assertEqual(logs.output, ["INFO:sentinel_agent:Agent stopped"])
 
-    def test_loop_survives_telemetry_collection_failure(self):
+    def run_collectors(self, collect_fn, docker_fn):
         from agent.heartbeat import send_heartbeat
 
         posts = []
@@ -163,6 +164,28 @@ class RunnerTests(unittest.TestCase):
             agent_token=self.config.agent_token,
             heartbeat_interval=0,
         )
+        with (
+            patch("agent.heartbeat.post_json", side_effect=fake_post),
+            redirect_stdout(io.StringIO()),
+            redirect_stderr(io.StringIO()),
+        ):
+            code = run_continuous(
+                fast,
+                send_fn=lambda cfg: send_heartbeat(
+                    cfg,
+                    collect_fn=collect_fn,
+                    docker_fn=docker_fn,
+                    network_fn=lambda: {"version": 1, "measurements": []},
+                ),
+                max_iterations=2,
+                install_signal_handlers=False,
+            )
+
+        self.assertEqual(code, 0)
+        self.assertEqual(len(posts), 2)
+        return posts
+
+    def test_loop_survives_telemetry_collection_failure(self):
         docker_payload = {
             "version": 1,
             "available": False,
@@ -174,43 +197,12 @@ class RunnerTests(unittest.TestCase):
         def boom():
             raise RuntimeError("collector failed")
 
-        with (
-            patch("agent.heartbeat.post_json", side_effect=fake_post),
-            redirect_stdout(io.StringIO()),
-            redirect_stderr(io.StringIO()),
-        ):
-            code = run_continuous(
-                fast,
-                send_fn=lambda cfg: send_heartbeat(
-                    cfg,
-                    collect_fn=boom,
-                    docker_fn=lambda: docker_payload,
-                    network_fn=lambda: {"version": 1, "measurements": []},
-                ),
-                max_iterations=2,
-                install_signal_handlers=False,
-            )
-
-        self.assertEqual(code, 0)
-        self.assertEqual(len(posts), 2)
+        posts = self.run_collectors(boom, lambda: docker_payload)
         for payload in posts:
             self.assertNotIn("telemetry", payload)
             self.assertEqual(payload["docker"], docker_payload)
 
     def test_loop_survives_docker_collection_failure(self):
-        from agent.heartbeat import send_heartbeat
-
-        posts = []
-
-        def fake_post(url, *, headers=None, payload=None, timeout=10.0):
-            posts.append(payload)
-            return HttpResponse(status=200, body='{"status":"ok"}')
-
-        fast = Config(
-            sentinel_url=self.config.sentinel_url,
-            agent_token=self.config.agent_token,
-            heartbeat_interval=0,
-        )
         telemetry = {
             "version": 1,
             "collected_at": "2026-10-07T12:00:00+00:00",
@@ -224,25 +216,10 @@ class RunnerTests(unittest.TestCase):
             "uptime_seconds": 1,
         }
 
-        with (
-            patch("agent.heartbeat.post_json", side_effect=fake_post),
-            redirect_stdout(io.StringIO()),
-            redirect_stderr(io.StringIO()),
-        ):
-            code = run_continuous(
-                fast,
-                send_fn=lambda cfg: send_heartbeat(
-                    cfg,
-                    collect_fn=lambda: telemetry,
-                    docker_fn=lambda: (_ for _ in ()).throw(RuntimeError("docker")),
-                    network_fn=lambda: {"version": 1, "measurements": []},
-                ),
-                max_iterations=2,
-                install_signal_handlers=False,
-            )
+        def fail_docker():
+            raise RuntimeError("docker")
 
-        self.assertEqual(code, 0)
-        self.assertEqual(len(posts), 2)
+        posts = self.run_collectors(lambda: telemetry, fail_docker)
         for payload in posts:
             self.assertEqual(payload["telemetry"], telemetry)
             self.assertNotIn("docker", payload)
@@ -251,10 +228,6 @@ class RunnerTests(unittest.TestCase):
         send_fn = MagicMock()
         installed = {}
 
-        def fake_signal(sig, handler):
-            installed[sig] = handler
-            return signal.SIG_DFL
-
         def send_and_signal(_config):
             send_fn(_config)
             # Simulate SIGTERM after the first heartbeat.
@@ -262,7 +235,7 @@ class RunnerTests(unittest.TestCase):
 
         stderr = io.StringIO()
         with (
-            patch("agent.runner.signal.signal", side_effect=fake_signal),
+            patch("agent.runner.signal.signal", side_effect=capture_signal(installed)),
             redirect_stdout(io.StringIO()),
             redirect_stderr(stderr),
             self.assertLogs("sentinel_agent", level="INFO") as logs,

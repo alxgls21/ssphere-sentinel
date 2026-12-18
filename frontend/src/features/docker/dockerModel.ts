@@ -1,3 +1,4 @@
+import { HEALTH_FILTERS } from '@/lib/listQuery'
 import { isOneOf, nextListSort, setQueryParam, wholePage } from '@/lib/listQuery'
 import type { ContainerListItem, ContainerListOptions, SortDirection } from '@/api/types'
 
@@ -38,24 +39,8 @@ export const DEFAULT_QUERY: DockerQuery = {
 /** Containers asked for at a time. The console API serves at most 200. */
 export const DOCKER_PAGE_SIZE = 50
 
-export const STATUS_FILTERS: readonly StatusFilter[] = [
-  'all',
-  'critical',
-  'warning',
-  'unknown',
-  'idle',
-  'healthy',
-]
+export const STATUS_FILTERS: readonly StatusFilter[] = HEALTH_FILTERS
 export const SORT_KEYS: readonly SortKey[] = ['status', 'name', 'server', 'started']
-
-export const FILTER_LABEL: Record<StatusFilter, string> = {
-  all: 'ALL',
-  critical: 'CRIT',
-  warning: 'WARN',
-  unknown: 'UNKN',
-  idle: 'IDLE',
-  healthy: 'OK',
-}
 
 export const SORT_LABEL: Record<SortKey, string> = {
   status: 'Status',

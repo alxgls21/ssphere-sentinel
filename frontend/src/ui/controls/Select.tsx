@@ -54,22 +54,41 @@ export function Select<T extends string>({
             'transition-colors duration-(--dur-fast) enabled:hover:bg-hover disabled:border-border-strong disabled:text-fg-disabled',
           )}
         >
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
+          <SelectOptions options={options} />
         </select>
-        <ChevronDown
-          size={16}
-          strokeWidth={1.5}
-          aria-hidden="true"
-          className={cn(
-            'pointer-events-none absolute top-1/2 right-2 -translate-y-1/2',
-            disabled ? 'text-fg-disabled' : 'text-fg-muted',
-          )}
-        />
+        <SelectChevron disabled={disabled} />
       </span>
     </div>
+  )
+}
+
+export function SelectOptions<T extends string>({
+  options,
+}: {
+  options: readonly SelectOption<T>[]
+}) {
+  return (
+    <>
+      {' '}
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </>
+  )
+}
+
+export function SelectChevron({ disabled }: { disabled?: boolean }) {
+  return (
+    <ChevronDown
+      size={16}
+      strokeWidth={1.5}
+      aria-hidden="true"
+      className={cn(
+        'pointer-events-none absolute top-1/2 right-2 -translate-y-1/2',
+        disabled ? 'text-fg-disabled' : 'text-fg-muted',
+      )}
+    />
   )
 }

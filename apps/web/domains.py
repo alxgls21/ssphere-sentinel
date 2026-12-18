@@ -23,14 +23,14 @@ from __future__ import annotations
 
 import ipaddress
 import re
-import secrets
 
 import idna
 from publicsuffixlist import PublicSuffixList
 
+from apps.core.tokens import TOKEN_BYTES as TOKEN_BYTES, generate_token as new_token
+
 RECORD_LABEL = "_ssphere-sentinel"
 VALUE_PREFIX = "ssphere-verification="
-TOKEN_BYTES = 32
 TOKEN_LENGTH = 43  # token_urlsafe(32): 256 bits in unpadded base64url
 # A DNS name is at most 253 characters; the record's is the domain's and 18 more.
 MAX_LENGTH = 253 - len(RECORD_LABEL) - 1
@@ -106,10 +106,6 @@ def _is_address(text: str) -> bool:
     except ValueError:
         return False
     return True
-
-
-def new_token() -> str:
-    return secrets.token_urlsafe(TOKEN_BYTES)
 
 
 def record_name(ascii_name: str) -> str:

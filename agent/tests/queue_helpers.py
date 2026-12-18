@@ -1,5 +1,6 @@
 """Shared queue fixtures for network, SNMP, and heartbeat delivery tests."""
 
+import json
 import os
 import tempfile
 import unittest
@@ -87,3 +88,7 @@ class QueueTestCase(unittest.TestCase):
         queue = MeasurementQueue.open(self.path if path is None else path, **kwargs)
         self.queues.append(queue)
         return queue
+
+
+def acknowledgement_body(**fields):
+    return json.dumps({"status": "ok", **fields})

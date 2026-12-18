@@ -1,4 +1,4 @@
-import { listTransport as transport } from './testing'
+import { listTransport as transport, inventoryList } from './testing'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../errors'
 import {
@@ -64,14 +64,7 @@ const item = (over: Record<string, unknown> = {}) => ({
   siteName: 'Athens DC',
   ...over,
 })
-const list = (over: Record<string, unknown> = {}) => ({
-  generatedAt: '2026-10-17T10:00:05.000Z',
-  items: [item()],
-  page: { number: 1, size: 50, total: 1, pages: 1 },
-  counts,
-  scopeTotal: 8,
-  ...over,
-})
+const list = inventoryList(item, counts)
 const rates = (over: Record<string, unknown> = {}) => ({
   measuredAt: '2026-10-17T10:00:00.000Z',
   deltaState: 'ok',

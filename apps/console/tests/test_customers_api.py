@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from apps.alerts.tests.helpers import make_rule, open_incident
 from apps.console.models import AuditEntry, CustomerAccess, SiteAccess
-from apps.console.tests.helpers import API, grant, make_admin, make_editor, make_server, make_user, send, signed_in_client
+from apps.console.tests.helpers import audit_entries, API, grant, make_admin, make_editor, make_server, make_user, send, signed_in_client
 from apps.infrastructure.models import Server
 from apps.inventory.models import Customer, Device, Site
 from apps.network.models import NetworkTarget
@@ -31,10 +31,6 @@ class CustomerTestCase(TestCase):
         self.plant = Site.objects.create(customer=self.globex, name="Plant")
         self.editor = make_editor()
         self.client_ = signed_in_client(self.editor)
-
-    def audit(self, action):
-        return list(AuditEntry.objects.filter(action=action).order_by("pk"))
-
 
 class PermissionTests(CustomerTestCase):
     def writes(self, client: Client):
@@ -171,7 +167,7 @@ class WriteTests(CustomerTestCase):
         self.assertIn("no-store", response["Cache-Control"])
         body = response.json()
         self.assertEqual((body["item"]["name"], body["item"]["notes"], body["sites"]), ("Initech", "line one\nline two", []))
-        [created] = self.audit("customer_created")
+        [created] = audit_entries("customer_created")
         self.assertEqual((created.actor, created.actor_name, created.target_type, created.target_id, created.target_name), (self.editor, "editor", "customer", str(customer.pk), "Initech"))
         self.assertEqual(created.changes, {"name": {"before": None, "after": "Initech"}, "notes": {"before": None, "after": "line one\nline two"}})
         self.assertIn(f"Customer created (customer={customer.pk}, user_id={self.editor.pk})", "\n".join(logs.output))
@@ -179,17 +175,17 @@ class WriteTests(CustomerTestCase):
         response = send(self.client_, "patch", f"{CUSTOMERS}{customer.pk}/", {"notes": "changed"})
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["item"]["notes"], "changed")
-        [changed] = self.audit("customer_changed")
+        [changed] = audit_entries("customer_changed")
         self.assertEqual(changed.changes, {"notes": {"before": "line one\nline two", "after": "changed"}})
         # Nothing to change: nothing recorded.
         self.assertEqual(send(self.client_, "patch", f"{CUSTOMERS}{customer.pk}/", {"name": "Initech"}).status_code, 200)
-        self.assertEqual(len(self.audit("customer_changed")), 1)
+        self.assertEqual(len(audit_entries("customer_changed")), 1)
 
         response = send(self.client_, "delete", f"{CUSTOMERS}{customer.pk}/")
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["deleted"], {"id": str(customer.pk), "name": "Initech"})
         self.assertFalse(Customer.objects.filter(pk=customer.pk).exists())
-        [deleted] = self.audit("customer_deleted")
+        [deleted] = audit_entries("customer_deleted")
         self.assertEqual(deleted.changes["name"], {"before": "Initech", "after": None})
         self.assertEqual(self.client_.get(f"{CUSTOMERS}{customer.pk}/").status_code, 404)
 
@@ -265,7 +261,7 @@ class WriteTests(CustomerTestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertFalse(Site.objects.filter(pk=self.plant.pk).exists())
         self.assertFalse(SiteAccess.objects.filter(user=viewer).exists())  # the grant went with the site
-        [deleted] = self.audit("site_deleted")
+        [deleted] = audit_entries("site_deleted")
         self.assertEqual((deleted.target_name, deleted.changes["customerId"]["before"]), ("Plant", str(self.globex.pk)))
         # Now the customer is empty: it goes too, with the grant to it.
         self.assertEqual(send(self.client_, "delete", f"{CUSTOMERS}{self.globex.pk}/").status_code, 200)
@@ -278,13 +274,13 @@ class WriteTests(CustomerTestCase):
         self.assertEqual(response["Location"], f"{SITES}{site.pk}/")
         item = response.json()["item"]
         self.assertEqual((item["customerId"], item["customerName"], item["description"]), (str(self.acme.pk), "Acme", "second"))
-        [created] = self.audit("site_created")
+        [created] = audit_entries("site_created")
         self.assertEqual(created.changes["customerId"], {"before": None, "after": str(self.acme.pk)})
 
         response = send(self.client_, "patch", f"{SITES}{site.pk}/", {"customerId": str(self.globex.pk), "name": "Plant 2"})
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual((response.json()["item"]["customerName"], response.json()["item"]["name"]), ("Globex", "Plant 2"))
-        [changed] = self.audit("site_changed")
+        [changed] = audit_entries("site_changed")
         self.assertEqual(changed.changes, {
             "customerId": {"before": str(self.acme.pk), "after": str(self.globex.pk)},
             "name": {"before": "DC", "after": "Plant 2"},

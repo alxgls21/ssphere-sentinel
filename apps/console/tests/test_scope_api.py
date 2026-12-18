@@ -1,20 +1,15 @@
 """The scope picker endpoint: authorization and the response contract."""
 
-import uuid
 
 from django.db import connection
 from django.test import Client, TestCase
 from django.test.utils import CaptureQueriesContext
 
-from apps.console.tests.helpers import load_contract, make_user, signed_in_client
+from apps.console.tests.helpers import fixed, load_contract, make_user, signed_in_client
 from apps.console.tests.test_session_api import matches
 from apps.inventory.models import Customer, Site
 
 SCOPE = "/api/v1/console/scope/"
-
-
-def fixed(suffix: str) -> uuid.UUID:
-    return uuid.UUID(f"00000000-0000-0000-0000-{suffix:0>12}")
 
 
 class ScopeEndpointTests(TestCase):

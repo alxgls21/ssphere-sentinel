@@ -14,11 +14,12 @@ from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
 
+from apps.core.models import ValidatedModel
 from apps.agents.models import Agent
 from apps.inventory.validators import MAX_ADDRESS_LENGTH, validate_management_address
 
 
-class ValidatedNameMixin(models.Model):
+class ValidatedNameMixin(ValidatedModel):
     """Validates on every save and keeps ``name`` free of surrounding whitespace.
 
     Like ``NetworkTarget``, instances are validated on every ``save()``, so
@@ -37,10 +38,6 @@ class ValidatedNameMixin(models.Model):
     def clean_fields(self, exclude=None) -> None:
         self.normalize()
         super().clean_fields(exclude=exclude)
-
-    def save(self, *args, **kwargs):
-        self.full_clean()
-        return super().save(*args, **kwargs)
 
 
 class Customer(ValidatedNameMixin):

@@ -15,7 +15,7 @@ from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 
 from apps.agents.services import create_agent
-from apps.console.tests.helpers import API, ConsoleDataTestCase, make_server, make_user, signed_in_client
+from apps.console.tests.helpers import iso, bucket, health_status, API, ConsoleDataTestCase, make_server, make_user, signed_in_client
 from apps.inventory.models import Customer, Site
 from apps.network.models import NetworkMeasurement, NetworkTarget
 
@@ -85,10 +85,6 @@ class TargetTestCase(ConsoleDataTestCase):
 
 
 class TargetHealthTests(TargetTestCase):
-    def status(self, target):
-        item = self.detail(target)["item"]
-        return item["health"], item["reason"], item["stale"]
-
     def test_the_rules_in_their_order(self):
         def failures(target, count, *, after_success=True):
             if after_success:
@@ -163,7 +159,7 @@ class TargetHealthTests(TargetTestCase):
         cases.append((t, ("healthy", "ok", False)))
         for target, expected in cases:
             with self.subTest(target.name):
-                self.assertEqual(self.status(target), expected)
+                self.assertEqual(health_status(self.detail(target)), expected)
 
     def test_a_measurement_is_current_for_three_intervals_and_at_least_the_offline_threshold(self):
         # interval 60: 180 s; interval 10: the offline threshold (90 s); interval 600: 1800 s.
@@ -171,7 +167,7 @@ class TargetHealthTests(TargetTestCase):
             with self.subTest(interval=interval, ago=ago):
                 target = self.target(f"t-{interval}-{ago}", monitoring_interval_seconds=interval)
                 self.measure(target, ago)
-                health, reason, flagged = self.status(target)
+                health, reason, flagged = health_status(self.detail(target))
                 self.assertEqual((health, reason, flagged), ("unknown", "stale", True) if stale else ("healthy", "ok", False))
 
     def test_a_late_delivery_is_judged_by_when_it_was_measured(self):
@@ -179,14 +175,14 @@ class TargetHealthTests(TargetTestCase):
         measurement = self.measure(target, 3600)
         measurement.received_at = self.now
         measurement.save(update_fields=["received_at"])
-        self.assertEqual(self.status(target), ("unknown", "stale", True))
+        self.assertEqual(health_status(self.detail(target)), ("unknown", "stale", True))
 
     @override_settings(SENTINEL_THRESHOLD_TARGET_CRIT_FAILURES=1)
     def test_with_a_threshold_of_one_the_first_failure_is_critical(self):
         target = self.target()
         self.measure(target, 60)
         self.measure(target, 10, success=False)
-        self.assertEqual(self.status(target), ("critical", "failing", False))
+        self.assertEqual(health_status(self.detail(target)), ("critical", "failing", False))
 
     def test_the_stale_reading_is_still_served_as_the_last_known(self):
         target = self.target()
@@ -221,7 +217,7 @@ class TargetItemTests(TargetTestCase):
                 "customerLabel": None, "circuitId": "CIRC-42", "siteId": str(self.hq.pk), "agentAssigned": True,
                 "agent": {
                     "id": str(self.agent.pk), "name": "probe-agent", "status": "online",
-                    "lastSeenAt": self.iso(self.now - timedelta(seconds=5)),
+                    "lastSeenAt": iso(self.now - timedelta(seconds=5)),
                     "serverId": str(self.server.pk), "serverName": "probe-host",
                 },
             },
@@ -229,7 +225,7 @@ class TargetItemTests(TargetTestCase):
         self.assertEqual(
             item["latest"],
             {
-                "measuredAt": self.iso(self.now - timedelta(seconds=10)), "receivedAt": self.iso(self.now - timedelta(seconds=9)),
+                "measuredAt": iso(self.now - timedelta(seconds=10)), "receivedAt": iso(self.now - timedelta(seconds=9)),
                 "success": True, "latencyMs": 21.25, "lossPercent": 25.0, "probeCount": 4, "successfulProbes": 3,
                 "failureReason": None,
             },
@@ -248,10 +244,6 @@ class TargetItemTests(TargetTestCase):
         target = self.target(agent=None)
         item = self.detail(target)["item"]
         self.assertEqual((item["latest"], item["stale"], item["target"]["agentAssigned"], item["target"]["agent"]), (None, False, False, None))
-
-    def iso(self, value: datetime) -> str:
-        return value.astimezone(dt_timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-
 
 class TargetAccessTests(TargetTestCase):
     def setUp(self):
@@ -423,9 +415,6 @@ class TargetSeriesTests(TargetTestCase):
         self.assertEqual(response.status_code, 200, response.content[:300])
         return response.json()
 
-    def at(self, body, index_from_end, key):
-        return body[key][len(body[key]) - index_from_end]
-
     def test_buckets_hold_what_was_measured_and_null_where_nothing_was(self):
         target = self.target()
         step = 60
@@ -442,12 +431,12 @@ class TargetSeriesTests(TargetTestCase):
         self.assertEqual(body["bucketMs"], 60_000)
         self.assertEqual(len(body["t"]), 60)
         self.assertEqual(body["t"][-1], (current - step) * 1000)
-        self.assertEqual((self.at(body, 1, "latencyMs"), self.at(body, 1, "latencyMaxMs"), self.at(body, 1, "lossPercent")), (20.0, 30.0, 25.0))
-        self.assertEqual((self.at(body, 1, "measurements"), self.at(body, 1, "failed")), (2, 0))
+        self.assertEqual((bucket(body, 1, "latencyMs"), bucket(body, 1, "latencyMaxMs"), bucket(body, 1, "lossPercent")), (20.0, 30.0, 25.0))
+        self.assertEqual((bucket(body, 1, "measurements"), bucket(body, 1, "failed")), (2, 0))
         # Only a failure: counted, no latency or loss invented.
-        self.assertEqual([self.at(body, 2, k) for k in ("latencyMs", "lossPercent", "measurements", "failed")], [None, None, 1, 1])
-        self.assertEqual([self.at(body, 3, k) for k in ("latencyMs", "measurements")], [None, 0])
-        self.assertEqual(self.at(body, 4, "latencyMs"), 7.0)
+        self.assertEqual([bucket(body, 2, k) for k in ("latencyMs", "lossPercent", "measurements", "failed")], [None, None, 1, 1])
+        self.assertEqual([bucket(body, 3, k) for k in ("latencyMs", "measurements")], [None, 0])
+        self.assertEqual(bucket(body, 4, "latencyMs"), 7.0)
         self.assertNotIn(999.0, body["latencyMs"])
 
     def test_the_bucket_is_never_shorter_than_the_interval(self):

@@ -1,12 +1,13 @@
+import { useRowOpen } from '@/hooks/useRowOpen'
 import { createSortHead } from '@/ui/SortHead'
 /* oxlint-disable jsx-a11y/no-noninteractive-tabindex --
    A time shown as an age carries its exact time in a tooltip. It takes a tab stop so a keyboard user
    can open it, and names the same text for a screen reader. */
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import type { IncidentItem, IncidentSortKey } from '@/api/types'
 import { useViewTo } from '@/app/viewSearch'
 import { cn } from '@/lib/cn'
-import { EMPTY, formatAge, formatClock, withAgo, type Timezone } from '@/lib/format'
+import { formatAge, formatClock, withAgo, type Timezone } from '@/lib/format'
 import {
   KIND_LABEL,
   KIND_SHORT,
@@ -14,7 +15,7 @@ import {
   conditionText,
   incidentPath,
 } from '@/lib/incidents'
-import { PlaceName } from '@/ui/PlaceName'
+import { TablePlace } from '@/ui/PlaceName'
 import { Tooltip } from '@/ui/controls'
 import { IncidentStatusTag, SeverityTag } from '@/ui/incidents'
 import { STATUS_EDGE } from '@/ui/status'
@@ -53,7 +54,7 @@ export function AlertsTable({
   onAcknowledge,
 }: AlertsTableProps) {
   const viewTo = useViewTo()
-  const navigate = useNavigate()
+  const open = useRowOpen()
   const location = useLocation()
 
   return (
@@ -99,13 +100,7 @@ export function AlertsTable({
               <tr
                 key={item.id}
                 className="relative h-(--row-h) cursor-pointer transition-colors duration-(--dur-fast) hover:bg-hover"
-                onClick={(event) => {
-                  // A link, button or tooltip trigger inside the row handles its own click.
-                  const inner = (event.target as HTMLElement).closest('a,button,[tabindex]')
-                  if (inner && inner !== event.currentTarget && event.currentTarget.contains(inner))
-                    return
-                  void navigate(to, { state: { list: location.search } })
-                }}
+                onClick={open(to)}
               >
                 <td className={cn(CELL, 'relative pr-2 pl-4')}>
                   <span
@@ -148,17 +143,7 @@ export function AlertsTable({
                   </span>
                 </td>
                 <td className={cn(CELL, 'hidden max-w-40 px-3 @6xl:table-cell')}>
-                  {item.siteName && item.customerName ? (
-                    <PlaceName
-                      customer={item.customerName}
-                      site={item.siteName}
-                      className="type-body text-fg-muted"
-                    />
-                  ) : (
-                    <span aria-hidden="true" className="type-data text-fg-faint">
-                      {EMPTY}
-                    </span>
-                  )}
+                  <TablePlace item={item} />
                 </td>
                 <td className={cn(CELL, 'type-data tnum hidden px-3 text-right @xl:table-cell')}>
                   <Tooltip content={`Opened ${formatClock(Date.parse(item.openedAt), tz)}`}>

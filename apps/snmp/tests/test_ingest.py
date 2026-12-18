@@ -16,6 +16,7 @@ from apps.snmp.models import (
 )
 from apps.snmp.reports import REASON_DEVICE_DISABLED, apply_snmp_report, validate_snmp_payload
 from apps.snmp.tests.helpers import (
+    validate_polls,
     RAW,
     counters,
     ingest,
@@ -458,11 +459,8 @@ class InterfaceLifecycleTests(IngestTestCase):
 class OwnershipUnderLockTests(IngestTestCase):
     """Ownership is re-checked after the device is locked, not only at validation."""
 
-    def validated(self, *polls):
-        return validate_snmp_payload(report(list(polls)), agent=self.agent)
-
     def test_a_device_reassigned_after_validation_is_not_written_to(self):
-        validated = self.validated(poll(self.device))
+        validated = validate_polls(self.agent, poll(self.device))
         other_agent, _token = make_agent("other")
         self.device.assigned_agent = other_agent
         self.device.save()
@@ -474,7 +472,7 @@ class OwnershipUnderLockTests(IngestTestCase):
             self.assertFalse(model.objects.exists(), model.__name__)
 
     def test_a_device_disabled_after_validation_is_not_written_to(self):
-        validated = self.validated(poll(self.device))
+        validated = validate_polls(self.agent, poll(self.device))
         self.device.enabled = False
         self.device.save()
         result = apply_snmp_report(self.agent, validated)
@@ -484,7 +482,7 @@ class OwnershipUnderLockTests(IngestTestCase):
 
     def test_a_device_deleted_after_validation_is_rejected_not_an_error(self):
         spare = make_device(self.agent, "spare", management_address="192.0.2.90")
-        validated = self.validated(poll(spare), poll(self.device, minutes=2))
+        validated = validate_polls(self.agent, poll(spare), poll(self.device, minutes=2))
         spare.delete()
         result = apply_snmp_report(self.agent, validated)
         self.assertEqual((result.status, result.created, result.rejected), ("partial", 1, 1))
@@ -492,7 +490,7 @@ class OwnershipUnderLockTests(IngestTestCase):
 
     def test_only_the_affected_devices_polls_are_rejected(self):
         other = make_device(self.agent, "other-dev", management_address="192.0.2.91")
-        validated = self.validated(poll(self.device, minutes=3), poll(other, minutes=2))
+        validated = validate_polls(self.agent, poll(self.device, minutes=3), poll(other, minutes=2))
         other.enabled = False
         other.save()
         result = apply_snmp_report(self.agent, validated)

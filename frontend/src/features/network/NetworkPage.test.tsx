@@ -1,5 +1,6 @@
 import {
   networkTargetsTable as table,
+  cardIn,
   rowWithLink as rowOf,
   rowNames as names,
 } from '@/test/queries'
@@ -368,13 +369,12 @@ describe('on a phone', () => {
     page()
     const cards = await screen.findByRole('list', { name: 'Network targets' })
     expect(screen.queryByRole('table')).toBeNull()
-    const card = (name: string) => within(cards).getByText(name).closest('li') as HTMLElement
-    expect(within(card('api-https')).getByText('6.0% failed')).toBeInTheDocument()
-    expect(within(card('fra-isp-a')).getByText('6.0% lost')).toBeInTheDocument()
+    expect(within(cardIn(cards, 'api-https')).getByText('6.0% failed')).toBeInTheDocument()
+    expect(within(cardIn(cards, 'fra-isp-a')).getByText('6.0% lost')).toBeInTheDocument()
     expect(
-      within(card('old-probe')).getByText(/too old to describe the present/),
+      within(cardIn(cards, 'old-probe')).getByText(/too old to describe the present/),
     ).toBeInTheDocument()
-    expect(within(card('spare')).getByText(/switched off/)).toBeInTheDocument()
+    expect(within(cardIn(cards, 'spare')).getByText(/switched off/)).toBeInTheDocument()
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'latency')
     await waitFor(() => expect(screen.getByLabelText('location')).toHaveTextContent('sort=latency'))
   })

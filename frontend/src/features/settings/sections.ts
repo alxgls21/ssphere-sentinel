@@ -142,5 +142,5 @@ export const userPath = (id: number): string => `/settings/users/${id}`
 export const NEW_USER_PATH = '/settings/users/new'
 
 /** The monitoring pages of a target and of a device, where what the agents measure is shown. */
-export const networkTargetPath = (id: string): string => `/network/${encodeURIComponent(id)}`
-export const snmpDevicePath = (id: string): string => `/snmp/${encodeURIComponent(id)}`
+export { targetPath as networkTargetPath } from '@/lib/paths'
+export { devicePath as snmpDevicePath } from '@/lib/paths'

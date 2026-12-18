@@ -1,14 +1,15 @@
+import { useRowOpen } from '@/hooks/useRowOpen'
 import { createSortHead } from '@/ui/SortHead'
 import { Reading } from '@/ui/Reading'
 /* oxlint-disable jsx-a11y/no-noninteractive-tabindex --
    A value that is not a current reading, and the status word, carry their reason in a tooltip. They
    take a tab stop so a keyboard user can open it, and name the same sentence for a screen reader. */
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import type { TargetListItem, TargetListSeries } from '@/api/types'
 import { useViewTo } from '@/app/viewSearch'
 import { cn } from '@/lib/cn'
 import { RANGE_WORDS } from '@/lib/range'
-import { EMPTY, formatClock, type Timezone } from '@/lib/format'
+import { formatClock, type Timezone } from '@/lib/format'
 import {
   PROTOCOL_LABEL,
   endpointText,
@@ -18,7 +19,7 @@ import {
   reasonWord,
   type TargetLimits,
 } from '@/lib/targets'
-import { PlaceName } from '@/ui/PlaceName'
+import { TablePlace } from '@/ui/PlaceName'
 import { Tooltip } from '@/ui/controls'
 import { Sparkline } from '@/ui/meters'
 import { STATUS_EDGE, StatusTag } from '@/ui/status'
@@ -71,7 +72,7 @@ export function NetworkTable({
   trendsStale = false,
 }: NetworkTableProps) {
   const viewTo = useViewTo()
-  const navigate = useNavigate()
+  const open = useRowOpen()
   const location = useLocation()
 
   return (
@@ -124,13 +125,7 @@ export function NetworkTable({
               <tr
                 key={target.id}
                 className="relative h-(--row-h) cursor-pointer transition-colors duration-(--dur-fast) hover:bg-hover"
-                onClick={(event) => {
-                  // A link, button or tooltip trigger inside the row handles its own click.
-                  const inner = (event.target as HTMLElement).closest('a,button,[tabindex]')
-                  if (inner && inner !== event.currentTarget && event.currentTarget.contains(inner))
-                    return
-                  void navigate(to, { state: { list: location.search } })
-                }}
+                onClick={open(to)}
               >
                 {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- the status word inside is the text */}
                 <td className={cn(CELL, 'relative pr-2 pl-4')}>
@@ -171,17 +166,7 @@ export function NetworkTable({
                   <span title={PROTOCOL_LABEL[target.protocol]}>{protocolText(item)}</span>
                 </td>
                 <td className={cn(CELL, 'hidden max-w-56 px-3 @5xl:table-cell')}>
-                  {item.siteName && item.customerName ? (
-                    <PlaceName
-                      customer={item.customerName}
-                      site={item.siteName}
-                      className="type-body text-fg-muted"
-                    />
-                  ) : (
-                    <span aria-hidden="true" className="type-data text-fg-faint">
-                      {EMPTY}
-                    </span>
-                  )}
+                  <TablePlace item={item} />
                 </td>
                 <td className={cn(CELL, 'type-data tnum hidden px-3 text-right @xl:table-cell')}>
                   {trends && trend ? (

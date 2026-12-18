@@ -1,4 +1,4 @@
-import { rowWithLink as rowOf, rowNames as names } from '@/test/queries'
+import { cardIn, rowWithLink as rowOf, rowNames as names } from '@/test/queries'
 import { LocationOutput as Where } from '@/test/routes'
 import { stubViewport } from '@/test/viewport'
 import { screen, waitFor, within } from '@testing-library/react'
@@ -350,13 +350,14 @@ describe('on a phone', () => {
     page()
     const cards = await screen.findByRole('list', { name: 'SNMP devices' })
     expect(screen.queryByRole('table')).toBeNull()
-    const card = (name: string) => within(cards).getByText(name).closest('li') as HTMLElement
-    expect(within(card('ath-core-sw')).getByText('12 ms')).toBeInTheDocument()
+    expect(within(cardIn(cards, 'ath-core-sw')).getByText('12 ms')).toBeInTheDocument()
     expect(
-      within(card('ath-core-sw')).getByLabelText(/interfaces: 25 interfaces/),
+      within(cardIn(cards, 'ath-core-sw')).getByLabelText(/interfaces: 25 interfaces/),
     ).toBeInTheDocument()
-    expect(within(card('old-sw')).getByText(/too old to describe the present/)).toBeInTheDocument()
-    expect(within(card('spare-sw')).getByText(/switched off/)).toBeInTheDocument()
+    expect(
+      within(cardIn(cards, 'old-sw')).getByText(/too old to describe the present/),
+    ).toBeInTheDocument()
+    expect(within(cardIn(cards, 'spare-sw')).getByText(/switched off/)).toBeInTheDocument()
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'response')
     await waitFor(() =>
       expect(screen.getByLabelText('location')).toHaveTextContent('sort=response'),

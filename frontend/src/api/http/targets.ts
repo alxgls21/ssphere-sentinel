@@ -16,9 +16,14 @@ import type {
   TargetProtocol,
   TargetReason,
   TargetSeries,
-  TargetSeriesOptions,
 } from '../types'
-import { listQuery, parseStandardList } from './lists'
+import {
+  detailReader,
+  listReader,
+  seriesReader,
+  listSeriesReader,
+  parseStandardList,
+} from './lists'
 import {
   HEALTH,
   parseMonitoringAgent,
@@ -240,34 +245,10 @@ function parseTargetListSeries(raw: unknown): TargetListSeries {
   }
 }
 
-export const listTargetSeries =
-  (transport: Transport): SentinelApi['listTargetSeries'] =>
-  async (options: TargetListSeriesOptions) =>
-    parseTargetListSeries(
-      await transport.get('targets/series/', {
-        signal: options.signal,
-        query: { ...listQuery(options), range: options.range },
-      }),
-    )
-
-export const listTargets =
-  (transport: Transport): SentinelApi['listTargets'] =>
-  async (options: TargetListOptions = {}) =>
-    parseTargetList(
-      await transport.get('targets/', { signal: options.signal, query: listQuery(options) }),
-    )
-
-export const getTarget =
-  (transport: Transport): SentinelApi['getTarget'] =>
-  async (id, options = {}) =>
-    parseTargetDetail(await transport.get(targetPath(id), { signal: options.signal }))
-
-export const getTargetSeries =
-  (transport: Transport): SentinelApi['getTargetSeries'] =>
-  async ({ targetId, range, signal }: TargetSeriesOptions) =>
-    parseTargetSeries(
-      await transport.get(`targets/${encodeURIComponent(targetId)}/series/`, {
-        signal,
-        query: { range },
-      }),
-    )
+export const listTargetSeries = listSeriesReader<TargetListSeriesOptions, TargetListSeries>(
+  'targets/series/',
+  parseTargetListSeries,
+)
+export const listTargets = listReader<TargetListOptions, TargetList>('targets/', parseTargetList)
+export const getTarget = detailReader(targetPath, parseTargetDetail)
+export const getTargetSeries = seriesReader(targetPath, 'targetId', parseTargetSeries)

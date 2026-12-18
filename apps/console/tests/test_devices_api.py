@@ -17,7 +17,7 @@ from django.test.utils import CaptureQueriesContext
 
 from apps.agents.services import create_agent
 from apps.console.devices import sample_rates
-from apps.console.tests.helpers import API, ConsoleDataTestCase, make_server, make_user, signed_in_client
+from apps.console.tests.helpers import iso, bucket, health_status, API, ConsoleDataTestCase, make_server, make_user, signed_in_client
 from apps.inventory.models import Customer, Device, Site
 from apps.snmp.models import DevicePoll, DeviceSnmpState, Interface, InterfaceSample, SnmpConfig
 
@@ -91,15 +91,7 @@ class DeviceTestCase(ConsoleDataTestCase):
         return response.json()
 
 
-def iso(value: datetime) -> str:
-    return value.astimezone(dt_timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-
-
 class DeviceHealthTests(DeviceTestCase):
-    def status(self, device):
-        item = self.detail(device)["item"]
-        return item["health"], item["reason"], item["stale"]
-
     def test_the_rules_in_their_order(self):
         silent = create_agent(server=make_server("silent-host", site=self.hq, now=self.now), name="silent")[0]
         self.seen(silent, 200)
@@ -123,24 +115,24 @@ class DeviceHealthTests(DeviceTestCase):
         )
         for device, expected in cases:
             with self.subTest(device.name):
-                self.assertEqual(self.status(device), expected)
+                self.assertEqual(health_status(self.detail(device)), expected)
 
     def test_a_poll_is_current_for_three_intervals_and_at_least_the_offline_threshold(self):
         for interval, ago, stale in ((300, 899, False), (300, 901, True), (30, 89, False), (30, 91, True)):
             with self.subTest(interval=interval, ago=ago):
                 device = self.device(f"d-{interval}-{ago}", interval=interval, polled=ago)
-                self.assertEqual(self.status(device)[2], stale)
+                self.assertEqual(health_status(self.detail(device))[2], stale)
 
     def test_freshness_is_the_poll_time_not_the_delivery(self):
         device = self.device(polled=3600)
         DeviceSnmpState.objects.filter(device=device).update(received_at=self.now)
-        self.assertEqual(self.status(device), ("unknown", "stale", True))
+        self.assertEqual(health_status(self.detail(device)), ("unknown", "stale", True))
 
     def test_interfaces_down_do_not_make_the_device_unhealthy(self):
         device = self.device()
         self.interface(device, oper=2)
         self.interface(device, oper=7)
-        self.assertEqual(self.status(device), ("healthy", "ok", False))
+        self.assertEqual(health_status(self.detail(device)), ("healthy", "ok", False))
 
     def test_a_device_without_an_snmp_configuration_is_not_an_snmp_device(self):
         device = self.device("plain", configured=False, polled=None)
@@ -277,9 +269,6 @@ class RateTests(DeviceTestCase):
 
 
 class SeriesTests(DeviceTestCase):
-    def at(self, body, from_end, key):
-        return body[key][len(body[key]) - from_end]
-
     def put_time(self, step, from_end, offset):
         current = int(self.now.timestamp()) // step * step
         measured = datetime.fromtimestamp(current - from_end * step + offset, tz=dt_timezone.utc)
@@ -293,9 +282,9 @@ class SeriesTests(DeviceTestCase):
         self.poll(device, self.put_time(60, 0, 1), response=999.0)  # the bucket in progress
         body = self.get(self.admin, f"devices/{device.pk}/series/", range="1h").json()
         self.assertEqual((body["bucketMs"], len(body["t"])), (60_000, 60))
-        self.assertEqual([self.at(body, 1, k) for k in ("responseMs", "reachablePolls", "failedPolls")], [20.0, 2, 0])
-        self.assertEqual([self.at(body, 2, k) for k in ("responseMs", "reachablePolls", "failedPolls")], [None, 0, 1])
-        self.assertEqual([self.at(body, 3, k) for k in ("responseMs", "reachablePolls", "failedPolls")], [None, 0, 0])
+        self.assertEqual([bucket(body, 1, k) for k in ("responseMs", "reachablePolls", "failedPolls")], [20.0, 2, 0])
+        self.assertEqual([bucket(body, 2, k) for k in ("responseMs", "reachablePolls", "failedPolls")], [None, 0, 1])
+        self.assertEqual([bucket(body, 3, k) for k in ("responseMs", "reachablePolls", "failedPolls")], [None, 0, 0])
         self.assertNotIn(999.0, body["responseMs"])
 
     def test_the_interface_series_judges_each_sample_by_itself(self):
@@ -308,12 +297,12 @@ class SeriesTests(DeviceTestCase):
         self.sample(iface, self.put_time(60, 3, 10), interval=60.0, in_octets=10**12, speed=GBIT)  # implausible
         body = self.get(self.admin, f"devices/{device.pk}/interfaces/3/series/", range="1h").json()
         self.assertEqual(len(body["t"]), 60)
-        self.assertEqual([self.at(body, 1, k) for k in ("inBps", "inBpsMax", "validSamples", "invalidSamples")],
+        self.assertEqual([bucket(body, 1, k) for k in ("inBps", "inBpsMax", "validSamples", "invalidSamples")],
                          [200_000.0, 300_000.0, 2, 0])
-        self.assertEqual([self.at(body, 2, k) for k in ("inBps", "validSamples", "invalidSamples")], [None, 0, 1])
-        self.assertEqual([self.at(body, 3, k) for k in ("inBps", "validSamples", "invalidSamples")], [None, 0, 1])
-        self.assertEqual([self.at(body, 4, k) for k in ("inBps", "validSamples", "invalidSamples")], [None, 0, 0])
-        self.assertEqual(self.at(body, 1, "inErrorsPerSec"), 0.05)
+        self.assertEqual([bucket(body, 2, k) for k in ("inBps", "validSamples", "invalidSamples")], [None, 0, 1])
+        self.assertEqual([bucket(body, 3, k) for k in ("inBps", "validSamples", "invalidSamples")], [None, 0, 1])
+        self.assertEqual([bucket(body, 4, k) for k in ("inBps", "validSamples", "invalidSamples")], [None, 0, 0])
+        self.assertEqual(bucket(body, 1, "inErrorsPerSec"), 0.05)
 
     def test_a_rate_too_large_for_a_number_gives_no_rates_and_never_reaches_a_browser(self):
         # The agent API accepts any positive interval. One this short makes the division overflow to infinity,
@@ -334,7 +323,7 @@ class SeriesTests(DeviceTestCase):
         for if_index in (3, 4):
             series = self.get(self.admin, f"devices/{device.pk}/interfaces/{if_index}/series/", range="1h")
             self.assertEqual(series.content.count(b"Infinity"), 0)
-            self.assertEqual([self.at(series.json(), 1, k) for k in ("inBps", "inErrorsPerSec", "validSamples", "invalidSamples")],
+            self.assertEqual([bucket(series.json(), 1, k) for k in ("inBps", "inErrorsPerSec", "validSamples", "invalidSamples")],
                              [None, None, 0, 1])
 
     def test_rates_that_add_up_to_more_than_a_number_holds_still_have_a_mean(self):
@@ -346,8 +335,8 @@ class SeriesTests(DeviceTestCase):
         series = self.get(self.admin, f"devices/{device.pk}/interfaces/3/series/", range="1h")
         self.assertEqual(series.content.count(b"Infinity"), 0)
         body = series.json()
-        self.assertEqual((self.at(body, 1, "validSamples"), self.at(body, 1, "inBps")), (2, self.at(body, 1, "inBpsMax")))
-        self.assertGreater(self.at(body, 1, "inBps"), 1e308)
+        self.assertEqual((bucket(body, 1, "validSamples"), bucket(body, 1, "inBps")), (2, bucket(body, 1, "inBpsMax")))
+        self.assertGreater(bucket(body, 1, "inBps"), 1e308)
 
     def test_the_bucket_is_never_shorter_than_the_poll_interval_and_never_polled_is_empty(self):
         device = self.device(interval=300)

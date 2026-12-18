@@ -3,8 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import type { ServerListItem, ServerListSeries } from '@/api/types'
 import { useViewTo } from '@/app/viewSearch'
 import { cn } from '@/lib/cn'
-import { EMPTY, formatClock, type Timezone } from '@/lib/format'
-import { PlaceName } from '@/ui/PlaceName'
+import { formatClock, type Timezone } from '@/lib/format'
+import { TablePlace } from '@/ui/PlaceName'
 import { Tooltip } from '@/ui/controls'
 import { useResourceLimits } from '@/ui/meters'
 import { STATUS_EDGE, StatusTag } from '@/ui/status'
@@ -142,17 +142,7 @@ export function ServersTable({
                   </span>
                 </td>
                 <td className={cn(CELL, 'hidden max-w-56 px-3 @4xl:table-cell')}>
-                  {item.siteName && item.customerName ? (
-                    <PlaceName
-                      customer={item.customerName}
-                      site={item.siteName}
-                      className="type-body text-fg-muted"
-                    />
-                  ) : (
-                    <span aria-hidden="true" className="type-data text-fg-faint">
-                      {EMPTY}
-                    </span>
-                  )}
+                  <TablePlace item={item} />
                 </td>
                 {reportsLoad(item) ? (
                   (['cpu', 'memory', 'disk'] as const).map((metric) => (

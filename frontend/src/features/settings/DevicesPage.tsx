@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useRowOpen } from '@/hooks/useRowOpen'
+import { useLastPage, useListQuery } from '@/hooks/useListQuery'
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
@@ -6,14 +8,13 @@ import type { InventoryDevice, InventorySnmpFilter, InventorySortKey } from '@/a
 import { useAuth } from '@/app/auth/auth'
 import { useViewTo } from '@/app/viewSearch'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
-import { useListQuery } from '@/hooks/useListQuery'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useResource } from '@/hooks/useResource'
 import { cn } from '@/lib/cn'
 import { EMPTY, formatInteger } from '@/lib/format'
-import { Button, Chip, SearchField } from '@/ui/controls'
+import { Chip, SearchField } from '@/ui/controls'
 import { buttonStyle } from '@/ui/controls/buttonStyle'
-import { ListSkeleton, Pager } from '@/ui/ListParts'
+import { ListSkeleton, ListActions, NoMatches } from '@/ui/ListParts'
 import { Panel } from '@/ui/Panel'
 import { createSortHead } from '@/ui/SortHead'
 import { EmptyState } from '@/ui/states'
@@ -28,7 +29,7 @@ import {
   SEARCH_SETTLE_MS,
   type Flash,
 } from './AdminParts'
-import { useArrivalState, useRowOpen } from './adminHooks'
+import { useArrivalState } from './adminHooks'
 import {
   DEVICE_SORT_LABEL,
   SNMP_FILTERS,
@@ -199,11 +200,7 @@ export default function DevicesPage() {
   )
   const list = resource.data ?? undefined
   const rows = list?.items ?? []
-  const lastPage = list && list.page.number === query.page ? list.page.pages : null
-  const pastTheEnd = lastPage !== null && query.page > lastPage && list?.page.total !== 0
-  useEffect(() => {
-    if (pastTheEnd && lastPage !== null) update({ page: lastPage })
-  }, [pastTheEnd, lastPage, update])
+  useLastPage(list?.page, query.page, update)
 
   const forbidden = resource.error instanceof ApiError && resource.error.status === 403
   if (!may || forbidden) {
@@ -274,16 +271,11 @@ export default function DevicesPage() {
               hint="Add a device, place it on a site, and give it the SNMP settings and the agent that polls it."
             />
           ) : (
-            <EmptyState
+            <NoMatches
               title="No device matches"
-              hint={
-                <>
-                  Nothing matches the search and filter.{' '}
-                  <Button size="sm" onClick={clear} className="ml-1">
-                    Clear filters
-                  </Button>
-                </>
-              }
+              hint="Nothing matches the search and filter."
+              onClear={clear}
+              label="Clear filters"
             />
           )
         }
@@ -294,13 +286,7 @@ export default function DevicesPage() {
               The SNMP credentials stay in the agent's own file: only the name of a profile is kept
               here.
             </span>
-            {list && list.page.pages > 1 ? (
-              <Pager
-                page={list.page}
-                shown={rows.length}
-                onPage={(number) => update({ page: number })}
-              />
-            ) : null}
+            <ListActions page={list?.page} shown={rows.length} update={update} />
           </>
         }
         flush

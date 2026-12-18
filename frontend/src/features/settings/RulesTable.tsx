@@ -1,8 +1,9 @@
+import { useRowOpen } from '@/hooks/useRowOpen'
 import { createSortHead } from '@/ui/SortHead'
 /* oxlint-disable jsx-a11y/no-noninteractive-tabindex --
    A time shown as an age carries its exact time in a tooltip. It takes a tab stop so a keyboard user
    can open it, and names the same text for a screen reader. */
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import type { AlertRule, RuleSortKey } from '@/api/types'
 import { useViewTo } from '@/app/viewSearch'
 import { cn } from '@/lib/cn'
@@ -56,7 +57,7 @@ export function RulesTable({
   onToggle,
 }: RulesTableProps) {
   const viewTo = useViewTo()
-  const navigate = useNavigate()
+  const open = useRowOpen()
   const location = useLocation()
   return (
     <div className="min-h-0 flex-1 overflow-auto">
@@ -105,12 +106,7 @@ export function RulesTable({
               <tr
                 key={rule.id}
                 className="relative h-(--row-h) cursor-pointer transition-colors duration-(--dur-fast) hover:bg-hover"
-                onClick={(event) => {
-                  const inner = (event.target as HTMLElement).closest('a,button,[tabindex]')
-                  if (inner && inner !== event.currentTarget && event.currentTarget.contains(inner))
-                    return
-                  void navigate(to, { state: { list: location.search } })
-                }}
+                onClick={open(to)}
               >
                 <td className={cn(CELL, 'relative pr-2 pl-4')}>
                   <span

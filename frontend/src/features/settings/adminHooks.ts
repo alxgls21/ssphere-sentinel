@@ -1,18 +1,6 @@
-import type { MouseEvent } from 'react'
-import { useLocation, useNavigate, type To } from 'react-router'
+import { useLocation, type To } from 'react-router'
 
 /** The hooks the administration pages share (kept apart from the components for fast refresh). */
-
-/** A row opens its record, unless the click landed on a link or a button of its own. */
-export function useRowOpen() {
-  const navigate = useNavigate()
-  const location = useLocation()
-  return (to: To) => (event: MouseEvent<HTMLTableRowElement>) => {
-    const inner = (event.target as HTMLElement).closest('a,button,[tabindex]')
-    if (inner && inner !== event.currentTarget && event.currentTarget.contains(inner)) return
-    void navigate(to, { state: { list: location.search } })
-  }
-}
 
 /** The list as it was left (search, filter, sort), carried in the history state by the row that opened a record. */
 export function useListBack(pathname: string, fallback: string): To {

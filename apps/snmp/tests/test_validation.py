@@ -13,13 +13,13 @@ from apps.snmp.reports import (
     validate_snmp_payload,
 )
 from apps.snmp.tests.helpers import (
+    validate_polls,
     counters,
     interface,
     make_agent,
     make_device,
     minutes_ago,
     poll,
-    report,
 )
 
 MAX_U32 = 2**32 - 1
@@ -30,11 +30,8 @@ class ValidationTestCase(TestCase):
         self.agent, _token = make_agent()
         self.device = make_device(self.agent)
 
-    def validate(self, *polls):
-        return validate_snmp_payload(report(list(polls)), agent=self.agent)
-
     def assert_accepted(self, payload):
-        result = self.validate(payload)
+        result = validate_polls(self.agent, payload)
         self.assertEqual([r.reason for r in result.rejections], [])
         self.assertEqual(len(result.polls), 1)
         return result.polls[0]
@@ -43,7 +40,7 @@ class ValidationTestCase(TestCase):
         """Data problems are permanent; problems that depend on server state or
         the clock (device not created/assigned/enabled yet, a timestamp the
         server's clock has not reached) are retryable, so the agent keeps the poll."""
-        result = self.validate(payload)
+        result = validate_polls(self.agent, payload)
         self.assertEqual(result.polls, ())
         self.assertEqual(len(result.rejections), 1, result.polls)
         rejection = result.rejections[0]
@@ -77,8 +74,8 @@ class EnvelopeTests(ValidationTestCase):
     def test_too_many_polls_reject_the_whole_section(self):
         polls = [poll(self.device, minutes=i + 1) for i in range(MAX_POLLS_PER_REPORT + 1)]
         with self.assertRaisesMessage(SnmpValidationError, "polls exceeds maximum"):
-            self.validate(*polls)
-        self.assertEqual(len(self.validate(*polls[:MAX_POLLS_PER_REPORT]).polls), MAX_POLLS_PER_REPORT)
+            validate_polls(self.agent, *polls)
+        self.assertEqual(len(validate_polls(self.agent, *polls[:MAX_POLLS_PER_REPORT]).polls), MAX_POLLS_PER_REPORT)
 
     def test_too_many_interfaces_in_one_report_reject_the_whole_section(self):
         per_poll = MAX_INTERFACES_PER_POLL
@@ -87,10 +84,10 @@ class EnvelopeTests(ValidationTestCase):
             for m in range(1, MAX_INTERFACES_PER_REPORT // per_poll + 2)
         ]
         with self.assertRaisesMessage(SnmpValidationError, "interfaces exceeds maximum of"):
-            self.validate(*polls)
+            validate_polls(self.agent, *polls)
 
     def test_a_poll_that_is_not_an_object_is_rejected_without_an_id(self):
-        result = self.validate("nope", 5, None)
+        result = validate_polls(self.agent, "nope", 5, None)
         self.assertEqual([r.poll_id for r in result.rejections], [None, None, None])
         self.assertTrue(all("must be an object" in r.reason for r in result.rejections))
 
@@ -146,8 +143,8 @@ class PollValidationTests(ValidationTestCase):
         other_agent, _token = make_agent("other")
         foreign = make_device(other_agent, "foreign")
         reasons = {
-            self.validate(poll(foreign)).rejections[0].reason,
-            self.validate(poll(self.device, device_id=str(uuid.uuid4()))).rejections[0].reason,
+            validate_polls(self.agent, poll(foreign)).rejections[0].reason,
+            validate_polls(self.agent, poll(self.device, device_id=str(uuid.uuid4()))).rejections[0].reason,
         }
         self.assertEqual(len(reasons), 1)
 
@@ -241,7 +238,7 @@ class PollValidationTests(ValidationTestCase):
         first = poll(self.device, minutes=5)
         same_id = {**poll(self.device, minutes=4), "poll_id": first["poll_id"]}
         same_time = {**poll(self.device), "measured_at": first["measured_at"]}
-        result = self.validate(first, same_id, same_time)
+        result = validate_polls(self.agent, first, same_id, same_time)
         self.assertEqual([p.poll_id for p in result.polls], [uuid.UUID(first["poll_id"])])
         self.assertEqual(
             [r.reason for r in result.rejections],
@@ -252,7 +249,7 @@ class PollValidationTests(ValidationTestCase):
         good = poll(self.device, minutes=3)
         bad = poll(self.device, minutes=2, reachable="maybe")
         other = poll(self.device, minutes=1)
-        result = self.validate(good, bad, other)
+        result = validate_polls(self.agent, good, bad, other)
         self.assertEqual(len(result.polls), 2)
         self.assertEqual([r.poll_id for r in result.rejections], [bad["poll_id"]])
 
@@ -430,5 +427,5 @@ class CounterValidationTests(ValidationTestCase):
     def test_validation_does_not_modify_the_input(self):
         payload = poll(self.device, [interface(1), interface(2)])
         before = copy.deepcopy(payload)
-        self.validate(payload)
+        validate_polls(self.agent, payload)
         self.assertEqual(payload, before)

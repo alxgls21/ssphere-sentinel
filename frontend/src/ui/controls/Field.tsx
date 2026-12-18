@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { SelectChevron, SelectOptions, type SelectOption } from './Select'
 import { useId, type ComponentProps, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 import { STATUS_TEXT, StatusGlyph } from '@/ui/status'
@@ -127,10 +127,7 @@ export function FieldTextArea({
   )
 }
 
-export interface FieldSelectOption<T extends string> {
-  value: T
-  label: string
-}
+export type FieldSelectOption<T extends string> = SelectOption<T>
 
 /** A labelled native select (the platform's keyboard and picker) with its hint and errors. */
 export function FieldSelect<T extends string>({
@@ -160,21 +157,9 @@ export function FieldSelect<T extends string>({
               'appearance-none truncate pr-7',
             )}
           >
-            {options.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
+            <SelectOptions options={options} />
           </select>
-          <ChevronDown
-            size={16}
-            strokeWidth={1.5}
-            aria-hidden="true"
-            className={cn(
-              'pointer-events-none absolute top-1/2 right-2 -translate-y-1/2',
-              disabled ? 'text-fg-disabled' : 'text-fg-muted',
-            )}
-          />
+          <SelectChevron disabled={disabled} />
         </span>
       )}
     </Field>

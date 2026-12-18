@@ -311,17 +311,28 @@ def latest_measurements() -> QuerySet:
     return NetworkMeasurement.objects.filter(target=OuterRef("pk")).order_by("-measured_at", "-id")
 
 
-def target_stale_cutoff(now: datetime) -> ExpressionWrapper:
-    """Per target: measurements taken before this are not current (see the module docstring)."""
-    window = Greatest(
-        ExpressionWrapper(
-            F("monitoring_interval_seconds") * Value(timedelta(seconds=STALE_INTERVALS), output_field=DurationField()),
-            output_field=DurationField(),
-        ),
-        Value(timedelta(seconds=offline_threshold_seconds()), output_field=DurationField()),
-        output_field=DurationField(),
+def _agent_offline(cutoff: datetime) -> Q:
+    return (
+        Q(assigned_agent__enabled=False)
+        | Q(assigned_agent__last_seen_at__isnull=True)
+        | Q(assigned_agent__last_seen_at__lt=cutoff)
     )
-    return ExpressionWrapper(Value(now, output_field=DateTimeField()) - window, output_field=DateTimeField())
+
+
+def _health_annotations(rules: tuple[tuple[Q, int, str], ...]) -> dict[str, Case]:
+    """Apply the same ordered rules to both the rank and its explanation."""
+    return {
+        "severity": Case(
+            *(When(condition, then=_int(rank)) for condition, rank, _ in rules),
+            default=_int(HEALTHY),
+            output_field=IntegerField(),
+        ),
+        "health_reason": Case(
+            *(When(condition, then=_text(reason)) for condition, _, reason in rules),
+            default=_text("ok"),
+            output_field=CharField(),
+        ),
+    }
 
 
 def annotate_targets(queryset: QuerySet, now: datetime) -> QuerySet:
@@ -341,7 +352,7 @@ def annotate_targets(queryset: QuerySet, now: datetime) -> QuerySet:
         latest_latency_ms=Subquery(latest.values("latency_ms")[:1]),
         latest_loss=Subquery(latest.values("packet_loss_percentage")[:1]),
         _nth_measured_at=Subquery(latest.values("measured_at")[failures - 1 : failures]),
-        _stale_before=target_stale_cutoff(now),
+        _stale_before=stale_cutoff(now, "monitoring_interval_seconds"),
     )
     queryset = queryset.annotate(
         _success_since_nth=Exists(
@@ -352,11 +363,7 @@ def annotate_targets(queryset: QuerySet, now: datetime) -> QuerySet:
     )
     cutoff = offline_cutoff(now)
     no_agent = Q(assigned_agent__isnull=True)
-    agent_offline = (
-        Q(assigned_agent__enabled=False)
-        | Q(assigned_agent__last_seen_at__isnull=True)
-        | Q(assigned_agent__last_seen_at__lt=cutoff)
-    )
+    agent_offline = _agent_offline(cutoff)
     no_measurement = Q(latest_measured_at__isnull=True)
     stale = Q(latest_measured_at__lt=F("_stale_before"))
     failing = Q(_nth_measured_at__isnull=False, _success_since_nth=False)
@@ -380,16 +387,7 @@ def annotate_targets(queryset: QuerySet, now: datetime) -> QuerySet:
             default=Value(False),
             output_field=BooleanField(),
         ),
-        severity=Case(
-            *(When(condition, then=_int(rank)) for condition, rank, _ in rules),
-            default=_int(HEALTHY),
-            output_field=IntegerField(),
-        ),
-        health_reason=Case(
-            *(When(condition, then=_text(reason)) for condition, _, reason in rules),
-            default=_text("ok"),
-            output_field=CharField(),
-        ),
+        **_health_annotations(rules),
     )
 
 
@@ -410,11 +408,7 @@ def annotate_devices(queryset: QuerySet, now: datetime) -> QuerySet:
     """Add ``poll_fresh``, ``stale_before``, ``severity`` and ``health_reason`` to SNMP device rows (they have a config)."""
     cutoff = offline_cutoff(now)
     queryset = queryset.annotate(stale_before=stale_cutoff(now, "snmp_config__poll_interval_seconds"))
-    agent_offline = (
-        Q(assigned_agent__enabled=False)
-        | Q(assigned_agent__last_seen_at__isnull=True)
-        | Q(assigned_agent__last_seen_at__lt=cutoff)
-    )
+    agent_offline = _agent_offline(cutoff)
     rules = (
         (Q(enabled=False), IDLE, "disabled"),
         (Q(assigned_agent__isnull=True), UNKNOWN, "no_agent"),
@@ -429,16 +423,7 @@ def annotate_devices(queryset: QuerySet, now: datetime) -> QuerySet:
             default=Value(False),
             output_field=BooleanField(),
         ),
-        severity=Case(
-            *(When(condition, then=_int(rank)) for condition, rank, _ in rules),
-            default=_int(HEALTHY),
-            output_field=IntegerField(),
-        ),
-        health_reason=Case(
-            *(When(condition, then=_text(reason)) for condition, _, reason in rules),
-            default=_text("ok"),
-            output_field=CharField(),
-        ),
+        **_health_annotations(rules),
     )
 
 

@@ -22,6 +22,19 @@ def controls(value: str, *, allowed: str = "") -> bool:
     return any(unicodedata.category(char) == "Cc" and char not in allowed for char in value)
 
 
+def bounded_text(value, *, limit: int, errors: dict, name: str) -> str | None:
+    if not isinstance(value, str):
+        errors[name] = ["Expected text."]
+        return None
+    if not storable_text(value):
+        errors[name] = ["This text cannot be stored."]
+        return None
+    if len(value) > limit:
+        errors[name] = [f"At most {limit} characters."]
+        return None
+    return value
+
+
 def text(data: dict, name: str, *, limit: int, errors: dict, multiline: bool = False) -> str:
     """The text of an optional field ("" when absent), with what is wrong with it in ``errors``.
 
@@ -30,15 +43,8 @@ def text(data: dict, name: str, *, limit: int, errors: dict, multiline: bool = F
     field keeps its tabs and line breaks; the others are stripped by the caller, so what is
     stripped away is not held against them.
     """
-    value = data.get(name, "")
-    if not isinstance(value, str):
-        errors[name] = ["Expected text."]
-        return ""
-    if not storable_text(value):
-        errors[name] = ["This text cannot be stored."]
-        return ""
-    if len(value) > limit:
-        errors[name] = [f"At most {limit} characters."]
+    value = bounded_text(data.get(name, ""), limit=limit, errors=errors, name=name)
+    if value is None:
         return ""
     if controls(value if multiline else value.strip(), allowed="\t\n\r" if multiline else ""):
         errors[name] = ["Control characters are not allowed."]

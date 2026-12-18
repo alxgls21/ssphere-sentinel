@@ -1,5 +1,5 @@
-import { sumCounts } from '@/lib/status'
-import { useEffect, useState } from 'react'
+import { useLastPage, useListQuery } from '@/hooks/useListQuery'
+import { useState } from 'react'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
 import type { ServerDeleted } from '@/api/types'
 import { useApi } from '@/api/context'
@@ -14,17 +14,15 @@ import { useLiveResource } from '@/hooks/useLiveResource'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { formatInteger } from '@/lib/format'
 import { NEW_SERVER_PATH } from '@/lib/paths'
-import { ListSkeleton, Pager } from '@/ui/ListParts'
+import { HealthFilters, ListSkeleton, ListActions, NoMatches } from '@/ui/ListParts'
 import { Panel } from '@/ui/Panel'
-import { Button, Chip, SearchField, Select, type SelectOption } from '@/ui/controls'
+import { Button, SearchField, Select, type SelectOption } from '@/ui/controls'
 import { buttonStyle } from '@/ui/controls/buttonStyle'
 import { limitsOrigin, useResourceLimits } from '@/ui/meters'
 import { EmptyState, Notice } from '@/ui/states'
-import { StatusGlyph } from '@/ui/status'
 import { ServerCards } from './ServerCards'
 import { ServersTable } from './ServersTable'
 import {
-  FILTER_LABEL,
   FIRST_DIR,
   SORT_KEYS,
   SERVERS_PAGE_SIZE,
@@ -33,17 +31,14 @@ import {
   isDefaultView,
   serverPath,
   type SortKey,
-  type StatusFilter,
+  parseQuery,
+  writeQuery,
 } from './serversModel'
-import { useServersQuery } from './useServersQuery'
 
 const SORT_OPTIONS: readonly SelectOption<SortKey>[] = SORT_KEYS.map((key) => ({
   value: key,
   label: SORT_LABEL[key],
 }))
-
-const FILTER_GLYPH: Partial<Record<StatusFilter, 'critical' | 'warning' | 'unknown' | 'healthy'>> =
-  { critical: 'critical', warning: 'warning', unknown: 'unknown', healthy: 'healthy' }
 
 /** How long the search must hold still before it is asked for: a request per keystroke is noise. */
 const SEARCH_SETTLE_MS = 250
@@ -61,7 +56,7 @@ export default function ServersListPage() {
   const viewTo = useViewTo()
   const [params] = useSearchParams()
   const location = useLocation()
-  const [query, update] = useServersQuery()
+  const [query, update] = useListQuery(parseQuery, writeQuery)
   const wide = useMediaQuery('(min-width: 48rem)')
   const limits = useResourceLimits()
   // Offered to an account that may add hosts; the server decides again when one is added.
@@ -97,11 +92,7 @@ export default function ServersListPage() {
   const nowMs = list ? Date.parse(list.generatedAt) : 0
 
   // A page past the last (matches went away while the list was open, or a stale link): go to the last one.
-  const lastPage = list && list.page.number === query.page ? list.page.pages : null
-  const pastTheEnd = lastPage !== null && query.page > lastPage && list?.page.total !== 0
-  useEffect(() => {
-    if (pastTheEnd && lastPage !== null) update({ page: lastPage })
-  }, [pastTheEnd, lastPage, update])
+  useLastPage(list?.page, query.page, update)
 
   // The Overview's queue opens an entity with ?focus=<id>: a server has a page of its own.
   const focus = params.get('focus')
@@ -156,29 +147,12 @@ export default function ServersListPage() {
           onChange={(q) => update({ q })}
           className="w-full sm:w-80"
         />
-        <fieldset className="flex min-w-0 flex-wrap gap-1">
-          <legend className="sr-only">Filter by status</legend>
-          {STATUS_FILTERS.map((filter) => {
-            const glyph = FILTER_GLYPH[filter]
-            return (
-              <Chip
-                key={filter}
-                pressed={query.status === filter}
-                onPressedChange={(pressed) => update({ status: pressed ? filter : 'all' })}
-                count={
-                  list
-                    ? filter === 'all'
-                      ? sumCounts(list.counts)
-                      : list.counts[filter]
-                    : undefined
-                }
-                leading={glyph ? <StatusGlyph status={glyph} size={10} /> : undefined}
-              >
-                {FILTER_LABEL[filter]}
-              </Chip>
-            )
-          })}
-        </fieldset>
+        <HealthFilters
+          filters={STATUS_FILTERS}
+          status={query.status}
+          counts={list?.counts}
+          onChange={(status) => update({ status })}
+        />
         {/* A table sorts from its headers; a card list has none, so it gets a menu. */}
         {wide ? null : (
           <Select
@@ -225,16 +199,11 @@ export default function ServersListPage() {
               }
             />
           ) : (
-            <EmptyState
+            <NoMatches
               title="No server matches"
-              hint={
-                <>
-                  Nothing in this scope matches the search and filter.{' '}
-                  <Button size="sm" onClick={clear} className="ml-1">
-                    Clear filters
-                  </Button>
-                </>
-              }
+              hint="Nothing in this scope matches the search and filter."
+              onClear={clear}
+              label="Clear filters"
             />
           )
         }
@@ -244,23 +213,12 @@ export default function ServersListPage() {
             <span className="truncate">
               cell = 10% · warn at {limits.warn} · crit at {limits.crit} · {limitsOrigin(limits)}
             </span>
-            {isDefaultView(query) ? null : (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={clear}
-                className={list && list.page.pages > 1 ? undefined : 'ml-auto'}
-              >
-                Clear filters
-              </Button>
-            )}
-            {list && list.page.pages > 1 ? (
-              <Pager
-                page={list.page}
-                shown={rows.length}
-                onPage={(number) => update({ page: number })}
-              />
-            ) : null}
+            <ListActions
+              page={list?.page}
+              shown={rows.length}
+              update={update}
+              clear={isDefaultView(query) ? undefined : clear}
+            />
           </>
         }
         flush

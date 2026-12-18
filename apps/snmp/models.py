@@ -22,6 +22,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator, RegexVa
 from django.db import models
 from django.db.models import Q
 
+from apps.core.models import ValidatedModel
 from apps.inventory.models import Device
 
 # Counters reported by the agent, in the order they are stored.
@@ -95,7 +96,7 @@ class OctetsBits(models.IntegerChoices):
     BITS_64 = 64, "64-bit (HC)"
 
 
-class SnmpConfig(models.Model):
+class SnmpConfig(ValidatedModel):
     """How a device is polled. One row per SNMP-monitored device.
 
     A device is accepted for SNMP reports only if it has this row. The agent
@@ -162,10 +163,6 @@ class SnmpConfig(models.Model):
             raise ValidationError(
                 "timeout × (retries + 1) must be shorter than the poll interval."
             )
-
-    def save(self, *args, **kwargs):
-        self.full_clean()
-        return super().save(*args, **kwargs)
 
 
 class DeviceSnmpState(models.Model):

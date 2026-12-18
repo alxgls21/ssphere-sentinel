@@ -1,15 +1,8 @@
 import type { ServerSeries } from '@/api/types'
-import type { ChartInstance, ChartOption, LineSeriesOption } from '@/charts/echarts'
+import type { ChartOption, LineSeriesOption } from '@/charts/echarts'
 import { incidentSeries, type IncidentSpan } from '@/charts/incidentSpans'
-import { BASE_ROOT_PX, readRootFontSize, type ChartTokens } from '@/charts/theme'
-import {
-  growingGridHeight,
-  sharedCrosshair,
-  timeAxis,
-  timeCursorX,
-  timeExtent,
-  valueAxis,
-} from '@/charts/timeSeries'
+import type { ChartTokens } from '@/charts/theme'
+import { sharedCrosshair, timeExtent, historyLayout } from '@/charts/timeSeries'
 import type { Timezone } from '@/lib/format'
 import { RESOURCE_WARN_PERCENT } from '@/lib/thresholds'
 import { HISTORY_SERIES, tooltipContent, valuesOf } from './historyModel'
@@ -22,20 +15,10 @@ import { HISTORY_SERIES, tooltipContent, valuesOf } from './historyModel'
  */
 
 /** Geometry at the 16px root, in px. */
-const G = { left: 44, right: 12, top: 8, grid: 56, gap: 10, axisBand: 28 } as const
-
-const FIXED = G.top + (HISTORY_SERIES.length - 1) * G.gap + G.axisBand
-
-/** The minimum plot (x-axis band included): the figure grows from here. */
-export const HISTORY_CHART_HEIGHT_PX = FIXED + HISTORY_SERIES.length * G.grid
-
-/** Height of each grid in base px: the plot's spare room is shared by the three. */
-export function historyGridHeight(containerPx: number | undefined, scale: number): number {
-  return (
-    growingGridHeight(containerPx, scale, FIXED, HISTORY_SERIES.length * G.grid) /
-    HISTORY_SERIES.length
-  )
-}
+const layout = historyLayout(44, 56, HISTORY_SERIES.length)
+export const HISTORY_CHART_HEIGHT_PX = layout.minimum
+export const historyGridHeight = layout.gridHeight
+export const historyCursorPoint = layout.cursorPoint
 
 interface HistoryOptionInput {
   series: ServerSeries
@@ -161,25 +144,11 @@ export function buildHistoryOption({
     ]
   })
 
-  const top = (index: number) => G.top + index * (gridHeight + G.gap)
-  const lastGrid = HISTORY_SERIES.length - 1
-  const percentAxis = { max: 100, interval: 50 }
+  const axes = HISTORY_SERIES.map(() => ({ max: 100, interval: 50 }))
+  const formats = HISTORY_SERIES.map(() => (value: number) => String(value) + '%')
 
   return {
-    // outerBoundsMode none: the insets are exact, so every grid aligns on the shared time axis.
-    grid: HISTORY_SERIES.map((_, index) => ({
-      left: px(G.left),
-      right: px(G.right),
-      top: px(top(index)),
-      height: px(gridHeight),
-      outerBoundsMode: 'none' as const,
-    })),
-    xAxis: HISTORY_SERIES.map((_, index) =>
-      timeAxis({ gridIndex: index, extent, tz, labelled: index === lastGrid }),
-    ),
-    yAxis: HISTORY_SERIES.map((_, index) =>
-      valueAxis({ gridIndex: index, axis: percentAxis, format: (value) => `${value}%` }),
-    ),
+    ...layout.axesFor(axes, formats, extent, tz, scale, gridHeight),
     ...sharedCrosshair({
       tz,
       content: (index) => tooltipContent(series, index, tz, hidden, colors),
@@ -200,18 +169,4 @@ export function buildHistoryOption({
           )),
     ],
   }
-}
-
-/**
- * Where the keyboard cursor puts the crosshair for the sample at `time`: that
- * sample's x, vertically inside the first grid (the tooltip is linked to all).
- */
-export function historyCursorPoint(
-  chart: ChartInstance,
-  time: number,
-): readonly [number, number] | null {
-  const x = timeCursorX(chart, time)
-  if (x === null) return null
-  const scale = readRootFontSize() / BASE_ROOT_PX
-  return [x, (G.top + historyGridHeight(chart.getHeight(), scale) / 2) * scale]
 }

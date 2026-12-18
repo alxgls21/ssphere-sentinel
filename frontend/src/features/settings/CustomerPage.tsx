@@ -1,3 +1,4 @@
+import { useRowOpen } from '@/hooks/useRowOpen'
 import { useContext, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useApi } from '@/api/context'
@@ -16,7 +17,7 @@ import { Button, FieldInput, FieldTextArea } from '@/ui/controls'
 import { buttonStyle } from '@/ui/controls/buttonStyle'
 import { EmptyState, Notice, Skeleton } from '@/ui/states'
 import { BackLink, CELL, HEAD, NAME_LINK, NotPermitted, ROW } from './AdminParts'
-import { useArrivalState, useListBack, useRowOpen } from './adminHooks'
+import { useArrivalState, useListBack } from './adminHooks'
 import { customerHolds } from './adminModel'
 import {
   CUSTOMER_FIELDS,

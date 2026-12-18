@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { useRowOpen } from '@/hooks/useRowOpen'
+import { useLastPage, useListQuery } from '@/hooks/useListQuery'
 import { Link, useLocation } from 'react-router'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
@@ -8,20 +9,17 @@ import { useAuth } from '@/app/auth/auth'
 import { usePrefs } from '@/app/prefs'
 import { useViewTo } from '@/app/viewSearch'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
-import { useListQuery } from '@/hooks/useListQuery'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useResource } from '@/hooks/useResource'
 import { cn } from '@/lib/cn'
 import { EMPTY, formatInteger } from '@/lib/format'
-import { Button, Chip, SearchField } from '@/ui/controls'
+import { Chip, SearchField } from '@/ui/controls'
 import { buttonStyle } from '@/ui/controls/buttonStyle'
-import { ListSkeleton, Pager } from '@/ui/ListParts'
+import { ListSkeleton, ListActions, NoMatches } from '@/ui/ListParts'
 import { Panel } from '@/ui/Panel'
 import { createSortHead } from '@/ui/SortHead'
-import { EmptyState } from '@/ui/states'
 import { StatusTag } from '@/ui/status'
 import { AgeCell, CELL, HEAD, NAME_LINK, NotPermitted, ROW, SEARCH_SETTLE_MS } from './AdminParts'
-import { useRowOpen } from './adminHooks'
 import {
   ACTIVE_FILTERS,
   ACTIVE_LABEL,
@@ -224,11 +222,7 @@ export default function UsersPage() {
   const list = resource.data ?? undefined
   const rows = list?.items ?? []
   const nowMs = list ? Date.parse(list.generatedAt) : 0
-  const lastPage = list && list.page.number === query.page ? list.page.pages : null
-  const pastTheEnd = lastPage !== null && query.page > lastPage && list?.page.total !== 0
-  useEffect(() => {
-    if (pastTheEnd && lastPage !== null) update({ page: lastPage })
-  }, [pastTheEnd, lastPage, update])
+  useLastPage(list?.page, query.page, update)
 
   const forbidden = resource.error instanceof ApiError && resource.error.status === 403
   if (!may || forbidden) {
@@ -314,16 +308,11 @@ export default function UsersPage() {
         onRetry={resource.refetch}
         isEmpty={noMatch}
         empty={
-          <EmptyState
+          <NoMatches
             title="No account matches"
-            hint={
-              <>
-                Nothing matches the search and filter.{' '}
-                <Button size="sm" onClick={clear} className="ml-1">
-                  Clear filters
-                </Button>
-              </>
-            }
+            hint="Nothing matches the search and filter."
+            onClear={clear}
+            label="Clear filters"
           />
         }
         skeleton={<ListSkeleton />}
@@ -332,13 +321,7 @@ export default function UsersPage() {
             <span className="truncate">
               Accounts are deactivated, never deleted: the audit trail refers to them.
             </span>
-            {list && list.page.pages > 1 ? (
-              <Pager
-                page={list.page}
-                shown={rows.length}
-                onPage={(number) => update({ page: number })}
-              />
-            ) : null}
+            <ListActions page={list?.page} shown={rows.length} update={update} />
           </>
         }
         flush

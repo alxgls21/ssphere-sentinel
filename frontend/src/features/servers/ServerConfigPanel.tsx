@@ -1,3 +1,4 @@
+import { ServerFields } from './ServerFields'
 import { useContext, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useApi } from '@/api/context'
@@ -14,16 +15,8 @@ import { DeleteConfirm } from '@/ui/DeleteConfirm'
 import { Fact } from '@/ui/Fact'
 import { FormNotice } from '@/ui/FormNotice'
 import { Panel } from '@/ui/Panel'
-import { Button, FieldInput, FieldSelect, FieldTextArea } from '@/ui/controls'
-import {
-  LIMITS,
-  SERVER_FIELDS,
-  draftFromServer,
-  siteChoices,
-  toPatch,
-  validate,
-  type ServerDraft,
-} from './serverDraft'
+import { Button } from '@/ui/controls'
+import { SERVER_FIELDS, draftFromServer, toPatch, validate, type ServerDraft } from './serverDraft'
 
 interface ServerConfigPanelProps {
   index: number
@@ -87,57 +80,7 @@ function EditForm({
         )}
         lines={lines}
       />
-      <div className="grid gap-x-4 gap-y-4 md:grid-cols-2">
-        <FieldInput
-          label="Name"
-          value={draft.name}
-          onChange={(name) => edit({ name })}
-          error={errors.name}
-          input={{ disabled: locked, autoComplete: 'off', spellCheck: false, required: true }}
-          hint={`How the console names the host. Unique; up to ${LIMITS.name} characters.`}
-        />
-        <FieldInput
-          label="Hostname"
-          value={draft.hostname}
-          onChange={(hostname) => edit({ hostname })}
-          error={errors.hostname}
-          input={{ disabled: locked, autoComplete: 'off', spellCheck: false }}
-          hint="How the host is known on the network. Blank: the name."
-        />
-        <FieldSelect
-          label="Site"
-          value={draft.siteId}
-          onChange={(siteId) => edit({ siteId })}
-          options={siteChoices(scope)}
-          error={errors.siteId}
-          disabled={locked}
-          hint="Decides who sees the server: the accounts granted the site or its customer."
-        />
-        <FieldInput
-          label="IP address"
-          value={draft.ipAddress}
-          onChange={(ipAddress) => edit({ ipAddress })}
-          error={errors.ipAddress}
-          input={{ disabled: locked, autoComplete: 'off', spellCheck: false }}
-          hint="Optional. IPv4 or IPv6."
-        />
-        <FieldInput
-          label="Operating system"
-          value={draft.operatingSystem}
-          onChange={(operatingSystem) => edit({ operatingSystem })}
-          error={errors.operatingSystem}
-          input={{ disabled: locked, autoComplete: 'off' }}
-          hint="Optional, for example Debian 12."
-        />
-        <FieldTextArea
-          label="Description"
-          value={draft.description}
-          onChange={(description) => edit({ description })}
-          error={errors.description}
-          textarea={{ disabled: locked }}
-          hint="Optional."
-        />
-      </div>
+      <ServerFields draft={draft} edit={edit} errors={errors} locked={locked} scope={scope} />
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" variant="primary" disabled={locked || !changed} aria-busy={locked}>
           {locked ? 'Saving…' : 'Save changes'}

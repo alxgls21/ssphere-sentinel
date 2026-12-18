@@ -12,6 +12,7 @@ fake server and ``agent/tests/test_snmp_request_delivery.py`` for the arithmetic
 """
 
 import uuid
+from contextlib import contextmanager
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -35,6 +36,19 @@ from apps.agents.tests.test_docker_api import valid_container
 from apps.infrastructure.models import DockerContainer, DockerHostState, ServerTelemetry
 from apps.snmp.models import DevicePoll
 from apps.snmp.tests.helpers import ApplicationOnly, make_agent, make_device
+
+
+@contextmanager
+def recorded_request_sizes():
+    sizes = []
+    real_open = http_client._opener.open
+
+    def recording(request, timeout=None):
+        sizes.append(len(request.data))
+        return real_open(request, timeout=timeout)
+
+    with patch.object(http_client._opener, "open", side_effect=recording):
+        yield sizes
 
 
 class AgentRequestBudgetEndToEndTests(LiveServerTestCase):
@@ -105,14 +119,7 @@ class AgentRequestBudgetEndToEndTests(LiveServerTestCase):
         docker = {**docker_section(0), "containers": containers, "collected_at": timezone.now().isoformat()}
         (poll,) = self.polls(450)[:1]
         poll["interfaces"] = [dict(entry, name=EMOJI * 128, descr=EMOJI * 128, alias=EMOJI * 64) for entry in poll["interfaces"]]
-        sizes = []
-        real_open = http_client._opener.open
-
-        def recording(request, timeout=None):
-            sizes.append(len(request.data))
-            return real_open(request, timeout=timeout)
-
-        with patch.object(http_client._opener, "open", side_effect=recording):
+        with recorded_request_sizes() as sizes:
             self.assert_stored_and_online(self.agent.enqueue(poll), docker=lambda: docker)
 
         self.assertEqual(len(sizes), 2)
@@ -137,14 +144,7 @@ class AgentRequestBudgetEndToEndTests(LiveServerTestCase):
 
         too_large = docker_filling(MAX_REQUEST_BYTES + 1)  # what no request can carry: the server never sees it
         polls = self.polls(5)
-        sizes = []
-        real_open = http_client._opener.open
-
-        def recording(request, timeout=None):
-            sizes.append(len(request.data))
-            return real_open(request, timeout=timeout)
-
-        with patch.object(http_client._opener, "open", side_effect=recording):
+        with recorded_request_sizes() as sizes:
             for poll in polls:
                 self.agent.enqueue(poll)
                 self.agent.cycle(self.config, docker=lambda: too_large)

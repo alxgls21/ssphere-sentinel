@@ -1,3 +1,4 @@
+import { KIND_FILTERS, SEVERITY_FILTERS } from '@/lib/incidentFilters'
 import { isOneOf, nextListSort, setQueryParam, wholePage } from '@/lib/listQuery'
 import type {
   IncidentCounts,
@@ -92,29 +93,12 @@ export function filterCount(filter: IncidentStatusFilter, counts: IncidentCounts
   }
 }
 
-export const SEVERITY_FILTERS: readonly IncidentSeverityFilter[] = ['all', 'critical', 'warning']
-export const SEVERITY_FILTER_LABEL: Record<IncidentSeverityFilter, string> = {
-  all: 'ALL',
-  critical: 'CRIT',
-  warning: 'WARN',
-}
-
-export const KIND_FILTERS: readonly IncidentKindFilter[] = [
-  'all',
-  'server',
-  'container',
-  'target',
-  'device',
-  'interface',
-]
-export const KIND_FILTER_LABEL: Record<IncidentKindFilter, string> = {
-  all: 'All kinds',
-  server: 'Servers',
-  container: 'Containers',
-  target: 'Network targets',
-  device: 'SNMP devices',
-  interface: 'Interfaces',
-}
+export {
+  KIND_FILTERS,
+  SEVERITY_FILTERS,
+  KIND_FILTER_LABEL,
+  SEVERITY_FILTER_LABEL,
+} from '@/lib/incidentFilters'
 
 export const SORT_KEYS: readonly IncidentSortKey[] = [
   'severity',

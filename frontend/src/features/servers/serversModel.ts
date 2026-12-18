@@ -1,9 +1,4 @@
-import {
-  isDefaultStatusView,
-  nextListSort,
-  parseBasicListQuery,
-  writeBasicListQuery,
-} from '@/lib/listQuery'
+import { isDefaultStatusView, basicList, type BasicListQuery } from '@/lib/listQuery'
 import type { ServerListItem, ServerSortKey, ServerStatusFilter, SortDirection } from '@/api/types'
 import { EMPTY, formatAge, formatDuration, withAgo } from '@/lib/format'
 import { readingOf, reportsLoad, uptimeOf } from '@/lib/serverList'
@@ -22,14 +17,7 @@ export type StatusFilter = ServerStatusFilter
 export type SortKey = ServerSortKey
 type SortDir = SortDirection
 
-export interface ServersQuery {
-  q: string
-  status: StatusFilter
-  sort: SortKey
-  dir: SortDir
-  /** 1-based. */
-  page: number
-}
+export type ServersQuery = BasicListQuery<StatusFilter, SortKey>
 
 export const DEFAULT_QUERY: ServersQuery = {
   q: '',
@@ -80,19 +68,12 @@ export const FIRST_DIR: Record<SortKey, SortDir> = {
   seen: 'desc',
 }
 
-export function parseQuery(params: URLSearchParams): ServersQuery {
-  return parseBasicListQuery(params, STATUS_FILTERS, SORT_KEYS, DEFAULT_QUERY, FIRST_DIR)
-}
-
-/** Writes a query into URL params, omitting defaults to keep links short. Other params are kept. */
-export function writeQuery(params: URLSearchParams, query: ServersQuery): URLSearchParams {
-  return writeBasicListQuery(params, query, DEFAULT_QUERY, FIRST_DIR)
-}
-
-/** Clicking a column header: the same column flips direction, another starts at its natural one. */
-export function nextSort(query: ServersQuery, key: SortKey): Pick<ServersQuery, 'sort' | 'dir'> {
-  return nextListSort(query, key, FIRST_DIR)
-}
+export const { parseQuery, writeQuery, nextSort } = basicList(
+  STATUS_FILTERS,
+  SORT_KEYS,
+  DEFAULT_QUERY,
+  FIRST_DIR,
+)
 
 export const isDefaultView: (query: ServersQuery) => boolean = isDefaultStatusView
 
@@ -184,14 +165,6 @@ export {
   seenAtOf,
   sortServers,
 } from '@/lib/serverList'
-
-export const FILTER_LABEL: Record<StatusFilter, string> = {
-  all: 'ALL',
-  critical: 'CRIT',
-  warning: 'WARN',
-  unknown: 'UNKN',
-  healthy: 'OK',
-}
 
 /** The page of one server. A path segment, so the id is encoded. */
 export { serverPath } from '@/lib/paths'

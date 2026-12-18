@@ -1,3 +1,4 @@
+import { where } from '@/test/queries'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes, useLocation } from 'react-router'
@@ -33,7 +34,6 @@ function renderSetup(auth: Partial<AuthApi> = {}) {
 }
 
 const form = () => screen.findByLabelText('Setup code')
-const where = () => screen.getByTestId('where').textContent
 
 async function fill(
   user: ReturnType<typeof userEvent.setup>,

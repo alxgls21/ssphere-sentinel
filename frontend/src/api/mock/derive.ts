@@ -11,7 +11,7 @@ import type {
   SiteEntity,
 } from '@/api/types'
 import {
-  countWithStatus,
+  compareSites,
   compareSeverity,
   countStatuses,
   emptyCounts,
@@ -128,13 +128,7 @@ export function healthBreakdown({ fleet }: Estate, now: number): HealthBreakdown
     siteName: site.name,
     entities: siteEntities(fleet, lookup, site.id),
   }))
-  sites.sort(
-    (a, b) =>
-      countWithStatus(b.entities, 'critical') - countWithStatus(a.entities, 'critical') ||
-      countWithStatus(b.entities, 'warning') - countWithStatus(a.entities, 'warning') ||
-      a.customerName.localeCompare(b.customerName) ||
-      a.siteName.localeCompare(b.siteName),
-  )
+  sites.sort(compareSites)
   return {
     generatedAt: toIso(now),
     domains: [

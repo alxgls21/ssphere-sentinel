@@ -5,9 +5,10 @@ from datetime import timedelta
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.db.models import ProtectedError
-from django.test import Client, TestCase, TransactionTestCase
+from django.test import Client, TestCase
 from django.utils import timezone
 
+from apps.core.tests.migrations import MigrationTestCase
 from apps.agents.services import create_agent
 from apps.console.tests.helpers import PINNED, make_user, signed_in_client
 from apps.infrastructure.models import Server
@@ -80,7 +81,7 @@ class SiteLinkModelTests(TestCase):
         self.assertEqual(names(restricted), ["new-host"])
 
 
-class SiteLinkMigrationTests(TransactionTestCase):
+class SiteLinkMigrationTests(MigrationTestCase):
     """Existing servers and targets survive the migration and start out unassigned."""
 
     before = [("infrastructure", "0004_docker_last_discovered_at"), ("network", "0003_preserve_history_on_agent_delete")]
@@ -91,14 +92,6 @@ class SiteLinkMigrationTests(TransactionTestCase):
         executor.loader.build_graph()
         executor.migrate(targets)
         return executor.loader.project_state(targets).apps
-
-    def tearDown(self):
-        # Leave the database as the other tests expect it: every migration applied, including
-        # any added after these two (a fixed target would roll those back and not re-apply them).
-        executor = MigrationExecutor(connection)
-        executor.loader.build_graph()
-        executor.migrate(executor.loader.graph.leaf_nodes())
-        super().tearDown()
 
     def test_rows_that_exist_before_the_migration_are_kept_and_unassigned(self):
         old = self.migrate(self.before)

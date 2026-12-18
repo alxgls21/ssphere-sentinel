@@ -4,6 +4,7 @@ import type {
   HealthStatus,
   ServerStatus,
   StatusCounts,
+  SiteBreakdown,
 } from '@/api/types'
 import { resourceLevel } from './thresholds'
 
@@ -97,10 +98,8 @@ export function emptyCounts(): StatusCounts {
   return { healthy: 0, warning: 0, critical: 0, unknown: 0, idle: 0 }
 }
 
-export const countWithStatus = (
-  entities: readonly { status: HealthStatus }[],
-  status: HealthStatus,
-) => entities.filter((entity) => entity.status === status).length
+const countWithStatus = (entities: readonly { status: HealthStatus }[], status: HealthStatus) =>
+  entities.filter((entity) => entity.status === status).length
 
 export function countStatuses(statuses: Iterable<HealthStatus>): StatusCounts {
   const counts = emptyCounts()
@@ -192,4 +191,13 @@ export function serverHealthWithResources(
   if (levels.includes('crit')) return 'critical'
   if (levels.includes('warn') || base === 'warning') return 'warning'
   return 'healthy'
+}
+
+export function compareSites(a: SiteBreakdown, b: SiteBreakdown): number {
+  return (
+    countWithStatus(b.entities, 'critical') - countWithStatus(a.entities, 'critical') ||
+    countWithStatus(b.entities, 'warning') - countWithStatus(a.entities, 'warning') ||
+    a.customerName.localeCompare(b.customerName) ||
+    a.siteName.localeCompare(b.siteName)
+  )
 }

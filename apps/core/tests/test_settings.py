@@ -50,8 +50,16 @@ print(json.dumps({
 def load_settings(**overrides):
     # None removes a variable.
     env = {name: value for name, value in {**BASE_ENV, **overrides}.items() if value is not None}
+    return _run_report(REPORT, env)
+
+
+def settings_report(report, **overrides):
+    return _run_report(report, {**BASE_ENV, **overrides})
+
+
+def _run_report(report, env):
     return subprocess.run(
-        [sys.executable, "-c", REPORT],
+        [sys.executable, "-c", report],
         cwd=BASE_DIR,
         env=env,
         capture_output=True,

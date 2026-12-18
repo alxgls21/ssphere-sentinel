@@ -98,9 +98,10 @@ from apps.alerts import audit
 from apps.alerts.conditions import MATCHES, EntityKind, HealthCondition, Severity, reasons_for
 from apps.console import audit as trail
 from apps.alerts.models import MAX_DURATION_SECONDS, AlertRule, CloseReason, ConfigurationSource, Incident
-from apps.console.http import ApiError, console_api, json_object, storable_text, validation_error
+from apps.console.fields import boolean, bounded_text, reference, unknown_fields
+from apps.console.http import ApiError, console_api, json_object, validation_error
 from apps.console.listing import apply_search, name_order, page_envelope
-from apps.console.params import PAGE_PARAMS, PageRequest, QueryParams, canonical_uuid
+from apps.console.params import PAGE_PARAMS, PageRequest, QueryParams
 from apps.console.permissions import may_add_rules, may_change_rules, may_view_rules, require
 from apps.console.serializers import iso
 from apps.inventory.models import Customer, Site
@@ -321,38 +322,11 @@ def rule_item(request, rule_id: UUID):
 # -- writing -----------------------------------------------------------------------------
 
 
-def _text(value, *, limit: int, errors: dict, name: str) -> str | None:
-    if not isinstance(value, str):
-        errors[name] = ["Expected text."]
-        return None
-    if not storable_text(value):
-        errors[name] = ["This text cannot be stored."]
-        return None
-    if len(value) > limit:
-        errors[name] = [f"At most {limit} characters."]
-        return None
-    return value
-
-
-def _reference(model, value, *, errors: dict, name: str, label: str):
-    if value is None:
-        return None
-    parsed = canonical_uuid(value)
-    if parsed is None:
-        errors[name] = [f"Expected the id of a {label}."]
-        return None
-    if not model.objects.filter(pk=parsed).exists():
-        errors[name] = [f"No such {label}."]
-        return None
-    return parsed
-
-
 def parse_body(data: dict, *, creating: bool) -> tuple[dict, dict[str, list[str]]]:
     """The model values a body sets, and the errors in it (by body field)."""
     errors: dict[str, list[str]] = {}
     allowed = set(BODY_FIELDS) | (set() if creating else {"version"})
-    for name in sorted(set(data) - allowed):
-        errors[name] = ["Unknown field."]
+    unknown_fields(data, allowed, errors)
     if creating:
         for name in REQUIRED_ON_CREATE:
             if name not in data:
@@ -363,27 +337,25 @@ def parse_body(data: dict, *, creating: bool) -> tuple[dict, dict[str, list[str]
             continue
         model_field = BODY_FIELDS[name]
         if name == "name":
-            parsed = _text(value, limit=NAME_MAX_LENGTH, errors=errors, name=name)
+            parsed = bounded_text(value, limit=NAME_MAX_LENGTH, errors=errors, name=name)
             parsed = parsed.strip() if parsed is not None else None  # as the model stores it
         elif name == "description":
-            parsed = _text(value, limit=DESCRIPTION_MAX_LENGTH, errors=errors, name=name)
+            parsed = bounded_text(value, limit=DESCRIPTION_MAX_LENGTH, errors=errors, name=name)
         elif name in ("kind", "health", "severity"):
-            parsed = _text(value, limit=32, errors=errors, name=name)
+            parsed = bounded_text(value, limit=32, errors=errors, name=name)
         elif name == "reason":
-            parsed = "" if value is None else _text(value, limit=32, errors=errors, name=name)
+            parsed = "" if value is None else bounded_text(value, limit=32, errors=errors, name=name)
         elif name == "enabled":
-            parsed = value if isinstance(value, bool) else None
-            if parsed is None:
-                errors[name] = ["Expected true or false."]
+            parsed = boolean(data, name, errors=errors)
         elif name in ("activationSeconds", "recoverySeconds"):
             parsed = value if isinstance(value, int) and not isinstance(value, bool) else None
             if parsed is None or not 0 <= parsed <= MAX_DURATION_SECONDS:
                 errors[name] = [f"Expected a whole number of seconds from 0 to {MAX_DURATION_SECONDS}."]
                 parsed = None
         elif name == "customerId":
-            parsed = _reference(Customer, value, errors=errors, name=name, label="customer")
+            parsed = reference(data, name, errors=errors, model=Customer, label="customer")
         else:
-            parsed = _reference(Site, value, errors=errors, name=name, label="site")
+            parsed = reference(data, name, errors=errors, model=Site, label="site")
         if name not in errors:
             values[model_field] = parsed
     return values, errors

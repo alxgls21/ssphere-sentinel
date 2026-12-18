@@ -1,3 +1,4 @@
+import type { ScopeOptions } from '@/api/types'
 import { ApiError } from '@/api/errors'
 
 /**
@@ -63,4 +64,21 @@ export function describeWriteFailure(error: unknown, shown: readonly string[]): 
 export function summaryOf(failure: FormFailure | null): string[] {
   if (failure === null) return []
   return [...failure.general, ...(failure.message ? [failure.message] : [])]
+}
+
+export const tooLong = (limit: number) => `At most ${limit} characters.`
+
+/** The site choices: none first, then every site the account may see, named with its customer. */
+export function siteChoices(
+  scope: ScopeOptions,
+  none = 'No site (seen by accounts with every customer only)',
+): { value: string; label: string }[] {
+  const customers = new Map(scope.customers.map((customer) => [customer.id, customer.name]))
+  return [
+    { value: '', label: none },
+    ...scope.sites.map((site) => ({
+      value: site.id,
+      label: `${customers.get(site.customerId) ?? 'Unknown customer'} / ${site.name}`,
+    })),
+  ]
 }

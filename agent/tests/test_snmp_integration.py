@@ -32,6 +32,7 @@ from agent.snmp_fetch import (
 from agent.snmp_payload import sanitize_poll
 from agent.snmp_runtime import SnmpRuntime
 from agent.tests import snmpsim_fixture
+from agent.tests.snmp_helpers import interfaces_by_index
 from agent.tests.snmpsim_fixture import BIG_INTERFACES, Simulator
 
 SKIP_REASON = snmpsim_fixture.available()
@@ -81,10 +82,6 @@ def device(port, **overrides):
     return SnmpDeviceConfig(**values)
 
 
-def interfaces(poll):
-    return {entry["if_index"]: entry for entry in poll["interfaces"]}
-
-
 def make_poller(port, credential, **overrides):
     return DevicePoller(device(port, **overrides), credential, PysnmpFetcher())
 
@@ -114,7 +111,7 @@ class ProtocolTests(SimulatorTestCase):
             {"name": "test-sw-1", "descr": "Test Switch OS 1.0", "object_id": "1.3.6.1.4.1.8072.3.2.10"},
         )
         self.assertTrue(poll["interfaces_complete"])
-        found = interfaces(poll)
+        found = interfaces_by_index(poll)
         self.assertEqual(sorted(found), [1, 2, 3])
         one = found[1]
         self.assertEqual(
@@ -143,7 +140,7 @@ class ProtocolTests(SimulatorTestCase):
         self.assertEqual((raw.sys_uptime_ticks, raw.sys_uptime_end_ticks), (8_123_456, 8_123_456))
 
     def test_the_loopback_is_listed_but_not_monitored(self):
-        found = interfaces(make_poller(self.sim.v2c_port, v2c()).poll())
+        found = interfaces_by_index(make_poller(self.sim.v2c_port, v2c()).poll())
         self.assertNotIn("counters", found[3])
         self.assertEqual(found[3]["if_type"], 24)
 
@@ -151,7 +148,7 @@ class ProtocolTests(SimulatorTestCase):
         poller = make_poller(
             self.sim.v2c_port, v2c(), interfaces=InterfaceSelection(include=["Loopback*"])
         )
-        found = interfaces(poller.poll())
+        found = interfaces_by_index(poller.poll())
         self.assertEqual({i for i, e in found.items() if "counters" in e}, {3})
 
     def test_every_v3_authentication_and_privacy_combination(self):
@@ -160,12 +157,12 @@ class ProtocolTests(SimulatorTestCase):
                 poll = make_poller(engine.port, v3(engine)).poll()
                 self.assertTrue(poll["reachable"], poll)
                 self.assertEqual(poll["system"]["name"], "test-sw-1")
-                self.assertEqual(sorted(interfaces(poll)), [1, 2, 3])
-                self.assertEqual(interfaces(poll)[1]["counters"]["raw"]["in_octets"], 123_456_789_012)
+                self.assertEqual(sorted(interfaces_by_index(poll)), [1, 2, 3])
+                self.assertEqual(interfaces_by_index(poll)[1]["counters"]["raw"]["in_octets"], 123_456_789_012)
 
     def test_a_device_with_only_32_bit_counters_falls_back(self):
         poll = make_poller(self.sim.v2c_port, v2c("legacy")).poll()
-        found = interfaces(poll)
+        found = interfaces_by_index(poll)
         self.assertEqual(sorted(found), [1, 2])
         self.assertEqual(found[1]["name"], "eth0")  # no ifXTable: ifDescr is the name
         counters = found[1]["counters"]
@@ -185,7 +182,7 @@ class ProtocolTests(SimulatorTestCase):
 
     def test_a_large_table_is_walked_completely_over_many_bulk_responses(self):
         poll = make_poller(self.sim.v2c_port, v2c("big")).poll()
-        found = interfaces(poll)
+        found = interfaces_by_index(poll)
         self.assertEqual(len(found), BIG_INTERFACES)
         self.assertTrue(poll["interfaces_complete"])
         self.assertEqual(found[130]["name"], "Eth1/130")
@@ -197,7 +194,7 @@ class ProtocolTests(SimulatorTestCase):
         poller = make_poller(self.sim.v2c_port, v2c("big"), interfaces=InterfaceSelection(max_interfaces=10))
         with self.assertLogs("sentinel_agent", level="WARNING"):
             poll = poller.poll()
-        monitored = [i for i, e in interfaces(poll).items() if "counters" in e]
+        monitored = [i for i, e in interfaces_by_index(poll).items() if "counters" in e]
         self.assertEqual(sorted(monitored), list(range(1, 11)))
         self.assertEqual(len(poll["interfaces"]), BIG_INTERFACES)
 
@@ -330,7 +327,7 @@ class DeltaTests(unittest.TestCase):
         self.addCleanup(self.sim.stop)
 
     def counters(self, poller):
-        return interfaces(poller.poll())[1]["counters"]
+        return interfaces_by_index(poller.poll())[1]["counters"]
 
     def test_first_ok_reset_and_reboot(self):
         poller = make_poller(self.sim.v2c_port, v2c())
@@ -493,7 +490,7 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(polls[self.device_ids[1]]["reachable"])
         dead = polls[self.device_ids[2]]
         self.assertEqual((dead["reachable"], dead["error"]), (False, "timeout"))
-        self.assertEqual(sorted(interfaces(polls[self.device_ids[0]])), [1, 2, 3])
+        self.assertEqual(sorted(interfaces_by_index(polls[self.device_ids[0]])), [1, 2, 3])
         self.assertLess(len(json.dumps(payload)), 100_000)
         self.assertEqual(runtime.queue.snmp_count(), 0)
 

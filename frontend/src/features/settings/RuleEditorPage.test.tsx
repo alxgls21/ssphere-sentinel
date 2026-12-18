@@ -1,3 +1,4 @@
+import { where } from '@/test/queries'
 /** The browser's Back after such a jump: the page stays mounted and the address is the rule's again. */
 import { BackButton as Back, RoutePath as Where } from '@/test/routes'
 import { screen, waitFor, within } from '@testing-library/react'
@@ -118,7 +119,6 @@ function setup(
   }
 }
 
-const where = () => screen.getByTestId('where').textContent
 const nameField = () => screen.findByLabelText('Name')
 const field = (label: string) => screen.getByLabelText(label)
 const choices = (label: string) =>

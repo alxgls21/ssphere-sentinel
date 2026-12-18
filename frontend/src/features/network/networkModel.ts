@@ -1,8 +1,9 @@
+import { HEALTH_FILTERS } from '@/lib/listQuery'
 import {
   isDefaultStatusView,
-  nextListSort,
-  parseBasicListQuery,
-  writeBasicListQuery,
+  basicList,
+  type BasicListQuery,
+  statusListRequest,
 } from '@/lib/listQuery'
 import type {
   SortDirection,
@@ -22,14 +23,7 @@ import { isCurrent, lossText, measuredAgo, reasonSentence, type TargetLimits } f
 export type StatusFilter = TargetStatusFilter
 export type SortKey = TargetSortKey
 
-export interface NetworkQuery {
-  q: string
-  status: StatusFilter
-  sort: SortKey
-  dir: SortDirection
-  /** 1-based. */
-  page: number
-}
+export type NetworkQuery = BasicListQuery<StatusFilter, SortKey>
 
 export const DEFAULT_QUERY: NetworkQuery = {
   q: '',
@@ -42,24 +36,8 @@ export const DEFAULT_QUERY: NetworkQuery = {
 /** Targets asked for at a time. The console API serves at most 200. */
 export const NETWORK_PAGE_SIZE = 50
 
-export const STATUS_FILTERS: readonly StatusFilter[] = [
-  'all',
-  'critical',
-  'warning',
-  'unknown',
-  'idle',
-  'healthy',
-]
+export const STATUS_FILTERS: readonly StatusFilter[] = HEALTH_FILTERS
 export const SORT_KEYS: readonly SortKey[] = ['status', 'name', 'latency', 'loss', 'measured']
-
-export const FILTER_LABEL: Record<StatusFilter, string> = {
-  all: 'ALL',
-  critical: 'CRIT',
-  warning: 'WARN',
-  unknown: 'UNKN',
-  idle: 'IDLE',
-  healthy: 'OK',
-}
 
 export const SORT_LABEL: Record<SortKey, string> = {
   status: 'Status',
@@ -81,34 +59,21 @@ export const FIRST_DIR: Record<SortKey, SortDirection> = {
   measured: 'desc',
 }
 
-export function parseQuery(params: URLSearchParams): NetworkQuery {
-  return parseBasicListQuery(params, STATUS_FILTERS, SORT_KEYS, DEFAULT_QUERY, FIRST_DIR)
-}
-
-/** Writes a query into URL params, omitting defaults to keep links short. Other params are kept. */
-export function writeQuery(params: URLSearchParams, query: NetworkQuery): URLSearchParams {
-  return writeBasicListQuery(params, query, DEFAULT_QUERY, FIRST_DIR)
-}
-
-/** Clicking a column header: the same column flips direction, another starts at its natural one. */
-export function nextSort(query: NetworkQuery, key: SortKey): Pick<NetworkQuery, 'sort' | 'dir'> {
-  return nextListSort(query, key, FIRST_DIR)
-}
+export const { parseQuery, writeQuery, nextSort } = basicList(
+  STATUS_FILTERS,
+  SORT_KEYS,
+  DEFAULT_QUERY,
+  FIRST_DIR,
+)
 
 export const isDefaultView: (query: NetworkQuery) => boolean = isDefaultStatusView
 
 /** What the request carries: the query and the debounced search. */
-export const requestOf = (query: NetworkQuery, q: string): TargetListOptions => ({
-  q,
-  status: query.status,
-  sort: query.sort,
-  dir: query.dir,
-  page: query.page,
-  pageSize: NETWORK_PAGE_SIZE,
-})
+export const requestOf = (query: NetworkQuery, q: string): TargetListOptions =>
+  statusListRequest(query, q, NETWORK_PAGE_SIZE)
 
 /** The page of one target. A path segment, so the id is encoded. */
-export const targetPath = (id: string): string => `/network/${encodeURIComponent(id)}`
+export { targetPath } from '@/lib/paths'
 
 export { agentServerPath } from '@/lib/paths'
 

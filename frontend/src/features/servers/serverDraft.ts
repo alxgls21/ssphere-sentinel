@@ -1,4 +1,6 @@
-import type { ScopeOptions, Server, ServerInput, ServerPatch } from '@/api/types'
+import { tooLong } from '@/lib/forms'
+export { siteChoices } from '@/lib/forms'
+import type { Server, ServerInput, ServerPatch } from '@/api/types'
 
 /**
  * The form that adds a server, and the one that changes it: what is typed, what is wrong with it,
@@ -40,8 +42,6 @@ export const EMPTY_DRAFT: ServerDraft = {
   operatingSystem: '',
   description: '',
 }
-
-const tooLong = (limit: number) => `At most ${limit} characters.`
 
 /** An address is digits, dots and hexadecimal groups: anything else is a host name, which the field is not for. */
 const ADDRESS_SHAPE = /^[0-9a-fA-F.:]{2,45}$/
@@ -110,16 +110,4 @@ export function toPatch(draft: ServerDraft, server: Server): ServerPatch | null 
   const siteId = draft.siteId === '' ? null : draft.siteId
   if (siteId !== server.siteId) patch.siteId = siteId
   return Object.keys(patch).length > 0 ? patch : null
-}
-
-/** The site choices: none first, then every site the account may see, named with its customer. */
-export function siteChoices(scope: ScopeOptions): { value: string; label: string }[] {
-  const customers = new Map(scope.customers.map((customer) => [customer.id, customer.name]))
-  return [
-    { value: '', label: 'No site (seen by accounts with every customer only)' },
-    ...scope.sites.map((site) => ({
-      value: site.id,
-      label: `${customers.get(site.customerId) ?? 'Unknown customer'} / ${site.name}`,
-    })),
-  ]
 }

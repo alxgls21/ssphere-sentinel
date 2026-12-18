@@ -9,7 +9,6 @@ import type {
   DevicePoll,
   DeviceReason,
   DeviceSeries,
-  DeviceSeriesOptions,
   DeviceState,
   DeviceType,
   InterfaceRates,
@@ -19,7 +18,7 @@ import type {
   InvalidReason,
   SnmpVersion,
 } from '../types'
-import { listQuery, parseCounts, parseStandardList } from './lists'
+import { detailReader, listReader, seriesReader, parseCounts, parseStandardList } from './lists'
 import {
   HEALTH,
   parseMonitoringAgent,
@@ -234,29 +233,11 @@ export function parseInterfaceSeries(raw: unknown): InterfaceSeries {
   }
 }
 
-export const listDevices =
-  (transport: Transport): SentinelApi['listDevices'] =>
-  async (options: DeviceListOptions = {}) =>
-    parseDeviceList(
-      await transport.get('devices/', { signal: options.signal, query: listQuery(options) }),
-    )
+const devicePath = (id: string) => `devices/${encodeURIComponent(id)}/`
 
-export const getDevice =
-  (transport: Transport): SentinelApi['getDevice'] =>
-  async (id, options = {}) =>
-    parseDeviceDetail(
-      await transport.get(`devices/${encodeURIComponent(id)}/`, { signal: options.signal }),
-    )
-
-export const getDeviceSeries =
-  (transport: Transport): SentinelApi['getDeviceSeries'] =>
-  async ({ deviceId, range, signal }: DeviceSeriesOptions) =>
-    parseDeviceSeries(
-      await transport.get(`devices/${encodeURIComponent(deviceId)}/series/`, {
-        signal,
-        query: { range },
-      }),
-    )
+export const listDevices = listReader<DeviceListOptions, DeviceList>('devices/', parseDeviceList)
+export const getDevice = detailReader(devicePath, parseDeviceDetail)
+export const getDeviceSeries = seriesReader(devicePath, 'deviceId', parseDeviceSeries)
 
 export const getInterfaceSeries =
   (transport: Transport): SentinelApi['getInterfaceSeries'] =>

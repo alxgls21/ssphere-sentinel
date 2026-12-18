@@ -1,13 +1,9 @@
-import json
 import unittest
 
+from agent.tests.queue_helpers import acknowledgement_body as body
 from agent.acknowledgement import NETWORK, SNMP, parse_acknowledgement
 
 A, B, C, D = (f"00000000-0000-0000-0000-00000000000{i}" for i in range(1, 5))
-
-
-def body(**fields):
-    return json.dumps({"status": "ok", **fields})
 
 
 class ResultsProtocolTests(unittest.TestCase):

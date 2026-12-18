@@ -670,7 +670,7 @@ export interface TargetListItem {
   siteName?: string
 }
 
-export type TargetStatusFilter = 'all' | 'critical' | 'warning' | 'unknown' | 'idle' | 'healthy'
+export type TargetStatusFilter = 'all' | HealthStatus
 export type TargetSortKey = 'status' | 'name' | 'latency' | 'loss' | 'measured'
 
 export interface TargetListOptions extends RequestOptions {
@@ -863,7 +863,7 @@ export interface DeviceListItem {
   siteName?: string
 }
 
-export type DeviceStatusFilter = 'all' | 'critical' | 'warning' | 'unknown' | 'idle' | 'healthy'
+export type DeviceStatusFilter = 'all' | HealthStatus
 export type DeviceSortKey = 'status' | 'name' | 'response' | 'polled'
 
 export interface DeviceListOptions extends RequestOptions {

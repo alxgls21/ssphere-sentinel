@@ -26,3 +26,8 @@ export const announcer = () => screen.getByRole('status', { name: 'Announcements
 
 export const fact = (panel: HTMLElement, label: string) =>
   within(panel).getByText(label, { selector: 'dt' }).nextElementSibling as HTMLElement
+
+export const where = () => screen.getByTestId('where').textContent
+
+export const cardIn = (cards: HTMLElement, name: string) =>
+  within(cards).getByText(name).closest('li') as HTMLElement

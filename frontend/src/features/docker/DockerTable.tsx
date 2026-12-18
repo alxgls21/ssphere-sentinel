@@ -5,7 +5,7 @@ import { useViewTo } from '@/app/viewSearch'
 import { cn } from '@/lib/cn'
 import { startedText } from '@/lib/containers'
 import { EMPTY, formatStamp, withAgo, type Timezone } from '@/lib/format'
-import { PlaceName } from '@/ui/PlaceName'
+import { TablePlace } from '@/ui/PlaceName'
 import { Tooltip } from '@/ui/controls'
 import { ContainerStateTag } from '@/ui/ContainerStateTag'
 import { STATUS_EDGE } from '@/ui/status'
@@ -118,17 +118,7 @@ export function DockerTable({ rows, query, onSort, nowMs, tz }: DockerTableProps
                   </Link>
                 </td>
                 <td className={cn(CELL, 'hidden max-w-56 px-3 @5xl:table-cell')}>
-                  {item.siteName && item.customerName ? (
-                    <PlaceName
-                      customer={item.customerName}
-                      site={item.siteName}
-                      className="type-body text-fg-muted"
-                    />
-                  ) : (
-                    <span aria-hidden="true" className="type-data text-fg-faint">
-                      {EMPTY}
-                    </span>
-                  )}
+                  <TablePlace item={item} />
                 </td>
                 <td className={cn(CELL, 'type-data hidden px-3 @2xl:table-cell')}>
                   {unknown ? (

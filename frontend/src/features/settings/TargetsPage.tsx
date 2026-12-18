@@ -1,4 +1,6 @@
-import { useContext, useEffect, useState } from 'react'
+import { useRowOpen } from '@/hooks/useRowOpen'
+import { useLastPage, useListQuery } from '@/hooks/useListQuery'
+import { useContext, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
@@ -7,7 +9,6 @@ import { useAuth } from '@/app/auth/auth'
 import { ShellContext } from '@/app/shell'
 import { useViewTo } from '@/app/viewSearch'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
-import { useListQuery } from '@/hooks/useListQuery'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useResource } from '@/hooks/useResource'
 import { cn } from '@/lib/cn'
@@ -15,7 +16,7 @@ import { describeWriteFailure } from '@/lib/forms'
 import { EMPTY, formatInteger } from '@/lib/format'
 import { Button, SearchField } from '@/ui/controls'
 import { buttonStyle } from '@/ui/controls/buttonStyle'
-import { ListSkeleton, Pager } from '@/ui/ListParts'
+import { ListSkeleton, ListActions, NoMatches } from '@/ui/ListParts'
 import { Panel } from '@/ui/Panel'
 import { createSortHead } from '@/ui/SortHead'
 import { EmptyState } from '@/ui/states'
@@ -30,7 +31,7 @@ import {
   SEARCH_SETTLE_MS,
   type Flash,
 } from './AdminParts'
-import { useArrivalState, useRowOpen } from './adminHooks'
+import { useArrivalState } from './adminHooks'
 import { NEW_TARGET_PATH, targetEditorPath } from './sections'
 import {
   TARGETS_SORT_LABEL,
@@ -232,11 +233,7 @@ export default function TargetsPage() {
   )
   const list = resource.data ?? undefined
   const rows = list?.items ?? []
-  const lastPage = list && list.page.number === query.page ? list.page.pages : null
-  const pastTheEnd = lastPage !== null && query.page > lastPage && list?.page.total !== 0
-  useEffect(() => {
-    if (pastTheEnd && lastPage !== null) update({ page: lastPage })
-  }, [pastTheEnd, lastPage, update])
+  useLastPage(list?.page, query.page, update)
 
   const toggle = async (item: TargetListItem) => {
     const enabled = !item.target.enabled
@@ -318,16 +315,11 @@ export default function TargetsPage() {
               hint="Add a target, assign the agent that probes it, and put its entry in that agent's targets file."
             />
           ) : (
-            <EmptyState
+            <NoMatches
               title="No target matches"
-              hint={
-                <>
-                  Nothing matches the search.{' '}
-                  <Button size="sm" onClick={() => update({ q: '' })} className="ml-1">
-                    Clear search
-                  </Button>
-                </>
-              }
+              hint="Nothing matches the search."
+              onClear={() => update({ q: '' })}
+              label="Clear search"
             />
           )
         }
@@ -338,13 +330,7 @@ export default function TargetsPage() {
               The agent reads its targets from its own file: a change here needs the entry on the
               host too.
             </span>
-            {list && list.page.pages > 1 ? (
-              <Pager
-                page={list.page}
-                shown={rows.length}
-                onPage={(number) => update({ page: number })}
-              />
-            ) : null}
+            <ListActions page={list?.page} shown={rows.length} update={update} />
           </>
         }
         flush

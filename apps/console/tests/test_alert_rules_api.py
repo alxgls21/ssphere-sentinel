@@ -9,7 +9,7 @@ from django.test import Client, TestCase, TransactionTestCase
 from apps.alerts.models import AlertRule, ConfigurationEvent, Incident
 from apps.alerts.tests.fleet import PINNED, Fleet, evaluate
 from apps.alerts.tests.helpers import make_rule, open_incident
-from apps.console.tests.helpers import API, grant, make_user, signed_in_client
+from apps.console.tests.helpers import patch_json, API, grant, make_user, signed_in_client
 from apps.inventory.models import Customer, Site
 
 RULES = API + "alert-rules/"
@@ -28,10 +28,6 @@ def rule_admin(name: str = "rules-admin", **options):
 
 def post(client: Client, path: str, body, **extra):
     return client.post(path, json.dumps(body), content_type="application/json", **extra)
-
-
-def patch(client: Client, path: str, body, **extra):
-    return client.patch(path, json.dumps(body), content_type="application/json", **extra)
 
 
 VALID = {"name": "Interface down", "kind": "interface", "health": "warning", "reason": "down", "severity": "warning"}
@@ -69,7 +65,7 @@ class PermissionTests(TestCase):
                 self.assertEqual(client.get(OPTIONS).status_code, options)
                 self.assertEqual(post(client, RULES, {**VALID, "name": f"Rule {index}"}).status_code, create)
                 version = AlertRule.objects.get(pk=self.rule.pk).version
-                response = patch(client, detail, {"version": version, "activationSeconds": 60 + index})
+                response = patch_json(client, detail, {"version": version, "activationSeconds": 60 + index})
                 self.assertEqual(response.status_code, change)
                 if change == 403:
                     self.assertEqual(response.json()["error"]["code"], "forbidden")
@@ -90,7 +86,7 @@ class PermissionTests(TestCase):
         client = signed_in_client(self.admin, enforce_csrf=True)
         response = post(client, RULES, VALID)
         self.assertEqual((response.status_code, response.json()["error"]["code"]), (403, "csrf_failed"))
-        response = patch(client, f"{RULES}{self.rule.pk}/", {"version": self.rule.version, "enabled": False})
+        response = patch_json(client, f"{RULES}{self.rule.pk}/", {"version": self.rule.version, "enabled": False})
         self.assertEqual(response.status_code, 403)
         token = client.get(API + "session/").json()["csrfToken"]
         self.assertEqual(post(client, RULES, VALID, HTTP_X_CSRFTOKEN=token).status_code, 201)
@@ -276,7 +272,7 @@ class ChangeTests(TestCase):
         self.path = f"{RULES}{self.rule.pk}/"
 
     def change(self, body, status=200):
-        response = patch(self.client_, self.path, body)
+        response = patch_json(self.client_, self.path, body)
         self.assertEqual(response.status_code, status, response.content)
         return response.json()
 
@@ -356,7 +352,7 @@ class EngineIntegrationTests(TestCase):
         evaluate(91)
         evaluate(150)
         incident = Incident.objects.get()
-        response = patch(signed_in_client(rule_admin()), f"{RULES}{rule.pk}/", {"version": rule.version, "severity": "warning"})
+        response = patch_json(signed_in_client(rule_admin()), f"{RULES}{rule.pk}/", {"version": rule.version, "severity": "warning"})
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["effects"]["closes"], ["rule_changed"])
         evaluate(160)
@@ -375,7 +371,7 @@ class ConcurrentChangeTests(TransactionTestCase):
             try:
                 client = signed_in_client(admin)
                 barrier.wait()
-                statuses.append(patch(client, f"{RULES}{rule.pk}/", {"version": 1, "description": description}).status_code)
+                statuses.append(patch_json(client, f"{RULES}{rule.pk}/", {"version": 1, "description": description}).status_code)
             finally:
                 connection.close()
 

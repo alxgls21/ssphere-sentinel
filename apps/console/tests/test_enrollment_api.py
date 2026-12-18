@@ -8,12 +8,11 @@ from django.test import Client, TestCase, TransactionTestCase, override_settings
 
 from apps.agents.models import Agent
 from apps.agents.tokens import hash_token
-from apps.console.tests.helpers import API, grant, make_user, post, run_at_once, signed_in_client
+from apps.console.tests.helpers import patch_json, heartbeat, API, grant, make_user, post, run_at_once, signed_in_client
 from apps.infrastructure.models import Server
 from apps.inventory.models import Customer, Site
 
 SERVERS = API + "servers/"
-HEARTBEAT = "/api/v1/agent/heartbeat/"
 ITEM_KEYS = {"id", "name", "enabled", "lastSeenAt", "agentVersion", "createdAt", "updatedAt"}
 # The hostname and the token are the two values a host needs; the token comes back once, with the address.
 TOKEN_KEYS = {"generatedAt", "item", "token", "serverUrl"}
@@ -26,14 +25,6 @@ def host_admin(username="ops", **options):
     """An account that may add hosts: it may change alert rules and holds the admin's permissions on servers and agents."""
     return grant(make_user(username, all_customers=True, **options), "alerts.change_alertrule", *MODEL_PERMISSIONS)
 
-
-
-def patch(client: Client, path: str, body, **extra):
-    return client.patch(path, json.dumps(body), content_type="application/json", **extra)
-
-
-def heartbeat(token: str) -> int:
-    return Client().post(HEARTBEAT, data="{}", content_type="application/json", HTTP_AUTHORIZATION=f"Bearer {token}").status_code
 
 
 def agents_of(server_id) -> str:
@@ -77,7 +68,7 @@ class PermissionTests(EnrollmentTestCase):
             post(client, SERVERS, {"name": "new-host"}),
             post(client, agents_of(self.server.pk), {}),
             post(client, rotate_of(self.agent.pk)),
-            patch(client, agent_of(self.agent.pk), {"enabled": False}),
+            patch_json(client, agent_of(self.agent.pk), {"enabled": False}),
         )
 
     def assert_refused(self, client, status):
@@ -108,7 +99,7 @@ class PermissionTests(EnrollmentTestCase):
         self.assertEqual(created.status_code, 201, created.content)
         self.assertEqual(post(root, agents_of(created.json()["item"]["server"]["id"]), {}).status_code, 201)
         self.assertEqual(post(root, rotate_of(self.agent.pk)).status_code, 200)
-        self.assertEqual(patch(root, agent_of(self.agent.pk), {"enabled": False}).status_code, 200)
+        self.assertEqual(patch_json(root, agent_of(self.agent.pk), {"enabled": False}).status_code, 200)
 
     def test_the_admins_permissions_on_servers_and_agents_are_needed_too(self):
         # Who may change rules but holds no permission on servers or agents: refused, and the session says so.
@@ -134,7 +125,7 @@ class PermissionTests(EnrollmentTestCase):
                     post(client, SERVERS, {"name": f"host-{codename}"}),
                     post(client, agents_of(bare.pk), {}),
                     post(client, rotate_of(self.agent.pk)),
-                    patch(client, agent_of(self.agent.pk), {"enabled": True}),
+                    patch_json(client, agent_of(self.agent.pk), {"enabled": True}),
                 )
                 self.assertEqual(tuple(response.status_code for response in responses), expected)
                 self.assertFalse(client.get(API + "session/").json()["capabilities"]["manageServers"])
@@ -165,7 +156,7 @@ class PermissionTests(EnrollmentTestCase):
         token = client.get(API + "session/").json()["csrfToken"]
         self.assertEqual(post(client, SERVERS, {"name": "new-host"}, HTTP_X_CSRFTOKEN=token).status_code, 201)
         self.assertEqual(post(client, rotate_of(self.agent.pk), HTTP_X_CSRFTOKEN=token).status_code, 200)
-        self.assertEqual(patch(client, agent_of(self.agent.pk), {"enabled": False}, HTTP_X_CSRFTOKEN=token).status_code, 200)
+        self.assertEqual(patch_json(client, agent_of(self.agent.pk), {"enabled": False}, HTTP_X_CSRFTOKEN=token).status_code, 200)
 
     def test_only_the_documented_methods(self):
         self.assertEqual(self.client_.get(rotate_of(self.agent.pk)).status_code, 405)
@@ -458,12 +449,12 @@ class RotateTokenTests(EnrollmentTestCase):
 
     def test_an_unknown_agent_is_not_found(self):
         self.assertEqual(post(self.client_, rotate_of("00000000-0000-0000-0000-000000000000")).status_code, 404)
-        self.assertEqual(patch(self.client_, agent_of("00000000-0000-0000-0000-000000000000"), {"enabled": False}).status_code, 404)
+        self.assertEqual(patch_json(self.client_, agent_of("00000000-0000-0000-0000-000000000000"), {"enabled": False}).status_code, 404)
         self.assertEqual(heartbeat(self.old_token), 200)
 
     def test_a_disabled_agent_is_refused_until_enabled_again(self):
         with self.assertLogs("apps.console", level="INFO") as logs:
-            response = patch(self.client_, agent_of(self.agent_id), {"enabled": False})
+            response = patch_json(self.client_, agent_of(self.agent_id), {"enabled": False})
         self.assertEqual(response.status_code, 200, response.content)
         body = response.json()
         self.assertEqual(set(body), {"generatedAt", "item"})
@@ -472,14 +463,14 @@ class RotateTokenTests(EnrollmentTestCase):
         self.assertFalse(self.client_.get(f"{SERVERS}{self.server_id}/").json()["agent"]["enabled"])
         self.assertIn(f"Agent disabled (agent={self.agent_id}, server={self.server_id}, user_id={self.admin.pk})", "\n".join(logs.output))
         # Already disabled: nothing changes, nothing is logged. Enabled again: the same token works.
-        self.assertFalse(patch(self.client_, agent_of(self.agent_id), {"enabled": False}).json()["item"]["enabled"])
-        self.assertTrue(patch(self.client_, agent_of(self.agent_id), {"enabled": True}).json()["item"]["enabled"])
+        self.assertFalse(patch_json(self.client_, agent_of(self.agent_id), {"enabled": False}).json()["item"]["enabled"])
+        self.assertTrue(patch_json(self.client_, agent_of(self.agent_id), {"enabled": True}).json()["item"]["enabled"])
         self.assertEqual(heartbeat(self.old_token), 200)
 
     def test_a_change_is_exactly_the_enabled_flag(self):
         for body, field in (({}, "enabled"), ({"enabled": "no"}, "enabled"), ({"enabled": 0}, "enabled"), ({"enabled": True, "name": "x"}, "name")):
             with self.subTest(body=body):
-                response = patch(self.client_, agent_of(self.agent_id), body)
+                response = patch_json(self.client_, agent_of(self.agent_id), body)
                 self.assertEqual(response.status_code, 400, response.content)
                 self.assertIn(field, response.json()["error"]["fields"])
         self.assertEqual(self.client_.patch(agent_of(self.agent_id), "enabled=0", content_type="text/plain").status_code, 415)

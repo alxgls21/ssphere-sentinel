@@ -1,3 +1,4 @@
+import { ListSkeleton } from '@/ui/ListParts'
 import { useState } from 'react'
 import { useApi } from '@/api/context'
 import type { LoadMetric } from '@/api/types'
@@ -8,22 +9,9 @@ import type { ResourceStatus } from '@/hooks/useResource'
 import { Panel } from '@/ui/Panel'
 import { SegmentedControl } from '@/ui/controls'
 import { useResourceLimits } from '@/ui/meters'
-import { EmptyState, Skeleton } from '@/ui/states'
+import { EmptyState } from '@/ui/states'
 import { LoadRow } from './LoadRow'
 import { LOAD_ROWS, LOAD_TABS, excludedNote, metricNoun, thresholdNote } from './loadModel'
-
-/** Placeholder rows at the real row height, so loading never shifts the footer. */
-function LoadSkeleton() {
-  return (
-    <div aria-hidden="true">
-      {Array.from({ length: LOAD_ROWS }, (_, index) => (
-        <div key={index} className="flex h-(--row-h) items-center px-3">
-          <Skeleton className="h-3 w-full" />
-        </div>
-      ))}
-    </div>
-  )
-}
 
 function LoadFooter({ excluded }: { excluded: readonly string[] }) {
   const limits = useResourceLimits()
@@ -97,7 +85,7 @@ export function FleetLoadPanel({ className }: { className?: string }) {
           hint="No server in this scope has reported telemetry yet."
         />
       }
-      skeleton={<LoadSkeleton />}
+      skeleton={<ListSkeleton rows={LOAD_ROWS} />}
       footer={<LoadFooter excluded={load?.excluded ?? []} />}
       flush
     >

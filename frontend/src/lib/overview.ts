@@ -22,7 +22,7 @@ import { deviceDetail, deviceReasonWord } from './devices'
 import { EMPTY, formatAge, formatPercent, withAgo } from './format'
 import { readingOf } from './serverList'
 import { reasonDetail, reasonWord } from './targets'
-import { countWithStatus, needsAttention, compareSeverity } from './status'
+import { compareSites, needsAttention, compareSeverity } from './status'
 import { sumCounts } from './verdict'
 
 /**
@@ -412,13 +412,7 @@ export function healthOf(
     ...site,
     entities: sortEntities(site.entities),
   }))
-  ranked.sort(
-    (a, b) =>
-      countWithStatus(b.entities, 'critical') - countWithStatus(a.entities, 'critical') ||
-      countWithStatus(b.entities, 'warning') - countWithStatus(a.entities, 'warning') ||
-      a.customerName.localeCompare(b.customerName) ||
-      a.siteName.localeCompare(b.siteName),
-  )
+  ranked.sort(compareSites)
   const interfaces = interfaceFigures(devices)
   return {
     generatedAt: servers.generatedAt,

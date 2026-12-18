@@ -1,3 +1,4 @@
+import { where } from '@/test/queries'
 import { RoutePathAndState as Where } from '@/test/routes'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -76,7 +77,6 @@ function setup({
   return { getInventoryDevice, createInventoryDevice, updateInventoryDevice, deleteInventoryDevice }
 }
 
-const where = () => screen.getByTestId('where').textContent
 const field = (label: string) => screen.getByLabelText(label)
 
 describe('a new device', () => {

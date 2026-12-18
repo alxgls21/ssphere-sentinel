@@ -22,11 +22,17 @@ import type {
   ServerListSeriesOptions,
   ServerPatch,
   ServerSeries,
-  ServerSeriesOptions,
   ServerStatus,
   ServerTelemetry,
 } from '../types'
-import { listQuery, parseCounts, parseStandardList } from './lists'
+import {
+  detailReader,
+  listReader,
+  seriesReader,
+  listSeriesReader,
+  parseCounts,
+  parseStandardList,
+} from './lists'
 import {
   HEALTH,
   array,
@@ -219,41 +225,17 @@ function parseServerListSeries(raw: unknown): ServerListSeries {
   }
 }
 
-export const listServerSeries =
-  (transport: Transport) =>
-  async (options: ServerListSeriesOptions): Promise<ServerListSeries> =>
-    parseServerListSeries(
-      await transport.get('servers/series/', {
-        signal: options.signal,
-        query: { ...listQuery(options), range: options.range },
-      }),
-    )
-
-export const listServers =
-  (transport: Transport) =>
-  async (options: ServerListOptions = {}): Promise<ServerList> =>
-    parseServerList(
-      await transport.get('servers/', { signal: options.signal, query: listQuery(options) }),
-    )
-
-export const getServer =
-  (transport: Transport) =>
-  async (id: string, options: { signal?: AbortSignal } = {}): Promise<ServerDetail> =>
-    parseServerDetail(await transport.get(serverPath(id), { signal: options.signal }))
-
-export const getServerSeries =
-  (transport: Transport) =>
-  async ({ serverId, range, signal }: ServerSeriesOptions): Promise<ServerSeries> =>
-    parseServerSeries(
-      await transport.get(`servers/${encodeURIComponent(serverId)}/series/`, {
-        signal,
-        query: { range },
-      }),
-    )
-
 /** A server or agent id is a path segment: it is encoded, never trusted. */
 const serverPath = (id: string) => `servers/${encodeURIComponent(id)}/`
 const agentPath = (id: string) => `agents/${encodeURIComponent(id)}/`
+
+export const listServerSeries = listSeriesReader<ServerListSeriesOptions, ServerListSeries>(
+  'servers/series/',
+  parseServerListSeries,
+)
+export const listServers = listReader<ServerListOptions, ServerList>('servers/', parseServerList)
+export const getServer = detailReader(serverPath, parseServerDetail)
+export const getServerSeries = seriesReader(serverPath, 'serverId', parseServerSeries)
 
 /**
  * The body of a new server or of a change, field by field: a field left out stays out (the

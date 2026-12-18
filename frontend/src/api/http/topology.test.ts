@@ -1,3 +1,4 @@
+import { listTransport as transport } from './testing'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../errors'
 import { getTopology, includeList, parseTopology } from './topology'
@@ -109,11 +110,6 @@ const answer = (over: Raw = {}): Raw => ({
   truncated: false,
   ...over,
 })
-
-const transport = (body: unknown) => {
-  const get = vi.fn(async () => body)
-  return { get, post: vi.fn() } as unknown as Transport & { get: typeof get }
-}
 
 const refused = (raw: unknown, include: Parameters<typeof parseTopology>[1] = []) => {
   try {

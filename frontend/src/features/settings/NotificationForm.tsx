@@ -175,22 +175,36 @@ export function NotificationForm({ settings, onSaved, className }: NotificationF
           </Notice>
         ) : null}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" variant="primary" disabled={!dirty || saving} aria-busy={saving}>
-            {saving ? 'Saving…' : 'Save preferences'}
-          </Button>
-          <Button
-            variant="ghost"
-            disabled={!dirty || saving}
-            onClick={() => {
-              setDraft(kept)
-              setFailure(null)
-            }}
-          >
-            Discard changes
-          </Button>
-        </div>
+        <PreferenceActions
+          dirty={dirty}
+          saving={saving}
+          onDiscard={() => {
+            setDraft(kept)
+            setFailure(null)
+          }}
+        />
       </form>
     </Panel>
+  )
+}
+
+export function PreferenceActions({
+  dirty,
+  saving,
+  onDiscard,
+}: {
+  dirty: boolean
+  saving: boolean
+  onDiscard: () => void
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button type="submit" variant="primary" disabled={!dirty || saving} aria-busy={saving}>
+        {saving ? 'Saving…' : 'Save preferences'}
+      </Button>
+      <Button variant="ghost" disabled={!dirty || saving} onClick={onDiscard}>
+        Discard changes
+      </Button>
+    </div>
   )
 }

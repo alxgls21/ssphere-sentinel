@@ -17,7 +17,7 @@ from apps.console.access import USE_CONSOLE, VIEW_ALL_CUSTOMERS
 from apps.console.http import ApiError
 from apps.console.models import AuditEntry, CustomerAccess, LoginThrottle, SiteAccess
 from apps.console.permissions import ADMINISTRATOR, EDITOR, OPERATOR, ROLE_PERMISSIONS, VIEWER, role_of
-from apps.console.tests.helpers import PASSWORD, PINNED, API, grant, make_admin, make_editor, make_user, send, signed_in_client
+from apps.console.tests.helpers import audit_entries, PASSWORD, PINNED, API, grant, make_admin, make_editor, make_user, send, signed_in_client
 from apps.console.users import guard_administrators
 from apps.inventory.models import Customer, Site
 
@@ -56,18 +56,17 @@ class UserTestCase(TestCase):
         self.admin = make_admin()
         self.client_ = signed_in_client(self.admin)
 
-    def audit(self, action):
-        return list(AuditEntry.objects.filter(action=action).order_by("pk"))
-
     def path(self, user, suffix=""):
         return f"{USERS}{user.pk}/{suffix}"
 
 
-class PermissionTests(UserTestCase):
+class ViewerTestCase(UserTestCase):
     def setUp(self):
         super().setUp()
         self.viewer = make_user("viewer", customers=[self.acme])
 
+
+class PermissionTests(ViewerTestCase):
     def writes(self, client: Client):
         return (
             send(client, "post", USERS, {"username": "new", "password": GOOD_PASSWORD, "role": "viewer"}),
@@ -225,7 +224,7 @@ class CreateTests(UserTestCase):
         self.assertEqual(signed.status_code, 200, signed.content)
         self.assertEqual(client.get(SESSION).json()["access"], {"allCustomers": False})
         self.assertEqual({c["name"] for c in client.get(API + "scope/").json()["customers"]}, {"Acme", "Globex"})
-        [created] = self.audit("user_created")
+        [created] = audit_entries("user_created")
         self.assertEqual((created.actor_id, created.target_type, created.target_id, created.target_name), (self.admin.pk, "user", str(user.pk), "vera"))
         self.assertEqual(created.changes["role"], {"before": None, "after": "viewer"})
         self.assertEqual(created.changes["customerIds"], {"before": None, "after": [str(self.acme.pk)]})
@@ -352,7 +351,7 @@ class ChangeTests(UserTestCase):
         self.assertEqual(CustomerAccess.objects.get(user=user, customer=self.acme).pk, kept.pk)  # the kept grant is the same row
         self.assertEqual(list(SiteAccess.objects.filter(user=user).values_list("site_id", flat=True)), [self.plant.pk])
         self.assertEqual(response.json()["item"]["role"], "viewer")
-        [changed] = self.audit("user_changed")
+        [changed] = audit_entries("user_changed")
         self.assertEqual(changed.changes, {
             "customerIds": {"before": [str(self.acme.pk)], "after": sorted([str(self.acme.pk), str(self.globex.pk)])},
             "email": {"before": "old@example.com", "after": "vera@example.com"},
@@ -366,7 +365,7 @@ class ChangeTests(UserTestCase):
         self.assertTrue(SiteAccess.objects.filter(user=user).exists())
         # Nothing to change: nothing recorded.
         self.assertEqual(send(self.client_, "patch", self.path(self.viewer), {"firstName": "Vera"}).status_code, 200)
-        self.assertEqual(len(self.audit("user_changed")), 2)
+        self.assertEqual(len(audit_entries("user_changed")), 2)
 
     def test_a_role_resets_the_permissions_and_takes_the_account_out_of_its_groups(self):
         group = Group.objects.create(name="legacy")
@@ -380,7 +379,7 @@ class ChangeTests(UserTestCase):
         self.assertFalse(user.groups.exists())
         self.assertFalse(user.has_perm("auth.add_user"))
         self.assertEqual((response.json()["item"]["role"], response.json()["item"]["allCustomers"]), ("editor", True))
-        [changed] = self.audit("user_changed")
+        [changed] = audit_entries("user_changed")
         self.assertEqual(changed.changes, {"allCustomers": {"before": False, "after": True}, "role": {"before": "viewer", "after": "editor"}})
         # Promoted to administrator: a superuser, who may use the admin; and back to a viewer, who may not.
         self.assertEqual(send(self.client_, "patch", self.path(self.viewer), {"role": "administrator"}).status_code, 200)
@@ -413,14 +412,14 @@ class ChangeTests(UserTestCase):
         self.assertEqual(viewer_client.get(API + "scope/").status_code, 401)
         self.assertEqual(sign_in("viewer", PASSWORD)[1].status_code, 401)
         self.assertTrue(CustomerAccess.objects.filter(user=self.viewer).exists())
-        [deactivated] = self.audit("user_deactivated")
+        [deactivated] = audit_entries("user_deactivated")
         self.assertEqual(deactivated.changes, {"active": {"before": True, "after": False}})
-        self.assertEqual(self.audit("user_changed"), [])
+        self.assertEqual(audit_entries("user_changed"), [])
         # Deactivated and renamed at once: the switch is its own entry.
         self.assertEqual(send(self.client_, "patch", self.path(self.viewer), {"active": True, "lastName": "Viewer"}).status_code, 200)
-        [activated] = self.audit("user_activated")
+        [activated] = audit_entries("user_activated")
         self.assertEqual(activated.changes, {"active": {"before": False, "after": True}})
-        [changed] = self.audit("user_changed")
+        [changed] = audit_entries("user_changed")
         self.assertEqual(changed.changes, {"lastName": {"before": "", "after": "Viewer"}})
         self.assertEqual(sign_in("viewer", PASSWORD)[1].status_code, 200)
 
@@ -478,11 +477,7 @@ class ChangeTests(UserTestCase):
         self.assertEqual(send(self.client_, "patch", f"{USERS}999999/", {"firstName": "x"}).status_code, 404)
 
 
-class PasswordTests(UserTestCase):
-    def setUp(self):
-        super().setUp()
-        self.viewer = make_user("viewer", customers=[self.acme])
-
+class PasswordTests(ViewerTestCase):
     def test_an_administrator_sets_a_new_password_which_ends_the_accounts_sessions(self):
         viewer_client = signed_in_client(self.viewer)
         self.assertEqual(viewer_client.get(API + "scope/").status_code, 200)
@@ -494,7 +489,7 @@ class PasswordTests(UserTestCase):
         self.assertEqual(viewer_client.get(API + "scope/").status_code, 401)  # the old session is over
         self.assertEqual(sign_in("viewer", PASSWORD)[1].status_code, 401)
         self.assertEqual(sign_in("viewer", GOOD_PASSWORD)[1].status_code, 200)
-        [reset] = self.audit("user_password_reset")
+        [reset] = audit_entries("user_password_reset")
         self.assertEqual((reset.actor_id, reset.target_id, reset.changes), (self.admin.pk, str(self.viewer.pk), {}))
         text = "\n".join(logs.output) + json.dumps(response.json())
         self.assertNotIn(GOOD_PASSWORD, text)
@@ -527,12 +522,12 @@ class PasswordTests(UserTestCase):
         self.assertEqual((response.json()["item"]["locked"], response.json()["item"]["lockedUntil"]), (False, None))
         self.assertFalse(LoginThrottle.objects.filter(user=self.viewer).exists())
         self.assertEqual(sign_in("viewer", PASSWORD)[1].status_code, 200)
-        [unlocked] = self.audit("user_unlocked")
+        [unlocked] = audit_entries("user_unlocked")
         self.assertEqual(unlocked.changes, {"locked": {"before": True, "after": False}})
         self.assertIn(f"User unlocked (user={self.viewer.pk}, was_locked=True, by_user_id={self.admin.pk})", "\n".join(logs.output))
         # Unlocking an account that is not locked is fine, and said so.
         self.assertEqual(send(self.client_, "post", self.path(self.viewer, "unlock/"), {}).status_code, 200)
-        self.assertEqual(self.audit("user_unlocked")[1].changes, {"locked": {"before": False, "after": False}})
+        self.assertEqual(audit_entries("user_unlocked")[1].changes, {"locked": {"before": False, "after": False}})
         response = send(self.client_, "post", self.path(self.viewer, "unlock/"), {"all": True})
         self.assertEqual(response.status_code, 400)
 
@@ -554,7 +549,7 @@ class PasswordTests(UserTestCase):
         self.assertTrue(User.objects.get(pk=self.viewer.pk).check_password(GOOD_PASSWORD))
         self.assertTrue(client.get(SESSION).json()["authenticated"])  # this session goes on
         self.assertFalse(other.get(SESSION).json()["authenticated"])  # every other one ends
-        [changed] = self.audit("user_password_changed")
+        [changed] = audit_entries("user_password_changed")
         self.assertEqual((changed.actor_id, changed.target_id, changed.changes), (self.viewer.pk, str(self.viewer.pk), {}))
         self.assertNotIn(GOOD_PASSWORD, "\n".join(logs.output))
         self.assertNotIn(PASSWORD, "\n".join(logs.output))

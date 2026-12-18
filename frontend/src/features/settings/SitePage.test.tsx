@@ -1,3 +1,4 @@
+import { where } from '@/test/queries'
 import { RoutePath as Where } from '@/test/routes'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -54,8 +55,6 @@ function setup({
   )
   return { getSite, createSite, updateSite, deleteSite }
 }
-
-const where = () => screen.getByTestId('where').textContent
 
 describe('a new site', () => {
   it('starts with the customer it was opened for, and is created and opened', async () => {

@@ -2,11 +2,11 @@ import threading
 from datetime import timedelta
 
 from django.db import connection
-from django.test import TestCase, TransactionTestCase
+from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from apps.agents.services import create_agent
+from apps.infrastructure.tests.docker import DockerRaceTestCase
 from apps.infrastructure.docker_reports import apply_docker_report, validate_docker_payload
 from apps.infrastructure.models import DockerContainer, DockerHostState, Server
 
@@ -211,11 +211,7 @@ class DockerSyncTests(TestCase):
         self.assertFalse(DockerContainer.objects.get(server=self.server).present)
 
 
-class ConcurrentDockerReportTests(TransactionTestCase):
-    def setUp(self):
-        self.server = Server.objects.create(name="race-host", hostname="race.local")
-        create_agent(server=self.server, name="race-agent")
-
+class ConcurrentDockerReportTests(DockerRaceTestCase):
     def _run_concurrently(self, reports):
         barrier = threading.Barrier(len(reports))
         errors = []

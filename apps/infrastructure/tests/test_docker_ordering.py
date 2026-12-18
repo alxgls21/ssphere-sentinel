@@ -19,9 +19,9 @@ import threading
 from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.db import connection, transaction
-from django.test import TestCase, TransactionTestCase
+from django.test import TestCase
 
-from apps.agents.services import create_agent
+from apps.infrastructure.tests.docker import DockerRaceTestCase
 from apps.core.validation import MAX_FUTURE_SKEW
 from apps.infrastructure.docker_reports import (
     PLAUSIBLE_SKEW,
@@ -307,11 +307,7 @@ class RecoveryTests(TestCase):
         self.assertFalse(apply_docker_report(other, late, received_at=at(139, 30)))
 
 
-class ConcurrencyTests(TransactionTestCase):
-    def setUp(self):
-        self.server = Server.objects.create(name="race-host", hostname="race.local")
-        create_agent(server=self.server, name="race-agent")
-
+class ConcurrencyTests(DockerRaceTestCase):
     @staticmethod
     def wait_until(condition, timeout=10.0):
         """Poll without a fixed sleep: ``condition()`` becomes true or the test fails."""

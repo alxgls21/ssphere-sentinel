@@ -8,7 +8,7 @@ from collections import Counter
 from agent.snmp_fetch import SnmpFetchCancelled
 from agent.snmp_scheduler import MAX_CONCURRENT_POLLS, MAX_START_JITTER_SECONDS, SnmpScheduler
 from agent.tests.snmp_helpers import device
-from agent.tests.timing import WAIT_SECONDS, DeferredExecutor, LogWatcher, ManualClock, Tally, prime
+from agent.tests.timing import SchedulerFixture, WAIT_SECONDS, DeferredExecutor, LogWatcher, ManualClock, Tally, prime
 
 
 class StubPoller:
@@ -74,20 +74,7 @@ class Concurrency:
             self.now -= 1
 
 
-class SchedulerTestCase(unittest.TestCase):
-    def setUp(self):
-        self.sunk = []
-        self.lock = threading.Lock()
-        self.schedulers = []
-
-    def tearDown(self):
-        for scheduler in self.schedulers:
-            scheduler.stop(timeout=5)
-
-    def sink(self, poll):
-        with self.lock:
-            self.sunk.append(poll)
-
+class SchedulerTestCase(SchedulerFixture):
     def make(self, pollers, **kwargs):
         kwargs.setdefault("rng", random.Random(1))
         scheduler = SnmpScheduler(pollers, sink=kwargs.pop("sink", self.sink), **kwargs)

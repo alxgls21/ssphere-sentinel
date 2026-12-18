@@ -1,4 +1,4 @@
-import { routeState as state } from '@/test/queries'
+import { routeState as state, where } from '@/test/queries'
 /** The browser's Back: the page that showed the token is replaced in the history, so this lands elsewhere. */
 import { BackButton as Back, RoutePathAndState as Where } from '@/test/routes'
 import { screen, waitFor, within } from '@testing-library/react'
@@ -74,8 +74,6 @@ function setup({
   )
   return { getScopeOptions, createServer, createAgent }
 }
-
-const where = () => screen.getByTestId('where').textContent
 
 const field = (label: string) => screen.getByLabelText(label)
 const submit = () => screen.getByRole('button', { name: 'Add server' })

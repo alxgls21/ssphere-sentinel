@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useRowOpen } from '@/hooks/useRowOpen'
+import { useLastPage, useListQuery } from '@/hooks/useListQuery'
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
@@ -7,14 +9,13 @@ import { useAuth } from '@/app/auth/auth'
 import { usePrefs } from '@/app/prefs'
 import { useViewTo } from '@/app/viewSearch'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
-import { useListQuery } from '@/hooks/useListQuery'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useResource } from '@/hooks/useResource'
 import { cn } from '@/lib/cn'
 import { formatInteger } from '@/lib/format'
-import { Button, SearchField } from '@/ui/controls'
+import { SearchField } from '@/ui/controls'
 import { buttonStyle } from '@/ui/controls/buttonStyle'
-import { ListSkeleton, Pager } from '@/ui/ListParts'
+import { ListSkeleton, ListActions, NoMatches } from '@/ui/ListParts'
 import { Panel } from '@/ui/Panel'
 import { createSortHead } from '@/ui/SortHead'
 import { EmptyState } from '@/ui/states'
@@ -29,7 +30,7 @@ import {
   NotPermitted,
   type Flash,
 } from './AdminParts'
-import { useArrivalState, useRowOpen } from './adminHooks'
+import { useArrivalState } from './adminHooks'
 import {
   RECORD_SORT_LABEL,
   nextRecordsSort,
@@ -187,11 +188,7 @@ export default function CustomersPage() {
   const list = resource.data ?? undefined
   const rows = list?.items ?? []
   const nowMs = list ? Date.parse(list.generatedAt) : 0
-  const lastPage = list && list.page.number === query.page ? list.page.pages : null
-  const pastTheEnd = lastPage !== null && query.page > lastPage && list?.page.total !== 0
-  useEffect(() => {
-    if (pastTheEnd && lastPage !== null) update({ page: lastPage })
-  }, [pastTheEnd, lastPage, update])
+  useLastPage(list?.page, query.page, update)
 
   const forbidden = resource.error instanceof ApiError && resource.error.status === 403
   if (!may || forbidden) {
@@ -249,16 +246,11 @@ export default function CustomersPage() {
               hint="Everything monitored belongs to a customer's site: add the first customer, then its sites."
             />
           ) : (
-            <EmptyState
+            <NoMatches
               title="No customer matches"
-              hint={
-                <>
-                  Nothing matches the search.{' '}
-                  <Button size="sm" onClick={() => update({ q: '' })} className="ml-1">
-                    Clear search
-                  </Button>
-                </>
-              }
+              hint="Nothing matches the search."
+              onClear={() => update({ q: '' })}
+              label="Clear search"
             />
           )
         }
@@ -268,13 +260,7 @@ export default function CustomersPage() {
             <span className="truncate">
               A customer with sites or domains is not deleted: nothing goes along with it.
             </span>
-            {list && list.page.pages > 1 ? (
-              <Pager
-                page={list.page}
-                shown={rows.length}
-                onPage={(number) => update({ page: number })}
-              />
-            ) : null}
+            <ListActions page={list?.page} shown={rows.length} update={update} />
           </>
         }
         flush

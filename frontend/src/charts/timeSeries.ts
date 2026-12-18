@@ -1,12 +1,13 @@
 import { formatTime, type Timezone } from '@/lib/format'
 import type {
+  BarSeriesOption,
   ChartInstance,
   ChartOption,
   LineSeriesOption,
   XAXisComponentOption,
   YAXisComponentOption,
 } from './echarts'
-import type { ChartTokens } from './theme'
+import { BASE_ROOT_PX, readRootFontSize, type ChartTokens } from './theme'
 import { buildTooltipElement, type TooltipContent } from './tooltip'
 
 /**
@@ -214,4 +215,67 @@ export const maxNonNull = (values: readonly (number | null)[]): number =>
 export function timeCursorX(chart: ChartInstance, time: number): number | null {
   const x = chart.convertToPixel({ xAxisIndex: 0 }, time)
   return typeof x === 'number' && Number.isFinite(x) ? x : null
+}
+
+/** A stack of aligned history plots, measured at the base root size. */
+export function historyLayout(left: number, minGrid: number, grids = 3) {
+  const top = 8
+  const gap = 10
+  const fixed = top + (grids - 1) * gap + 28 // bottom time axis
+  const gridHeight = (height: number | undefined, scale: number) =>
+    stackedGridHeight(height, scale, fixed, minGrid, grids)
+
+  function cursorPoint(chart: ChartInstance, time: number): readonly [number, number] | null {
+    const x = timeCursorX(chart, time)
+    if (x === null) return null
+    const scale = readRootFontSize() / BASE_ROOT_PX
+    return [x, (top + gridHeight(chart.getHeight(), scale) / 2) * scale]
+  }
+
+  function axesFor(
+    axes: readonly NiceAxis[],
+    formats: readonly ((value: number) => string)[],
+    extent: TimeExtent,
+    tz: Timezone,
+    scale: number,
+    height: number,
+  ) {
+    return {
+      grid: axes.map((_, index) => ({
+        left: left * scale,
+        right: 12 * scale,
+        top: (top + index * (height + gap)) * scale,
+        height: height * scale,
+        outerBoundsMode: 'none' as const,
+      })),
+      xAxis: axes.map((_, index) =>
+        timeAxis({ gridIndex: index, extent, tz, labelled: index === grids - 1 }),
+      ),
+      yAxis: axes.map((axis, index) =>
+        valueAxis({ gridIndex: index, axis, format: formats[index] ?? String }),
+      ),
+    }
+  }
+  return { minimum: fixed + grids * minGrid, gridHeight, cursorPoint, axesFor }
+}
+
+/** Count bars are rounded at the data end and square at the baseline. */
+export function historyBar(
+  id: string,
+  grid: number,
+  data: BarSeriesOption['data'],
+  stroke: string,
+  scale: number,
+): BarSeriesOption {
+  return {
+    id,
+    name: id,
+    type: 'bar',
+    xAxisIndex: grid,
+    yAxisIndex: grid,
+    z: 2,
+    data,
+    barMaxWidth: 6 * scale,
+    itemStyle: { color: stroke, borderRadius: [2, 2, 0, 0] },
+  }
 }

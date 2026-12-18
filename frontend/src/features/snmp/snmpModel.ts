@@ -1,8 +1,9 @@
+import { HEALTH_FILTERS } from '@/lib/listQuery'
 import {
   isDefaultStatusView,
-  nextListSort,
-  parseBasicListQuery,
-  writeBasicListQuery,
+  basicList,
+  type BasicListQuery,
+  statusListRequest,
 } from '@/lib/listQuery'
 import type {
   DeviceListItem,
@@ -22,14 +23,7 @@ import { isCurrentDevice, responseText } from '@/lib/devices'
 export type StatusFilter = DeviceStatusFilter
 export type SortKey = DeviceSortKey
 
-export interface SnmpQuery {
-  q: string
-  status: StatusFilter
-  sort: SortKey
-  dir: SortDirection
-  /** 1-based. */
-  page: number
-}
+export type SnmpQuery = BasicListQuery<StatusFilter, SortKey>
 
 export const DEFAULT_QUERY: SnmpQuery = {
   q: '',
@@ -42,24 +36,8 @@ export const DEFAULT_QUERY: SnmpQuery = {
 /** Devices asked for at a time. The console API serves at most 200. */
 export const SNMP_PAGE_SIZE = 50
 
-export const STATUS_FILTERS: readonly StatusFilter[] = [
-  'all',
-  'critical',
-  'warning',
-  'unknown',
-  'idle',
-  'healthy',
-]
+export const STATUS_FILTERS: readonly StatusFilter[] = HEALTH_FILTERS
 export const SORT_KEYS: readonly SortKey[] = ['status', 'name', 'response', 'polled']
-
-export const FILTER_LABEL: Record<StatusFilter, string> = {
-  all: 'ALL',
-  critical: 'CRIT',
-  warning: 'WARN',
-  unknown: 'UNKN',
-  idle: 'IDLE',
-  healthy: 'OK',
-}
 
 export const SORT_LABEL: Record<SortKey, string> = {
   status: 'Status',
@@ -79,34 +57,21 @@ export const FIRST_DIR: Record<SortKey, SortDirection> = {
   polled: 'desc',
 }
 
-export function parseQuery(params: URLSearchParams): SnmpQuery {
-  return parseBasicListQuery(params, STATUS_FILTERS, SORT_KEYS, DEFAULT_QUERY, FIRST_DIR)
-}
-
-/** Writes a query into URL params, omitting defaults to keep links short. Other params are kept. */
-export function writeQuery(params: URLSearchParams, query: SnmpQuery): URLSearchParams {
-  return writeBasicListQuery(params, query, DEFAULT_QUERY, FIRST_DIR)
-}
-
-/** Clicking a column header: the same column flips direction, another starts at its natural one. */
-export function nextSort(query: SnmpQuery, key: SortKey): Pick<SnmpQuery, 'sort' | 'dir'> {
-  return nextListSort(query, key, FIRST_DIR)
-}
+export const { parseQuery, writeQuery, nextSort } = basicList(
+  STATUS_FILTERS,
+  SORT_KEYS,
+  DEFAULT_QUERY,
+  FIRST_DIR,
+)
 
 export const isDefaultView: (query: SnmpQuery) => boolean = isDefaultStatusView
 
 /** What the request carries: the query and the debounced search. */
-export const requestOf = (query: SnmpQuery, q: string): DeviceListOptions => ({
-  q,
-  status: query.status,
-  sort: query.sort,
-  dir: query.dir,
-  page: query.page,
-  pageSize: SNMP_PAGE_SIZE,
-})
+export const requestOf = (query: SnmpQuery, q: string): DeviceListOptions =>
+  statusListRequest(query, q, SNMP_PAGE_SIZE)
 
 /** The page of one device. A path segment, so the id is encoded. */
-export const devicePath = (id: string): string => `/snmp/${encodeURIComponent(id)}`
+export { devicePath } from '@/lib/paths'
 
 export { agentServerPath } from '@/lib/paths'
 

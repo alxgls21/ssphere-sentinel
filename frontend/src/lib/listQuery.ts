@@ -1,4 +1,4 @@
-import type { SortDirection } from '@/api/types'
+import type { PageInfo, SortDirection } from '@/api/types'
 
 /** The console API accepts pages 1 through 10,000. */
 const MAX_PAGE = 10_000
@@ -22,7 +22,7 @@ export function nextListSort<Key extends string>(
   return { sort: key, dir: firstDir[key] }
 }
 
-interface BasicListQuery<Status extends string, Key extends string> {
+export interface BasicListQuery<Status extends string, Key extends string> {
   q: string
   status: Status
   sort: Key
@@ -43,7 +43,7 @@ export function setQueryParam(
   else params.set(name, value)
 }
 
-export function parseBasicListQuery<Status extends string, Key extends string>(
+function parseBasicListQuery<Status extends string, Key extends string>(
   params: URLSearchParams,
   statuses: readonly Status[],
   keys: readonly Key[],
@@ -64,7 +64,7 @@ export function parseBasicListQuery<Status extends string, Key extends string>(
 }
 
 /** Write the common list fields while preserving unrelated URL parameters. */
-export function writeBasicListQuery<Status extends string, Key extends string>(
+function writeBasicListQuery<Status extends string, Key extends string>(
   params: URLSearchParams,
   query: BasicListQuery<Status, Key>,
   defaults: BasicListQuery<Status, Key>,
@@ -83,3 +83,48 @@ export function writeBasicListQuery<Status extends string, Key extends string>(
 
 export const isDefaultStatusView = (query: { q: string; status: string }): boolean =>
   query.q.trim() === '' && query.status === 'all'
+
+export const HEALTH_FILTERS = ['all', 'critical', 'warning', 'unknown', 'idle', 'healthy'] as const
+
+/** Bind each list's allowed statuses and natural sort directions once. */
+export function basicList<Status extends string, Key extends string>(
+  statuses: readonly Status[],
+  keys: readonly Key[],
+  defaults: BasicListQuery<Status, Key>,
+  firstDir: Record<Key, SortDirection>,
+) {
+  type Query = BasicListQuery<Status, Key>
+  return {
+    parseQuery: (params: URLSearchParams) =>
+      parseBasicListQuery(params, statuses, keys, defaults, firstDir),
+    writeQuery: (params: URLSearchParams, query: Query) =>
+      writeBasicListQuery(params, query, defaults, firstDir),
+    nextSort: (query: Query, key: Key) => nextListSort(query, key, firstDir),
+  }
+}
+
+export function statusListRequest<Status extends string, Key extends string>(
+  query: BasicListQuery<Status, Key>,
+  q: string,
+  pageSize: number,
+) {
+  return { q, status: query.status, sort: query.sort, dir: query.dir, page: query.page, pageSize }
+}
+
+const DEFAULT_PAGE_SIZE = 50
+const MAX_PAGE_SIZE = 200
+
+export function pageOf<T>(ordered: T[], options: { page?: number; pageSize?: number }) {
+  const size = Math.min(positiveWhole(options.pageSize, DEFAULT_PAGE_SIZE), MAX_PAGE_SIZE)
+  const number = positiveWhole(options.page, 1)
+  const page: PageInfo = {
+    number,
+    size,
+    total: ordered.length,
+    pages: Math.max(1, Math.ceil(ordered.length / size)),
+  }
+  return {
+    items: ordered.slice((number - 1) * size, number * size),
+    page,
+  }
+}

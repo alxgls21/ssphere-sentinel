@@ -1,3 +1,4 @@
+import { siteChoices, customerChoices } from './adminModel'
 import type { AlertRule, AlertRuleOptions, ScopeOptions } from '@/api/types'
 import { formatDuration } from '@/lib/format'
 import { HEALTH_CONDITION_TEXT, reasonText } from '@/lib/incidents'
@@ -61,7 +62,6 @@ export function RuleForm({
   const locked = readOnly || busy
   const conditions = conditionsOf(options, draft.kind)
   const reasons = reasonsOf(options, draft.kind, draft.health)
-  const customers = new Map(scope.customers.map((customer) => [customer.id, customer.name]))
   const patch = (changes: Partial<RuleDraft>) => onChange({ ...draft, ...changes })
 
   return (
@@ -180,10 +180,7 @@ export function RuleForm({
           label="Customer"
           value={draft.customerId}
           onChange={(customerId) => patch({ customerId })}
-          options={[
-            { value: '', label: 'Choose a customer…' },
-            ...scope.customers.map((customer) => ({ value: customer.id, label: customer.name })),
-          ]}
+          options={customerChoices(scope, 'Choose a customer…')}
           error={errors.customerId}
           disabled={locked}
         />
@@ -193,13 +190,7 @@ export function RuleForm({
           label="Site"
           value={draft.siteId}
           onChange={(siteId) => patch({ siteId })}
-          options={[
-            { value: '', label: 'Choose a site…' },
-            ...scope.sites.map((site) => ({
-              value: site.id,
-              label: `${customers.get(site.customerId) ?? 'Unknown customer'} / ${site.name}`,
-            })),
-          ]}
+          options={siteChoices(scope, 'Choose a site…')}
           error={errors.siteId}
           disabled={locked}
         />

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useLastPage, useListQuery } from '@/hooks/useListQuery'
 import { Link } from 'react-router'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
@@ -7,14 +7,13 @@ import { useAuth } from '@/app/auth/auth'
 import { usePrefs } from '@/app/prefs'
 import { useViewTo } from '@/app/viewSearch'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
-import { useListQuery } from '@/hooks/useListQuery'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useResource } from '@/hooks/useResource'
 import { cn } from '@/lib/cn'
 import { formatInteger, type Timezone } from '@/lib/format'
 import { incidentPath } from '@/lib/incidents'
 import { Button, Chip, SearchField, Select } from '@/ui/controls'
-import { ListSkeleton, Pager } from '@/ui/ListParts'
+import { ListSkeleton, ListActions, NoMatches } from '@/ui/ListParts'
 import { Panel } from '@/ui/Panel'
 import { createSortHead } from '@/ui/SortHead'
 import { EmptyState } from '@/ui/states'
@@ -199,11 +198,7 @@ export default function EmailLogPage() {
   const list = resource.data ?? undefined
   const rows = list?.items ?? []
   const nowMs = list ? Date.parse(list.generatedAt) : 0
-  const lastPage = list && list.page.number === query.page ? list.page.pages : null
-  const pastTheEnd = lastPage !== null && query.page > lastPage && list?.page.total !== 0
-  useEffect(() => {
-    if (pastTheEnd && lastPage !== null) update({ page: lastPage })
-  }, [pastTheEnd, lastPage, update])
+  useLastPage(list?.page, query.page, update)
 
   const forbidden = resource.error instanceof ApiError && resource.error.status === 403
   if (!may || forbidden) {
@@ -302,16 +297,11 @@ export default function EmailLogPage() {
               hint="An email is queued when an incident opens or recovers and an account asks for it."
             />
           ) : (
-            <EmptyState
+            <NoMatches
               title="No email matches"
-              hint={
-                <>
-                  Nothing matches the search and filters.{' '}
-                  <Button size="sm" onClick={clear} className="ml-1">
-                    Clear filters
-                  </Button>
-                </>
-              }
+              hint="Nothing matches the search and filters."
+              onClear={clear}
+              label="Clear filters"
             />
           )
         }
@@ -323,13 +313,7 @@ export default function EmailLogPage() {
                 ? `Kept for ${list.retentionDays} days. No address is recorded: the account’s page has its address. Test emails are not listed.`
                 : null}
             </span>
-            {list && list.page.pages > 1 ? (
-              <Pager
-                page={list.page}
-                shown={rows.length}
-                onPage={(number) => update({ page: number })}
-              />
-            ) : null}
+            <ListActions page={list?.page} shown={rows.length} update={update} />
           </>
         }
         flush

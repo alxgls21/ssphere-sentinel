@@ -1,3 +1,4 @@
+import { PreferenceActions } from './NotificationForm'
 import {
   SEVERITY_CHOICES,
   changedByText,
@@ -15,7 +16,7 @@ import { ShellContext } from '@/app/shell'
 import { useResource } from '@/hooks/useResource'
 import { describeWriteFailure, summaryOf, type FormFailure } from '@/lib/forms'
 import { Panel } from '@/ui/Panel'
-import { Button, Checkbox, RadioGroup } from '@/ui/controls'
+import { Checkbox, RadioGroup } from '@/ui/controls'
 import { Notice } from '@/ui/states'
 import { StatusTag } from '@/ui/status'
 
@@ -121,21 +122,14 @@ function Form({
           ))}
         </Notice>
       ) : null}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="primary" disabled={!dirty || saving} aria-busy={saving}>
-          {saving ? 'Saving…' : 'Save preferences'}
-        </Button>
-        <Button
-          variant="ghost"
-          disabled={!dirty || saving}
-          onClick={() => {
-            setDraft(kept)
-            setFailure(null)
-          }}
-        >
-          Discard changes
-        </Button>
-      </div>
+      <PreferenceActions
+        dirty={dirty}
+        saving={saving}
+        onDiscard={() => {
+          setDraft(kept)
+          setFailure(null)
+        }}
+      />
     </form>
   )
 }

@@ -1,4 +1,6 @@
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useRowOpen } from '@/hooks/useRowOpen'
+import { useLastPage, useListQuery } from '@/hooks/useListQuery'
+import { useContext, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
@@ -8,7 +10,6 @@ import { ShellContext } from '@/app/shell'
 import { usePrefs } from '@/app/prefs'
 import { useViewTo } from '@/app/viewSearch'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
-import { useListQuery } from '@/hooks/useListQuery'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useResource } from '@/hooks/useResource'
 import { createDraftEditor, useSaveForm } from '@/hooks/useSaveForm'
@@ -16,7 +17,7 @@ import { cn } from '@/lib/cn'
 import { formatInteger } from '@/lib/format'
 import { FormNotice } from '@/ui/FormNotice'
 import { Button, FieldInput, FieldSelect, SearchField, Select } from '@/ui/controls'
-import { ListSkeleton, Pager } from '@/ui/ListParts'
+import { ListSkeleton, ListActions, NoMatches } from '@/ui/ListParts'
 import { Panel } from '@/ui/Panel'
 import { createSortHead } from '@/ui/SortHead'
 import { EmptyState } from '@/ui/states'
@@ -32,7 +33,7 @@ import {
   SEARCH_SETTLE_MS,
   type Flash,
 } from './AdminParts'
-import { useArrivalState, useRowOpen } from './adminHooks'
+import { useArrivalState } from './adminHooks'
 import { customerChoices } from './adminModel'
 import {
   DOMAIN_FIELDS,
@@ -268,11 +269,7 @@ export default function DomainsPage() {
   const list = resource.data ?? undefined
   const rows = list?.items ?? []
   const nowMs = list ? Date.parse(list.generatedAt) : 0
-  const lastPage = list && list.page.number === query.page ? list.page.pages : null
-  const pastTheEnd = lastPage !== null && query.page > lastPage && list?.page.total !== 0
-  useEffect(() => {
-    if (pastTheEnd && lastPage !== null) update({ page: lastPage })
-  }, [pastTheEnd, lastPage, update])
+  useLastPage(list?.page, query.page, update)
 
   const forbidden = resource.error instanceof ApiError && resource.error.status === 403
   if (!may || forbidden) {
@@ -341,20 +338,11 @@ export default function DomainsPage() {
               hint="A domain is monitored once it is added and its record is found in its DNS."
             />
           ) : (
-            <EmptyState
+            <NoMatches
               title="No domain matches"
-              hint={
-                <>
-                  Nothing matches the search or the state.{' '}
-                  <Button
-                    size="sm"
-                    onClick={() => update({ q: '', status: 'all' })}
-                    className="ml-1"
-                  >
-                    Clear filters
-                  </Button>
-                </>
-              }
+              hint="Nothing matches the search or the state."
+              onClear={() => update({ q: '', status: 'all' })}
+              label="Clear filters"
             />
           )
         }
@@ -365,13 +353,7 @@ export default function DomainsPage() {
               A domain is added and verified here, and never changed. An administrator may delete
               one.
             </span>
-            {list && list.page.pages > 1 ? (
-              <Pager
-                page={list.page}
-                shown={rows.length}
-                onPage={(number) => update({ page: number })}
-              />
-            ) : null}
+            <ListActions page={list?.page} shown={rows.length} update={update} />
           </>
         }
         flush

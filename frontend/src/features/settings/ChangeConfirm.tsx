@@ -1,7 +1,5 @@
-import { useEffect, useId, useRef } from 'react'
+import { ConfirmNotice } from '@/ui/ConfirmNotice'
 import type { ChangePreview } from '@/lib/ruleChanges'
-import { Button } from '@/ui/controls'
-import { Notice } from '@/ui/states'
 
 interface ChangeConfirmProps {
   /** What the change would end, from the API's contract. */
@@ -28,48 +26,25 @@ export function ChangeConfirm({
   onConfirm,
   onCancel,
 }: ChangeConfirmProps) {
-  const titleId = useId()
-  const cancel = useRef<HTMLButtonElement>(null)
-  useEffect(() => cancel.current?.focus(), [])
   return (
-    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape cancels, from wherever the focus is inside
-    <div
-      role="alertdialog"
-      aria-labelledby={titleId}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.stopPropagation()
-          onCancel()
-        }
-      }}
+    <ConfirmNotice
+      status="warning"
+      word="ENDS INCIDENTS"
+      title={<>This change to “{rule}” ends open incidents.</>}
+      confirmLabel={busy ? 'Saving…' : confirmLabel}
+      busy={busy}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
     >
-      <Notice
-        status="warning"
-        word="ENDS INCIDENTS"
-        actions={
-          <>
-            <Button ref={cancel} onClick={onCancel} disabled={busy}>
-              Cancel
-            </Button>
-            <Button variant="primary" onClick={onConfirm} disabled={busy} aria-busy={busy}>
-              {busy ? 'Saving…' : confirmLabel}
-            </Button>
-          </>
-        }
-      >
-        <p id={titleId} className="type-body-strong">
-          This change to “{rule}” ends open incidents.
-        </p>
-        <ul className="type-body flex flex-col gap-1 pt-1">
-          {preview.notes.map((note) => (
-            <li key={note.closes}>{note.text}</li>
-          ))}
-        </ul>
-        <p className="type-body pt-1 text-fg-muted">
-          They end when the engine next runs, and are not reopened by this rule as it was. A closed
-          incident is not recovered: it stays in the history with the reason.
-        </p>
-      </Notice>
-    </div>
+      <ul className="type-body flex flex-col gap-1 pt-1">
+        {preview.notes.map((note) => (
+          <li key={note.closes}>{note.text}</li>
+        ))}
+      </ul>
+      <p className="type-body pt-1 text-fg-muted">
+        They end when the engine next runs, and are not reopened by this rule as it was. A closed
+        incident is not recovered: it stays in the history with the reason.
+      </p>
+    </ConfirmNotice>
   )
 }

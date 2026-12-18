@@ -36,6 +36,10 @@ LIBPQ_SETTINGS = ("PGPASSWORD", "PGPASSFILE", "PGOPTIONS", "PGUSER", "PGDATABASE
 INTEGER_MAXIMUM = 2147483647
 
 
+def overstate_session_count(data):
+    data["source"]["manifest"]["tables"]["django_session"]["rows"] += 1
+
+
 class LegacyCluster:
     """A cluster of its own that holds an installation as it was before the separate logins: the one superuser
     login, no roles, Sentinel migrated by it. One for all the tests of a class; each test has a database made
@@ -554,9 +558,7 @@ class DumpTests(RecoveryTestCase):
         self.assertOldUntouched(self.before)
 
     def test_a_record_that_says_otherwise_than_the_dump_is_found(self):
-        def claim(data):
-            data["source"]["manifest"]["tables"]["django_session"]["rows"] += 1
-        self.forge(self.bundle, change=claim)
+        self.forge(self.bundle, change=overstate_session_count)
         error, work = self.assertRejected(self.target, self.bundle, "verify.data")
         self.assertIn(f"django_session has {self.sessions} rows, the old one {self.sessions + 1}", error.detail)
         self.assertNotActivated(self.target, work)
@@ -1393,10 +1395,7 @@ sys.exit(result.returncode)
         bundle, work = self.directory() / "bundle", self.directory() / "work"
         self.assertEqual(self.command(["export", "--bundle", str(bundle), "--compose-dir", str(old)], environment).returncode, 0)
 
-        def claim(data):
-            data["source"]["manifest"]["tables"]["django_session"]["rows"] += 1
-
-        self.forge(bundle, change=claim)
+        self.forge(bundle, change=overstate_session_count)
         rejected = self.command(["import", "--bundle", str(bundle), "--work", str(work), "--compose-dir", str(new)], environment)
         self.assertEqual(rejected.returncode, 1)
         self.assertIn("REJECTED: verify.data", rejected.stderr)

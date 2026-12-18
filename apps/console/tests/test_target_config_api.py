@@ -17,7 +17,7 @@ from django.utils import timezone
 from agent.network_config import load_network_targets
 from apps.agents.services import create_agent
 from apps.console.models import AuditEntry
-from apps.console.tests.helpers import API, grant, make_admin, make_editor, make_server, make_user, send, signed_in_client
+from apps.console.tests.helpers import audit_entries, API, grant, make_admin, make_editor, make_server, make_user, send, signed_in_client
 from apps.inventory.models import Customer, Site
 from apps.network.models import NetworkMeasurement, NetworkTarget
 
@@ -50,10 +50,6 @@ class TargetConfigTestCase(TestCase):
             id=uuid.uuid4(), target=target, agent=self.agent, measured_at=self.now - timedelta(seconds=ago),
             received_at=self.now, success=True, latency_ms=12.5, packet_loss_percentage=0.0, probe_count=4, successful_probes=4,
         )
-
-    def audit(self, action):
-        return list(AuditEntry.objects.filter(action=action).order_by("pk"))
-
 
 class PermissionTests(TargetConfigTestCase):
     def setUp(self):
@@ -153,7 +149,7 @@ class CreateTests(TargetConfigTestCase):
         self.assertEqual((target.expected_sla_percentage, target.customer_name, target.assigned_agent_id), (Decimal("99.50"), "Acme (contract 7)", self.agent.pk))
         read = self.client_.get(f"{TARGETS}{target.pk}/").json()
         self.assertEqual((body["item"], body["agentEntry"]), (read["item"], read["agentEntry"]))
-        [created] = self.audit("target_created")
+        [created] = audit_entries("target_created")
         self.assertEqual((created.actor_id, created.actor_name, created.target_type, created.target_id, created.target_name), (self.editor.pk, "editor", "target", str(target.pk), "edge-tcp"))
         self.assertEqual(created.changes["address"], {"before": None, "after": "edge.example.net"})
         self.assertEqual(created.changes["agentId"], {"before": None, "after": str(self.agent.pk)})
@@ -284,7 +280,7 @@ class ChangeTests(TargetConfigTestCase):
         self.assertEqual((item["target"]["agentAssigned"], item["siteName"], item["customerName"], item["reason"]), (False, "Plant", "Globex", "no_agent"))
         self.assertEqual((item["target"]["expectedSlaPercent"], item["target"]["customerLabel"]), (99.0, "Acme"))
         self.assertEqual(response.json()["agentEntry"]["monitoring_interval_seconds"], 120)
-        [changed] = self.audit("target_changed")
+        [changed] = audit_entries("target_changed")
         self.assertEqual(changed.changes, {
             "agentId": {"before": str(self.agent.pk), "after": None},
             "expectedSlaPercent": {"before": "99.90", "after": "99.00"},
@@ -295,7 +291,7 @@ class ChangeTests(TargetConfigTestCase):
         self.assertEqual((changed.target_id, changed.target_name), (str(target.pk), "gateway"))
         # Nothing to change: the detail as it is, and nothing recorded.
         self.assertEqual(send(self.client_, "patch", f"{TARGETS}{target.pk}/", {"name": "gateway", "agentId": None}).status_code, 200)
-        self.assertEqual(len(self.audit("target_changed")), 1)
+        self.assertEqual(len(audit_entries("target_changed")), 1)
         self.assertEqual(send(self.client_, "patch", f"{TARGETS}{target.pk}/", {}).status_code, 200)
 
     def test_enabling_and_disabling_are_recorded_as_such(self):
@@ -305,15 +301,15 @@ class ChangeTests(TargetConfigTestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual((response.json()["item"]["health"], response.json()["item"]["reason"]), ("idle", "disabled"))
         self.assertFalse(NetworkTarget.objects.get(pk=target.pk).enabled)
-        [disabled] = self.audit("target_disabled")
+        [disabled] = audit_entries("target_disabled")
         self.assertEqual(disabled.changes, {"enabled": {"before": True, "after": False}})
-        self.assertEqual(self.audit("target_changed"), [])
+        self.assertEqual(audit_entries("target_changed"), [])
         self.assertIn(f"Network target changed (target={target.pk}", "\n".join(logs.output))
         # Switched on and renamed at once: the switch is its own entry, the rest another.
         self.assertEqual(send(self.client_, "patch", f"{TARGETS}{target.pk}/", {"enabled": True, "name": "gw-2"}).status_code, 200)
-        [enabled] = self.audit("target_enabled")
+        [enabled] = audit_entries("target_enabled")
         self.assertEqual(enabled.changes, {"enabled": {"before": False, "after": True}})
-        [changed] = self.audit("target_changed")
+        [changed] = audit_entries("target_changed")
         self.assertEqual(changed.changes, {"name": {"before": "edge-gw", "after": "gw-2"}})
 
     def test_a_tcp_target_needs_its_port_and_an_icmp_target_none(self):
@@ -327,7 +323,7 @@ class ChangeTests(TargetConfigTestCase):
         target.refresh_from_db()
         self.assertEqual((target.protocol, target.port), ("icmp", None))
         # A refused change leaves no trace.
-        self.assertEqual(len(self.audit("target_changed")), 2)
+        self.assertEqual(len(audit_entries("target_changed")), 2)
 
     def test_the_agent_must_be_one_of_a_server_the_account_sees(self):
         target = self.target(assigned_agent=None)
@@ -380,7 +376,7 @@ class DeleteTests(TargetConfigTestCase):
         self.assertFalse(NetworkTarget.objects.filter(pk=target.pk).exists())
         self.assertEqual(NetworkMeasurement.objects.filter(target_id=target.pk).count(), 0)
         self.assertEqual(NetworkMeasurement.objects.filter(target=kept).count(), 1)
-        [deleted] = self.audit("target_deleted")
+        [deleted] = audit_entries("target_deleted")
         self.assertEqual((deleted.target_id, deleted.target_name), (str(target.pk), "edge-gw"))
         self.assertEqual(deleted.changes["name"], {"before": "edge-gw", "after": None})
         self.assertEqual(deleted.changes["agentId"], {"before": str(self.agent.pk), "after": None})

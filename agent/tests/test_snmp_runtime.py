@@ -11,6 +11,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+from agent.tests.runtime_helpers import capture_signal, record_posts
 from agent.cli import main
 from agent.http_client import HttpResponse
 from agent.measurement_queue import MeasurementQueue
@@ -240,16 +241,12 @@ class CliSnmpTests(SnmpEnvironmentTestCase):
         self.fetcher = RepeatingFetcher()
 
     def run_cli(self, argv, post_fn, env=None):
-        def recording(url, *, headers=None, payload=None, timeout=10.0):
-            self.posts.append(payload)
-            return post_fn(url, headers=headers, payload=payload, timeout=timeout)
-
         environ = env or self.environment()
         stdout, stderr = io.StringIO(), io.StringIO()
         with (
             patch.dict("os.environ", environ, clear=False),
             patch("agent.config.os.environ", environ),
-            patch("agent.heartbeat.post_json", side_effect=recording),
+            patch("agent.heartbeat.post_json", side_effect=record_posts(self.posts, post_fn)),
             patch("agent.heartbeat.collect_telemetry", return_value={"version": 1}),
             patch("agent.heartbeat.collect_docker", return_value={"version": 1}),
             patch("agent.snmp_runtime.check_snmp_available"),
@@ -344,10 +341,6 @@ class CliSnmpTests(SnmpEnvironmentTestCase):
     def test_run_polls_in_the_background_delivers_and_shuts_down_gracefully(self):
         installed = {}
 
-        def fake_signal(sig, handler):
-            installed[sig] = handler
-            return signal.SIG_DFL
-
         def post(url, *, headers=None, payload=None, timeout=10.0):
             if len(self.posts) >= 3:
                 installed[signal.SIGTERM](signal.SIGTERM, None)
@@ -357,7 +350,7 @@ class CliSnmpTests(SnmpEnvironmentTestCase):
 
         self.write_devices([self.device(poll_interval_seconds=30)])
         env = self.environment(SENTINEL_HEARTBEAT_INTERVAL="1")
-        with patch("agent.runner.signal.signal", side_effect=fake_signal):
+        with patch("agent.runner.signal.signal", side_effect=capture_signal(installed)):
             started = time.monotonic()
             code, _out, err = self.run_cli(["run"], post, env=env)
             elapsed = time.monotonic() - started

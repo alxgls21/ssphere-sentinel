@@ -1,3 +1,4 @@
+import { CONSOLE_API_KEYS } from '@/test/consoleApi'
 import { fleetSummary as strip } from '@/test/queries'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -114,89 +115,7 @@ describe('OverviewPage', () => {
 
   it('reads only what the console API serves: no request for alerts, events or network series', async () => {
     const api = createMockApi({ delayMs: 0, now: () => NOW })
-    expect(Object.keys(api).sort()).toEqual(
-      [
-        'acknowledgeIncident',
-        'getEngineStatus',
-        'getEntityIndex',
-        'getFleetLoad',
-        'getHealthBreakdown',
-        'getOverviewSummary',
-        'getScopeOptions',
-        'getServer',
-        'getIncident',
-        'getIncidentOverview',
-        'getInterfaceSeries',
-        'getServerSeries',
-        'getDevice',
-        'getDeviceSeries',
-        'getTarget',
-        'getTargetSeries',
-        'getTopology',
-        'listAttention',
-        'listContainers',
-        'listDevices',
-        'listIncidents',
-        'listTargets',
-        'listServers',
-        'listServerSeries',
-        'listDomains',
-        'deleteAlertRule',
-        'deleteDomain',
-        'listDeliveries',
-        'getDomain',
-        'createDomain',
-        'verifyDomain',
-        'getDomainVerification',
-        'listTargetSeries',
-        'createAlertRule',
-        'getAlertRule',
-        'getAlertRuleOptions',
-        'getNotificationSettings',
-        'getUserNotifications',
-        'saveUserNotifications',
-        'getSystemStatus',
-        'getTestEmail',
-        'listAlertRules',
-        'requestTestEmail',
-        'saveNotificationPreferences',
-        'updateAlertRule',
-        'createServer',
-        'updateServer',
-        'deleteServer',
-        'createAgent',
-        'rotateAgentToken',
-        'setAgentEnabled',
-        'listAgents',
-        'createTarget',
-        'updateTarget',
-        'deleteTarget',
-        'listCustomers',
-        'getCustomer',
-        'createCustomer',
-        'updateCustomer',
-        'deleteCustomer',
-        'listSites',
-        'getSite',
-        'createSite',
-        'updateSite',
-        'deleteSite',
-        'listInventoryDevices',
-        'getInventoryDevice',
-        'createInventoryDevice',
-        'updateInventoryDevice',
-        'deleteInventoryDevice',
-        'listUsers',
-        'getUser',
-        'createUser',
-        'updateUser',
-        'resetUserPassword',
-        'unlockUser',
-        'changeOwnPassword',
-        'listAuditLog',
-        'source',
-      ].sort(),
-    )
+    expect(Object.keys(api).sort()).toEqual(CONSOLE_API_KEYS)
     setup(true, api)
     await loaded()
   })
@@ -239,10 +158,9 @@ describe('OverviewPage', () => {
   })
 })
 
-describe('OverviewPage over the console API, with SNMP devices', () => {
-  const generatedAt = new Date(Date.parse('2026-10-17T10:00:00Z')).toISOString()
+function quietLists(generatedAt: string) {
   const page = { number: 1, size: OVERVIEW_PAGE_SIZE, total: 0, pages: 1 }
-  const quiet = <T extends ServerList | ContainerList | TargetList>(healthy: number) =>
+  const quiet = <T extends ServerList | ContainerList | TargetList | DeviceList>(healthy: number) =>
     ({
       generatedAt,
       items: [],
@@ -250,6 +168,13 @@ describe('OverviewPage over the console API, with SNMP devices', () => {
       counts: { ...emptyCounts(), healthy },
       scopeTotal: healthy,
     }) as unknown as T
+
+  return { page, quiet }
+}
+
+describe('OverviewPage over the console API, with SNMP devices', () => {
+  const generatedAt = new Date(Date.parse('2026-10-17T10:00:00Z')).toISOString()
+  const { page, quiet } = quietLists(generatedAt)
 
   const down = deviceItem({
     id: 'dev-down',
@@ -387,15 +312,7 @@ describe('OverviewPage over the console API, with SNMP devices', () => {
 
 describe('OverviewPage over the console API, with incidents', () => {
   const generatedAt = new Date(Date.parse('2026-10-18T10:00:00Z')).toISOString()
-  const page = { number: 1, size: OVERVIEW_PAGE_SIZE, total: 0, pages: 1 }
-  const quiet = <T extends ServerList | ContainerList | TargetList | DeviceList>(healthy: number) =>
-    ({
-      generatedAt,
-      items: [],
-      page,
-      counts: { ...emptyCounts(), healthy },
-      scopeTotal: healthy,
-    }) as unknown as T
+  const { quiet } = quietLists(generatedAt)
 
   const critical = incident({ id: 'inc-c', label: 'pir-core', severity: 'critical' })
   const acked = incident({

@@ -1,9 +1,10 @@
+import { useRowOpen } from '@/hooks/useRowOpen'
 import { Reading } from '@/ui/Reading'
 import { createSortHead } from '@/ui/SortHead'
 /* oxlint-disable jsx-a11y/no-noninteractive-tabindex --
    A value that is not a current reading, and the status word, carry their reason in a tooltip. They
    take a tab stop so a keyboard user can open it, and name the same sentence for a screen reader. */
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import type { DeviceListItem } from '@/api/types'
 import { useViewTo } from '@/app/viewSearch'
 import { cn } from '@/lib/cn'
@@ -16,8 +17,8 @@ import {
   polledAgo,
   snmpText,
 } from '@/lib/devices'
-import { EMPTY, formatClock, type Timezone } from '@/lib/format'
-import { PlaceName } from '@/ui/PlaceName'
+import { formatClock, type Timezone } from '@/lib/format'
+import { TablePlace } from '@/ui/PlaceName'
 import { Tooltip } from '@/ui/controls'
 import { STATUS_EDGE, StatusTag } from '@/ui/status'
 import {
@@ -53,7 +54,7 @@ interface SnmpTableProps {
  */
 export function SnmpTable({ rows, query, onSort, nowMs, tz }: SnmpTableProps) {
   const viewTo = useViewTo()
-  const navigate = useNavigate()
+  const open = useRowOpen()
   const location = useLocation()
 
   return (
@@ -99,13 +100,7 @@ export function SnmpTable({ rows, query, onSort, nowMs, tz }: SnmpTableProps) {
               <tr
                 key={device.id}
                 className="relative h-(--row-h) cursor-pointer transition-colors duration-(--dur-fast) hover:bg-hover"
-                onClick={(event) => {
-                  // A link, button or tooltip trigger inside the row handles its own click.
-                  const inner = (event.target as HTMLElement).closest('a,button,[tabindex]')
-                  if (inner && inner !== event.currentTarget && event.currentTarget.contains(inner))
-                    return
-                  void navigate(to, { state: { list: location.search } })
-                }}
+                onClick={open(to)}
               >
                 {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- the status word inside is the text */}
                 <td className={cn(CELL, 'relative pr-2 pl-4')}>
@@ -144,17 +139,7 @@ export function SnmpTable({ rows, query, onSort, nowMs, tz }: SnmpTableProps) {
                   {device.address}
                 </td>
                 <td className={cn(CELL, 'hidden max-w-56 px-3 @5xl:table-cell')}>
-                  {item.siteName && item.customerName ? (
-                    <PlaceName
-                      customer={item.customerName}
-                      site={item.siteName}
-                      className="type-body text-fg-muted"
-                    />
-                  ) : (
-                    <span aria-hidden="true" className="type-data text-fg-faint">
-                      {EMPTY}
-                    </span>
-                  )}
+                  <TablePlace item={item} />
                 </td>
                 <td className={cn(CELL, 'type-data hidden px-3 text-fg-muted @4xl:table-cell')}>
                   {snmpText(item)}

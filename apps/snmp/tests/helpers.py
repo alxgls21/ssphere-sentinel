@@ -123,6 +123,10 @@ def report(polls):
     return {"version": 1, "polls": polls}
 
 
+def validate_polls(agent, *polls):
+    return validate_snmp_payload(report(list(polls)), agent=agent)
+
+
 def ingest(agent, polls, **kwargs):
     """Validate and store ``polls`` like the heartbeat view does."""
     validated = validate_snmp_payload(report(polls), agent=agent)

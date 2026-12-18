@@ -13,18 +13,13 @@ from django.utils import timezone
 from apps.agents.models import Agent
 from apps.agents.services import create_agent
 from apps.console.models import AuditEntry
-from apps.console.tests.helpers import API, grant, make_admin, make_container, make_editor, make_server, make_user, send, signed_in_client
+from apps.console.tests.helpers import audit_entries, heartbeat, API, grant, make_admin, make_container, make_editor, make_server, make_user, send, signed_in_client
 from apps.infrastructure.models import DockerContainer, Server, ServerTelemetry, ServerTelemetrySample
 from apps.inventory.models import Customer, Device, Site
 from apps.network.models import NetworkMeasurement, NetworkTarget
 
 SERVERS = API + "servers/"
-HEARTBEAT = "/api/v1/agent/heartbeat/"
 DELETED_KEYS = {"id", "name", "agent", "telemetrySamples", "containers", "measurementsKept", "targetsUnassigned", "devicesUnassigned"}
-
-
-def heartbeat(token: str) -> int:
-    return Client().post(HEARTBEAT, data="{}", content_type="application/json", HTTP_AUTHORIZATION=f"Bearer {token}").status_code
 
 
 class ServerConfigTestCase(TestCase):
@@ -37,9 +32,6 @@ class ServerConfigTestCase(TestCase):
         self.server = make_server("web-1", site=self.hq, now=self.now, operating_system="Debian 12", ip_address="10.0.0.5", description="front")
         self.editor = make_editor()
         self.client_ = signed_in_client(self.editor)
-
-    def audit(self, action):
-        return list(AuditEntry.objects.filter(action=action).order_by("pk"))
 
     def path(self, server=None):
         return f"{SERVERS}{(server or self.server).pk}/"
@@ -124,7 +116,7 @@ class ChangeTests(ServerConfigTestCase):
         self.assertEqual(set(body), {"generatedAt", "item", "agent", "containers"})
         self.assertEqual((body["item"]["server"]["name"], body["item"]["customerName"], body["item"]["siteName"]), ("web-01", "Globex", "Plant"))
         self.assertEqual(body, self.client_.get(self.path()).json() | {"generatedAt": body["generatedAt"]})
-        [changed] = self.audit("server_changed")
+        [changed] = audit_entries("server_changed")
         self.assertEqual((changed.actor_id, changed.target_type, changed.target_id, changed.target_name), (self.editor.pk, "server", str(server.pk), "web-01"))
         self.assertEqual(changed.changes, {
             "hostname": {"before": "web-1.internal", "after": "web-01.example.net"},
@@ -136,7 +128,7 @@ class ChangeTests(ServerConfigTestCase):
         # Nothing to change: the detail as it is, and nothing recorded.
         self.assertEqual(send(self.client_, "patch", self.path(), {"name": "web-01", "description": "front"}).status_code, 200)
         self.assertEqual(send(self.client_, "patch", self.path(), {}).status_code, 200)
-        self.assertEqual(len(self.audit("server_changed")), 1)
+        self.assertEqual(len(audit_entries("server_changed")), 1)
 
     def test_a_blank_hostname_takes_the_name_and_nothings_are_explicit(self):
         response = send(self.client_, "patch", self.path(), {"hostname": "  ", "ipAddress": None, "siteId": None, "operatingSystem": "", "description": ""})
@@ -144,7 +136,7 @@ class ChangeTests(ServerConfigTestCase):
         server = Server.objects.get(pk=self.server.pk)
         self.assertEqual((server.hostname, server.ip_address, server.site_id, server.operating_system, server.description), ("web-1", None, None, "", ""))
         self.assertEqual(response.json()["item"].get("customerName"), None)
-        [changed] = self.audit("server_changed")
+        [changed] = audit_entries("server_changed")
         self.assertEqual(changed.changes["hostname"], {"before": "web-1.internal", "after": "web-1"})
         self.assertEqual(changed.changes["siteId"], {"before": str(self.hq.pk), "after": None})
         # Renamed with a blank hostname: the hostname follows the new name.
@@ -237,7 +229,7 @@ class DeleteTests(ServerConfigTestCase):
         self.assertIsNone(NetworkTarget.objects.get(pk=other_target.pk).assigned_agent_id)
         self.assertIsNone(Device.objects.get(pk=device.pk).assigned_agent_id)
         self.assertTrue(Server.objects.filter(pk=kept.pk).exists())
-        [deleted] = self.audit("server_deleted")
+        [deleted] = audit_entries("server_deleted")
         self.assertEqual((deleted.actor_id, deleted.target_type, deleted.target_id, deleted.target_name), (self.editor.pk, "server", str(self.server.pk), "web-1"))
         self.assertEqual(deleted.changes["name"], {"before": "web-1", "after": None})
         self.assertEqual(deleted.changes["agentDeleted"], {"before": None, "after": True})

@@ -6,7 +6,7 @@ import json
 import threading
 import time
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -18,7 +18,7 @@ from django.utils import timezone
 from unittest.mock import patch
 
 from apps.console.http import CONSOLE_SESSION_KEY
-from apps.console.models import CustomerAccess, SiteAccess
+from apps.console.models import AuditEntry, CustomerAccess, SiteAccess
 from apps.infrastructure.models import DockerContainer, DockerHostState, Server, ServerTelemetry
 from apps.inventory.models import Customer, Device, Site
 
@@ -86,6 +86,31 @@ def send(client: Client, method: str, path: str, body=None, **extra):
 
 def post(client: Client, path: str, body=None, **extra):
     return send(client, "post", path, body, **extra)
+
+
+def patch_json(client: Client, path: str, body, **extra):
+    return client.patch(path, json.dumps(body), content_type="application/json", **extra)
+
+
+def heartbeat(token: str) -> int:
+    return Client().post("/api/v1/agent/heartbeat/", data="{}", content_type="application/json", HTTP_AUTHORIZATION=f"Bearer {token}").status_code
+
+
+def audit_entries(action):
+    return list(AuditEntry.objects.filter(action=action).order_by("pk"))
+
+
+def iso(value: datetime) -> str:
+    return value.astimezone(dt_timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def bucket(body, from_end, key):
+    return body[key][len(body[key]) - from_end]
+
+
+def health_status(detail):
+    item = detail["item"]
+    return item["health"], item["reason"], item["stale"]
 
 
 def run_at_once(count, action):

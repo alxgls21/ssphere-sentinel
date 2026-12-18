@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useLastPage, useListQuery } from '@/hooks/useListQuery'
 import { useApi } from '@/api/context'
 import type {
   IncidentKindFilter,
@@ -16,7 +16,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { formatInteger } from '@/lib/format'
 import { Button, Chip, SearchField, Select, type SelectOption } from '@/ui/controls'
 import { EngineStatusBanner } from '@/ui/incidents'
-import { ListSkeleton, Pager } from '@/ui/ListParts'
+import { ListSkeleton, ListActions, NoMatches } from '@/ui/ListParts'
 import { Panel } from '@/ui/Panel'
 import { EmptyState } from '@/ui/states'
 import { StatusGlyph } from '@/ui/status'
@@ -38,8 +38,9 @@ import {
   filterCount,
   isDefaultView,
   requestOf,
+  parseQuery,
+  writeQuery,
 } from './alertsModel'
-import { useAlertsQuery } from './useAlertsQuery'
 
 const SORT_OPTIONS: readonly SelectOption<IncidentSortKey>[] = SORT_KEYS.map((key) => ({
   value: key,
@@ -68,7 +69,7 @@ export default function AlertsPage() {
   const { pollMs } = useLive()
   const { tz } = usePrefs()
   const [scope] = useScope()
-  const [query, update] = useAlertsQuery()
+  const [query, update] = useListQuery(parseQuery, writeQuery)
   const alerts = useAlerts()
   const wide = useMediaQuery('(min-width: 48rem)')
 
@@ -94,11 +95,7 @@ export default function AlertsPage() {
   })
 
   // A page past the last (matches went away while the list was open, or a stale link): go to the last one.
-  const lastPage = list && list.page.number === query.page ? list.page.pages : null
-  const pastTheEnd = lastPage !== null && query.page > lastPage && list?.page.total !== 0
-  useEffect(() => {
-    if (pastTheEnd && lastPage !== null) update({ page: lastPage })
-  }, [pastTheEnd, lastPage, update])
+  useLastPage(list?.page, query.page, update)
 
   const matching = list?.page.total ?? 0
   const nothingThere = resource.status === 'success' && list !== undefined && list.scopeTotal === 0
@@ -219,16 +216,11 @@ export default function AlertsPage() {
               }
             />
           ) : (
-            <EmptyState
+            <NoMatches
               title="No incident matches"
-              hint={
-                <>
-                  Nothing in this scope matches the search and filters.{' '}
-                  <Button size="sm" onClick={clear} className="ml-1">
-                    Clear filters
-                  </Button>
-                </>
-              }
+              hint="Nothing in this scope matches the search and filters."
+              onClear={clear}
+              label="Clear filters"
             />
           )
         }
@@ -236,23 +228,12 @@ export default function AlertsPage() {
         footer={
           <>
             <span className="truncate">An acknowledged incident is still open.</span>
-            {isDefaultView(query) ? null : (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={clear}
-                className={list && list.page.pages > 1 ? undefined : 'ml-auto'}
-              >
-                Clear filters
-              </Button>
-            )}
-            {list && list.page.pages > 1 ? (
-              <Pager
-                page={list.page}
-                shown={rows.length}
-                onPage={(number) => update({ page: number })}
-              />
-            ) : null}
+            <ListActions
+              page={list?.page}
+              shown={rows.length}
+              update={update}
+              clear={isDefaultView(query) ? undefined : clear}
+            />
           </>
         }
         flush

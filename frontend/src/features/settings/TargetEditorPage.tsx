@@ -147,7 +147,7 @@ function Editor({ config, scope, agents, onSaved, onCreated }: EditorProps) {
           label="Site"
           value={draft.siteId}
           onChange={(siteId) => edit({ siteId })}
-          options={siteChoices(scope, 'No site (seen by accounts with every customer only)')}
+          options={siteChoices(scope)}
           error={form.errors.siteId}
           disabled={locked}
           hint="Decides who sees the target: the accounts granted the site or its customer."

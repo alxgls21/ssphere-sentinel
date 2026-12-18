@@ -150,16 +150,19 @@ describe('ContainersTile', () => {
   })
 })
 
-const withTargets = (targets: { total: number; counts: ReturnType<typeof counts> }) => {
+const withDomain = (
+  domain: 'targets' | 'devices',
+  data: { total: number; counts: ReturnType<typeof counts> },
+) => {
   const summary = makeSummary()
-  summary.targets = targets
+  summary[domain] = data
   return makeResource({ data: summary })
 }
 
 describe('TargetsTile', () => {
   it('counts the targets the console API counts: the ok ones of the total, problems worst first', () => {
     renderHero(<TargetsTile />, {
-      summary: withTargets({
+      summary: withDomain('targets', {
         total: 40,
         counts: counts({ healthy: 33, warning: 2, critical: 1, unknown: 4 }),
       }),
@@ -179,7 +182,10 @@ describe('TargetsTile', () => {
 
   it('names the idle (disabled) ones in the spoken name and the bar, but not among the problems', () => {
     renderHero(<TargetsTile />, {
-      summary: withTargets({ total: 12, counts: counts({ healthy: 9, critical: 1, idle: 2 }) }),
+      summary: withDomain('targets', {
+        total: 12,
+        counts: counts({ healthy: 9, critical: 1, idle: 2 }),
+      }),
     })
     const link = screen.getByRole('link', {
       name: 'Net targets: 9 of 12 ok, 1 critical, 2 idle, mock data',
@@ -190,7 +196,7 @@ describe('TargetsTile', () => {
 
   it('says none are monitored, and is not a placeholder, when the API counts none', () => {
     const { container } = renderHero(<TargetsTile />, {
-      summary: withTargets({ total: 0, counts: counts() }),
+      summary: withDomain('targets', { total: 0, counts: counts() }),
     })
     const link = screen.getByRole('link', { name: 'Net targets: 0 of 0 ok, mock data' })
     expect(link).toHaveTextContent('none monitored')
@@ -222,16 +228,10 @@ describe('TargetsTile', () => {
   })
 })
 
-const withDevices = (devices: { total: number; counts: ReturnType<typeof counts> }) => {
-  const summary = makeSummary()
-  summary.devices = devices
-  return makeResource({ data: summary })
-}
-
 describe('DevicesTile', () => {
   it('counts the SNMP devices the console API counts: the ok ones of the total, problems worst first', () => {
     renderHero(<DevicesTile />, {
-      summary: withDevices({
+      summary: withDomain('devices', {
         total: 120,
         counts: counts({ healthy: 100, critical: 3, unknown: 9, idle: 8 }),
       }),
@@ -250,7 +250,10 @@ describe('DevicesTile', () => {
 
   it('takes its total from the API’s scope total, whatever the rows hold', () => {
     renderHero(<DevicesTile />, {
-      summary: withDevices({ total: 4200, counts: counts({ healthy: 4000, critical: 200 }) }),
+      summary: withDomain('devices', {
+        total: 4200,
+        counts: counts({ healthy: 4000, critical: 200 }),
+      }),
     })
     const link = screen.getByRole('link', { name: /^Devices: 4,?000 of 4,?200 ok/ })
     expect(within(link).getByText(/^\/4,?200 ok$/)).toBeInTheDocument()
@@ -258,7 +261,7 @@ describe('DevicesTile', () => {
 
   it('says none are monitored, and is not a placeholder, when the API counts none', () => {
     const { container } = renderHero(<DevicesTile />, {
-      summary: withDevices({ total: 0, counts: counts() }),
+      summary: withDomain('devices', { total: 0, counts: counts() }),
     })
     const link = screen.getByRole('link', { name: 'Devices: 0 of 0 ok, mock data' })
     expect(link).toHaveTextContent('none monitored')

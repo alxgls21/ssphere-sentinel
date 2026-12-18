@@ -239,6 +239,9 @@ class StandIns:
     def read_state(self) -> dict:
         return json.loads(self.state.read_text())
 
+    def removals(self) -> list[list[str]]:
+        return [call["args"] for call in self.recorded() if is_removal(call)]
+
     def recorded(self) -> list[dict]:
         if not self.calls.exists():
             return []
@@ -283,9 +286,6 @@ class ProjectScopedFunctionTests(unittest.TestCase):
     def scenario(self, **scenario) -> None:
         self.stand_ins.write_state({**host_state(), "scenario": scenario})
 
-    def removals(self) -> list[list[str]]:
-        return [call["args"] for call in self.stand_ins.recorded() if is_removal(call)]
-
     def test_lookups_only_find_the_rehearsal_project(self):
         result = self.call("migrate_containers")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -305,7 +305,7 @@ class ProjectScopedFunctionTests(unittest.TestCase):
         containers, volumes = self.stand_ins.remaining()
         self.assertEqual(containers_before - containers, {"rehearsal-migrate"})
         self.assertEqual(volumes, volumes_before)
-        self.assertEqual(self.removals(), [["container", "rm", "rehearsal-migrate"]])
+        self.assertEqual(self.stand_ins.removals(), [["container", "rm", "rehearsal-migrate"]])
 
     def test_another_projects_migrate_container_is_never_removed(self):
         # A project of its own with no migrate container: nothing is removed,
@@ -313,7 +313,7 @@ class ProjectScopedFunctionTests(unittest.TestCase):
         result = self.call("remove_exited_migrate", project="sentinel-upgrade-rehearsal-9999")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("expected one migrate container", result.stderr)
-        self.assertEqual(self.removals(), [])
+        self.assertEqual(self.stand_ins.removals(), [])
         self.assertIn("other-migrate", self.stand_ins.remaining()[0])
 
     def test_a_running_migrate_container_is_not_removed(self):
@@ -322,7 +322,7 @@ class ProjectScopedFunctionTests(unittest.TestCase):
         self.stand_ins.write_state(state)
         result = self.call("remove_exited_migrate")
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.removals(), [])
+        self.assertEqual(self.stand_ins.removals(), [])
 
     def test_a_failed_lookup_is_an_error_never_an_empty_answer(self):
         for lookup, setting in (
@@ -372,7 +372,7 @@ class ProjectScopedFunctionTests(unittest.TestCase):
         self.scenario(ps_status=17)
         result = self.call("remove_exited_migrate")
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.removals(), [])
+        self.assertEqual(self.stand_ins.removals(), [])
 
     def test_the_project_must_be_unused(self):
         self.scenario(ps_output="", volume_output="")
@@ -429,9 +429,6 @@ class FullScriptTests(unittest.TestCase):
     def deployed(self) -> bool:
         return bool(self.docker_calls("compose", "up"))
 
-    def removals(self) -> list[list[str]]:
-        return [call["args"] for call in self.stand_ins.recorded() if is_removal(call)]
-
     def checkouts(self) -> list[str]:
         return [call["args"][-1] for call in self.stand_ins.recorded() if call["tool"] == "git" and call["args"][:1] == ["checkout"]]
 
@@ -440,7 +437,7 @@ class FullScriptTests(unittest.TestCase):
         nothing of its own behind."""
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertFalse(self.deployed())
-        self.assertEqual(self.removals(), [])
+        self.assertEqual(self.stand_ins.removals(), [])
         self.assertEqual(self.docker_calls("compose", "logs"), [])
         self.assertEqual(self.checkouts(), [])  # the working tree is as it was
         self.assertFalse((self.workspace / ".env").exists())

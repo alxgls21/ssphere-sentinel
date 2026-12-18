@@ -1,4 +1,5 @@
-import { useContext, useEffect, useState } from 'react'
+import { useLastPage, useListQuery } from '@/hooks/useListQuery'
+import { useContext, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
@@ -23,7 +24,7 @@ import { formatInteger } from '@/lib/format'
 import { effectsSentence, previewChange, valuesOf, type ChangePreview } from '@/lib/ruleChanges'
 import { Button, Chip, SearchField, Select, type SelectOption } from '@/ui/controls'
 import { buttonStyle } from '@/ui/controls/buttonStyle'
-import { ListSkeleton, Pager } from '@/ui/ListParts'
+import { ListSkeleton, ListActions, NoMatches } from '@/ui/ListParts'
 import { Panel } from '@/ui/Panel'
 import { EmptyState, Notice } from '@/ui/states'
 import { ChangeConfirm } from './ChangeConfirm'
@@ -43,9 +44,10 @@ import {
   SORT_LABEL,
   isDefaultView,
   requestOf,
+  parseQuery,
+  writeQuery,
 } from './rulesModel'
 import { NEW_RULE_PATH } from './sections'
-import { useRulesQuery } from './useRulesQuery'
 
 const SORT_OPTIONS: readonly SelectOption<RuleSortKey>[] = SORT_KEYS.map((key) => ({
   value: key,
@@ -85,7 +87,7 @@ export default function AlertRulesPage() {
   const shell = useContext(ShellContext)
   const viewTo = useViewTo()
   const { capabilities } = useAuth()
-  const [query, update] = useRulesQuery()
+  const [query, update] = useListQuery(parseQuery, writeQuery)
   const wide = useMediaQuery('(min-width: 48rem)')
   const mayView = capabilities.viewAlertRules
   const mayEdit = capabilities.editAlertRules
@@ -117,11 +119,7 @@ export default function AlertRulesPage() {
   const rows = list?.items ?? []
   const nowMs = list ? Date.parse(list.generatedAt) : 0
 
-  const lastPage = list && list.page.number === query.page ? list.page.pages : null
-  const pastTheEnd = lastPage !== null && query.page > lastPage && list?.page.total !== 0
-  useEffect(() => {
-    if (pastTheEnd && lastPage !== null) update({ page: lastPage })
-  }, [pastTheEnd, lastPage, update])
+  useLastPage(list?.page, query.page, update)
 
   const send = async (rule: AlertRule, enabled: boolean) => {
     setConfirm(null)
@@ -316,16 +314,11 @@ export default function AlertRulesPage() {
               hint="None has been created, so no incident can open. A rule says what to watch and when to open an incident."
             />
           ) : (
-            <EmptyState
+            <NoMatches
               title="No rule matches"
-              hint={
-                <>
-                  Nothing matches the search and filters.{' '}
-                  <Button size="sm" onClick={clear} className="ml-1">
-                    Clear filters
-                  </Button>
-                </>
-              }
+              hint="Nothing matches the search and filters."
+              onClear={clear}
+              label="Clear filters"
             />
           )
         }
@@ -335,23 +328,12 @@ export default function AlertRulesPage() {
             <span className="truncate">
               A rule that opened an incident is disabled, not deleted: the incident keeps it.
             </span>
-            {isDefaultView(query) ? null : (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={clear}
-                className={list && list.page.pages > 1 ? undefined : 'ml-auto'}
-              >
-                Clear filters
-              </Button>
-            )}
-            {list && list.page.pages > 1 ? (
-              <Pager
-                page={list.page}
-                shown={rows.length}
-                onPage={(number) => update({ page: number })}
-              />
-            ) : null}
+            <ListActions
+              page={list?.page}
+              shown={rows.length}
+              update={update}
+              clear={isDefaultView(query) ? undefined : clear}
+            />
           </>
         }
         flush

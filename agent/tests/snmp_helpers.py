@@ -158,3 +158,7 @@ def ids():
     """Deterministic poll ids."""
     counter = iter(range(1, 10_000))
     return lambda: uuid.UUID(int=next(counter))
+
+
+def interfaces_by_index(poll):
+    return {entry["if_index"]: entry for entry in poll["interfaces"]}

@@ -1,3 +1,4 @@
+import { where } from '@/test/queries'
 import { RoutePath as Where } from '@/test/routes'
 import { stubViewport } from '@/test/viewport'
 import { act, screen, waitFor, within } from '@testing-library/react'
@@ -103,7 +104,6 @@ function setup(
   return { api, listAlertRules, getAlertRuleOptions, updateAlertRule }
 }
 
-const where = () => screen.getByTestId('where').textContent
 const table = () => screen.findByRole('table', { name: 'Alert rules' })
 const rowOf = (name: string) =>
   within(screen.getByRole('table', { name: 'Alert rules' }))

@@ -3,6 +3,7 @@ import unittest
 import urllib.error
 from unittest.mock import patch
 
+from agent.tests.queue_helpers import acknowledgement_body as body
 from agent.acknowledgement import SNMP, parse_acknowledgement
 from agent.config import Config
 from agent.heartbeat import build_heartbeat_payload, log_subsystem_status, send_heartbeat
@@ -14,10 +15,6 @@ from agent.snmp_payload import MAX_INTERFACES_PER_REPORT, MAX_POLLS_PER_REPORT
 from agent.tests.queue_helpers import Clock, measurement, poll
 
 A, B, C, D = (f"00000000-0000-0000-0000-00000000000{i}" for i in range(1, 5))
-
-
-def body(**fields):
-    return json.dumps({"status": "ok", **fields})
 
 
 class AcknowledgementTests(unittest.TestCase):

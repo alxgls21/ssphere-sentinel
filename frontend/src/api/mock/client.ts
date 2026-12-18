@@ -53,6 +53,14 @@ const BEHAVIORS: Record<MockScenario, Behavior> = {
 
 const abortError = () => new DOMException('The operation was aborted.', 'AbortError')
 
+const emptyInventory = (now: number, pageSize?: number) => ({
+  generatedAt: toIso(now),
+  items: [],
+  page: { number: 1, size: pageSize ?? 50, total: 0, pages: 1 },
+  counts: emptyCounts(),
+  scopeTotal: 0,
+})
+
 export function createMockApi(options: MockApiOptions = {}): SentinelApi {
   const behavior = BEHAVIORS[options.scenario ?? 'normal']
   const readClock = options.now ?? (() => Date.now())
@@ -167,13 +175,7 @@ export function createMockApi(options: MockApiOptions = {}): SentinelApi {
 
     // The sample fleet monitors no network targets: an empty inventory, and no target to open.
     listTargets: (request) =>
-      scoped('listTargets', request, (_estate, { now }) => ({
-        generatedAt: toIso(now),
-        items: [],
-        page: { number: 1, size: request?.pageSize ?? 50, total: 0, pages: 1 },
-        counts: emptyCounts(),
-        scopeTotal: 0,
-      })),
+      scoped('listTargets', request, (_estate, { now }) => emptyInventory(now, request?.pageSize)),
 
     getTarget: (id, request) =>
       respond('getTarget', request?.signal, () => {
@@ -187,13 +189,7 @@ export function createMockApi(options: MockApiOptions = {}): SentinelApi {
 
     // The sample fleet monitors no SNMP devices: an empty inventory, and no device to open.
     listDevices: (request) =>
-      scoped('listDevices', request, (_estate, { now }) => ({
-        generatedAt: toIso(now),
-        items: [],
-        page: { number: 1, size: request?.pageSize ?? 50, total: 0, pages: 1 },
-        counts: emptyCounts(),
-        scopeTotal: 0,
-      })),
+      scoped('listDevices', request, (_estate, { now }) => emptyInventory(now, request?.pageSize)),
 
     getDevice: (id, request) =>
       respond('getDevice', request?.signal, () => {

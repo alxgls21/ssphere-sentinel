@@ -1,3 +1,4 @@
+import type { Transport } from './transport'
 import type {
   ContainerListOptions,
   DeviceListOptions,
@@ -5,6 +6,7 @@ import type {
   ServerList,
   PageInfo,
   ServerListOptions,
+  RangeKey,
   StatusCounts,
   TargetListOptions,
 } from '../types'
@@ -65,4 +67,51 @@ export function parseStandardList<Item>(
     counts: parseCounts(row.counts),
     scopeTotal: whole(row.scopeTotal),
   }
+}
+
+/** The list endpoints with no extra filters share the same URL query. */
+export function listReader<Options extends ListOptions, Result>(
+  path: string,
+  parse: (raw: unknown) => Result,
+) {
+  return (transport: Transport) =>
+    async (options?: Options): Promise<Result> => {
+      const request: ListOptions = options === undefined ? {} : options
+      return parse(await transport.get(path, { signal: request.signal, query: listQuery(request) }))
+    }
+}
+
+export function listSeriesReader<Options extends ListOptions & { range: RangeKey }, Result>(
+  path: string,
+  parse: (raw: unknown) => Result,
+) {
+  return (transport: Transport) =>
+    async (options: Options): Promise<Result> =>
+      parse(
+        await transport.get(path, {
+          signal: options.signal,
+          query: { ...listQuery(options), range: options.range },
+        }),
+      )
+}
+
+export function detailReader<Result>(
+  path: (id: string) => string,
+  parse: (raw: unknown) => Result,
+) {
+  return (transport: Transport) =>
+    async (id: string, options: { signal?: AbortSignal } = {}) =>
+      parse(await transport.get(path(id), { signal: options.signal }))
+}
+
+export function seriesReader<Key extends string, Result>(
+  path: (id: string) => string,
+  key: Key,
+  parse: (raw: unknown) => Result,
+) {
+  return (transport: Transport) =>
+    async (options: Record<Key, string> & { range: RangeKey; signal?: AbortSignal }) => {
+      const { [key]: id, range, signal } = options
+      return parse(await transport.get(path(id) + 'series/', { signal, query: { range } }))
+    }
 }

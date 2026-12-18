@@ -1,16 +1,15 @@
-import { useEffect } from 'react'
+import { useLastPage, useListQuery } from '@/hooks/useListQuery'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
 import type { AuditEntry } from '@/api/types'
 import { useAuth } from '@/app/auth/auth'
 import { usePrefs } from '@/app/prefs'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
-import { useListQuery } from '@/hooks/useListQuery'
 import { useResource } from '@/hooks/useResource'
 import { cn } from '@/lib/cn'
 import { formatClock, formatInteger } from '@/lib/format'
-import { Button, SearchField, Select, type SelectOption } from '@/ui/controls'
-import { ListSkeleton, Pager } from '@/ui/ListParts'
+import { SearchField, Select, type SelectOption } from '@/ui/controls'
+import { ListSkeleton, ListActions, NoMatches } from '@/ui/ListParts'
 import { Panel } from '@/ui/Panel'
 import { EmptyState } from '@/ui/states'
 import { CELL, HEAD, NotPermitted, SEARCH_SETTLE_MS } from './AdminParts'
@@ -68,11 +67,7 @@ export default function AuditLogPage() {
   )
   const log = resource.data ?? undefined
   const rows = log?.items ?? []
-  const lastPage = log && log.page.number === query.page ? log.page.pages : null
-  const pastTheEnd = lastPage !== null && query.page > lastPage && log?.page.total !== 0
-  useEffect(() => {
-    if (pastTheEnd && lastPage !== null) update({ page: lastPage })
-  }, [pastTheEnd, lastPage, update])
+  useLastPage(log?.page, query.page, update)
 
   const forbidden = resource.error instanceof ApiError && resource.error.status === 403
   if (!may || forbidden) {
@@ -147,16 +142,11 @@ export default function AuditLogPage() {
               hint="Every administrative change made from the console is listed here."
             />
           ) : (
-            <EmptyState
+            <NoMatches
               title="No entry matches"
-              hint={
-                <>
-                  Nothing matches the search and filters.{' '}
-                  <Button size="sm" onClick={clear} className="ml-1">
-                    Clear filters
-                  </Button>
-                </>
-              }
+              hint="Nothing matches the search and filters."
+              onClear={clear}
+              label="Clear filters"
             />
           )
         }
@@ -167,23 +157,12 @@ export default function AuditLogPage() {
               Entries are never changed or deleted by the application; the retention removes the old
               ones.
             </span>
-            {isDefaultAuditView(query) ? null : (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={clear}
-                className={log && log.page.pages > 1 ? undefined : 'ml-auto'}
-              >
-                Clear filters
-              </Button>
-            )}
-            {log && log.page.pages > 1 ? (
-              <Pager
-                page={log.page}
-                shown={rows.length}
-                onPage={(number) => update({ page: number })}
-              />
-            ) : null}
+            <ListActions
+              page={log?.page}
+              shown={rows.length}
+              update={update}
+              clear={isDefaultAuditView(query) ? undefined : clear}
+            />
           </>
         }
         flush

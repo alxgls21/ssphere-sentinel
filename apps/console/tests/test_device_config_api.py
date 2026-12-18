@@ -15,7 +15,7 @@ from django.utils import timezone
 
 from apps.agents.services import create_agent
 from apps.console.models import AuditEntry
-from apps.console.tests.helpers import API, grant, make_admin, make_editor, make_server, make_user, send, signed_in_client
+from apps.console.tests.helpers import audit_entries, API, grant, make_admin, make_editor, make_server, make_user, send, signed_in_client
 from apps.inventory.models import Customer, Device, Site
 from apps.snmp.models import DevicePoll, DeviceSnmpState, Interface, InterfaceSample, SnmpConfig
 
@@ -52,9 +52,6 @@ class DeviceConfigTestCase(TestCase):
         return DevicePoll.objects.create(
             id=uuid.uuid4(), device=device, measured_at=self.now - timedelta(seconds=ago), received_at=self.now, reachable=True, response_ms=1.0,
         )
-
-    def audit(self, action):
-        return list(AuditEntry.objects.filter(action=action).order_by("pk"))
 
     def path(self, device):
         return f"{DEVICES}{device.pk}/"
@@ -229,7 +226,7 @@ class CreateTests(DeviceConfigTestCase):
         self.assertEqual((item["agent"]["name"], item["hasHistory"]), ("poller", False))
         config = SnmpConfig.objects.get(device=device)
         self.assertEqual((config.credential_profile, config.version, config.port), (PROFILE, "2c", 1161))
-        [created] = self.audit("device_created")
+        [created] = audit_entries("device_created")
         self.assertEqual((created.actor_id, created.target_type, created.target_id, created.target_name), (self.editor.pk, "device", str(device.pk), "core-sw"))
         self.assertEqual(created.changes["snmp"], {"before": None, "after": True})
         self.assertEqual(created.changes["snmp.version"], {"before": None, "after": "2c"})
@@ -250,7 +247,7 @@ class CreateTests(DeviceConfigTestCase):
         self.assertFalse(SnmpConfig.objects.filter(device=device).exists())
         item = response.json()["item"]
         self.assertEqual((item["snmp"], item["agentAssigned"], item["agent"], item["siteId"]), (None, False, None, None))
-        self.assertNotIn("credentialProfileChanged", self.audit("device_created")[0].changes)
+        self.assertNotIn("credentialProfileChanged", audit_entries("device_created")[0].changes)
         # The SNMP defaults, with just a profile.
         response = send(self.client_, "post", DEVICES, {"name": "sw-2", "address": "192.0.2.2", "snmp": {"credentialProfile": "lab"}})
         self.assertEqual(response.status_code, 201, response.content)
@@ -335,7 +332,7 @@ class ChangeTests(DeviceConfigTestCase):
         self.assertEqual(SnmpConfig.objects.get(device=device).credential_profile, PROFILE)  # untouched
         item = response.json()["item"]
         self.assertEqual((item["customerName"], item["agentAssigned"], item["snmp"]["version"]), ("Globex", False, "3"))
-        [changed] = self.audit("device_changed")
+        [changed] = audit_entries("device_changed")
         self.assertEqual(changed.changes, {
             "agentId": {"before": str(self.agent.pk), "after": None},
             "enabled": {"before": True, "after": False},
@@ -346,7 +343,7 @@ class ChangeTests(DeviceConfigTestCase):
         # Nothing to change: nothing recorded.
         self.assertEqual(send(self.client_, "patch", self.path(device), {"name": "edge-sw", "snmp": {"version": "3"}}).status_code, 200)
         self.assertEqual(send(self.client_, "patch", self.path(device), {}).status_code, 200)
-        self.assertEqual(len(self.audit("device_changed")), 1)
+        self.assertEqual(len(audit_entries("device_changed")), 1)
 
     def test_the_snmp_configuration_is_changed_added_and_removed_and_the_profile_never_recorded(self):
         device = self.device()
@@ -355,20 +352,20 @@ class ChangeTests(DeviceConfigTestCase):
         config = SnmpConfig.objects.get(device=device)
         self.assertEqual((config.port, config.credential_profile, config.version), (1161, "new-profile", "3"))
         self.assertEqual(response.json()["item"]["snmp"]["port"], 1161)
-        [changed] = self.audit("device_changed")
+        [changed] = audit_entries("device_changed")
         self.assertEqual(changed.changes, {"credentialProfileChanged": {"before": None, "after": True}, "snmp.port": {"before": 161, "after": 1161}})
         for secret in (PROFILE, "new-profile"):
             self.assertNotIn(secret, json.dumps(changed.changes))
             self.assertNotIn(secret, json.dumps(response.json()))
         # The same profile again is not a change of it.
         self.assertEqual(send(self.client_, "patch", self.path(device), {"snmp": {"credentialProfile": "new-profile"}}).status_code, 200)
-        self.assertEqual(len(self.audit("device_changed")), 1)
+        self.assertEqual(len(audit_entries("device_changed")), 1)
         # Removed: the device is no longer polled.
         response = send(self.client_, "patch", self.path(device), {"snmp": None})
         self.assertEqual(response.status_code, 200, response.content)
         self.assertFalse(SnmpConfig.objects.filter(device=device).exists())
         self.assertIsNone(response.json()["item"]["snmp"])
-        removed = self.audit("device_changed")[1]
+        removed = audit_entries("device_changed")[1]
         self.assertEqual(removed.changes["snmp"], {"before": True, "after": False})
         self.assertEqual(removed.changes["snmp.port"], {"before": 1161, "after": None})
         self.assertNotIn("credentialProfileChanged", removed.changes)
@@ -378,7 +375,7 @@ class ChangeTests(DeviceConfigTestCase):
         response = send(self.client_, "patch", self.path(device), {"snmp": {"version": "2c", "credentialProfile": "lab"}})
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["item"]["snmp"], {"version": "2c", "port": 161, "pollIntervalSeconds": 300, "timeoutSeconds": 5, "retries": 1})
-        added = self.audit("device_changed")[2]
+        added = audit_entries("device_changed")[2]
         self.assertEqual((added.changes["snmp"], added.changes["credentialProfileChanged"]), ({"before": False, "after": True}, {"before": None, "after": True}))
         self.assertNotIn("lab", json.dumps(added.changes))
 
@@ -425,7 +422,7 @@ class DeleteTests(DeviceConfigTestCase):
         self.assertFalse(SnmpConfig.objects.filter(device_id=device.pk).exists())
         self.assertFalse(DeviceSnmpState.objects.filter(device_id=device.pk).exists())
         self.assertFalse(Interface.objects.filter(device_id=device.pk).exists())
-        [deleted] = self.audit("device_deleted")
+        [deleted] = audit_entries("device_deleted")
         self.assertEqual((deleted.target_id, deleted.target_name, deleted.changes["name"]), (str(device.pk), "core-sw", {"before": "core-sw", "after": None}))
         self.assertEqual(deleted.changes["snmp"], {"before": True, "after": None})
         self.assertNotIn(PROFILE, json.dumps(deleted.changes))

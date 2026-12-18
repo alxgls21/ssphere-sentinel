@@ -8,16 +8,10 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import secrets
 
 from django.conf import settings
 
-TOKEN_BYTES = 32
-
-
-def generate_token() -> str:
-    """Return a cryptographically secure raw agent token."""
-    return secrets.token_urlsafe(TOKEN_BYTES)
+from apps.core.tokens import TOKEN_BYTES as TOKEN_BYTES, generate_token as generate_token
 
 
 def hash_token(raw_token: str) -> str:

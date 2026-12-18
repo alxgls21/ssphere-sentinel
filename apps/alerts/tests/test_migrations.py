@@ -10,8 +10,9 @@ from django.apps import apps as django_apps
 from django.core.management import CommandError, call_command
 from django.db import connection, migrations
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import TestCase, override_settings
 
+from apps.core.tests.migrations import MigrationTestCase
 from apps.alerts.models import AlertRule
 from apps.alerts.runtime import unapplied_migrations, wait_for_migrations
 from apps.alerts.tests.helpers import make_rule
@@ -71,18 +72,11 @@ class DefaultRuleTests(TestCase):
         self.assertTrue(AlertRule.objects.filter(key="container-failed", enabled=True).exists())
 
 
-class MigrationTests(TransactionTestCase):
+class MigrationTests(MigrationTestCase):
     def migrate(self, targets):
         executor = MigrationExecutor(connection)
         executor.loader.build_graph()
         executor.migrate(targets)
-
-    def tearDown(self):
-        # Leave every migration applied, as the other tests expect.
-        executor = MigrationExecutor(connection)
-        executor.loader.build_graph()
-        executor.migrate(executor.loader.graph.leaf_nodes())
-        super().tearDown()
 
     def tables(self):
         with connection.cursor() as cursor:

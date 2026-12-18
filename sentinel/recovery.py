@@ -97,6 +97,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from sentinel import database, db_roles
+from sentinel.db_roles import _ident as quote_ident, _literal as literal
 
 FORMAT = 1
 SCHEMA = "public"
@@ -309,10 +310,6 @@ SELECT jsonb_build_object(
 ROLLBACK;
 """
 
-def quote_ident(name: str) -> str:
-    return '"' + name.replace('"', '""') + '"'
-
-
 def read_manifest(endpoint: Endpoint) -> dict:
     output = endpoint.psql(MANIFEST_SQL).strip()
     try:
@@ -431,10 +428,6 @@ def check_sequences_match(source: dict, destination: dict) -> None:
                  if new.get(name) != following]
     if differing:
         raise Rejected("verify.sequences", "; ".join(differing[:SHOWN]))
-
-
-def literal(text: str) -> str:
-    return "'" + text.replace("'", "''") + "'"
 
 
 def sequences_sql(manifest: dict) -> str:

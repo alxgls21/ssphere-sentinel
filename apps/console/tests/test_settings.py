@@ -1,12 +1,10 @@
 """Console settings are validated at start-up (imported in a clean subprocess)."""
 
 import json
-import subprocess
-import sys
 
 from django.test import SimpleTestCase
 
-from apps.core.tests.test_settings import BASE_DIR, BASE_ENV
+from apps.core.tests.test_settings import settings_report
 
 REPORT = """
 import json
@@ -28,20 +26,9 @@ print(json.dumps({
 """
 
 
-def load(**overrides):
-    return subprocess.run(
-        [sys.executable, "-c", REPORT],
-        cwd=BASE_DIR,
-        env={**BASE_ENV, **overrides},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-
 class ConsoleSettingsTests(SimpleTestCase):
     def test_defaults(self):
-        result = load()
+        result = settings_report(REPORT)
         self.assertEqual(result.returncode, 0, result.stderr)
         conf = json.loads(result.stdout)
         self.assertEqual(
@@ -66,7 +53,7 @@ class ConsoleSettingsTests(SimpleTestCase):
         for name, values in cases.items():
             for value in values:
                 with self.subTest(name=name, value=value):
-                    result = load(**{name: value})
+                    result = settings_report(REPORT, **{name: value})
                     self.assertNotEqual(result.returncode, 0)
                     self.assertIn("RuntimeError", result.stderr)
                     self.assertIn(name, result.stderr)  # the message names the setting that is wrong
@@ -83,14 +70,14 @@ class ConsoleSettingsTests(SimpleTestCase):
         for name, values in accepted.items():
             for value in values:
                 with self.subTest(name=name, value=value):
-                    result = load(**{name: value})
+                    result = settings_report(REPORT, **{name: value})
                     self.assertEqual(result.returncode, 0, result.stderr)
         for warn, crit in (("1", "2"), ("99", "100"), ("50", "51")):
             with self.subTest(warn=warn, crit=crit):
-                result = load(SENTINEL_THRESHOLD_RESOURCE_WARN_PERCENT=warn, SENTINEL_THRESHOLD_RESOURCE_CRIT_PERCENT=crit)
+                result = settings_report(REPORT, SENTINEL_THRESHOLD_RESOURCE_WARN_PERCENT=warn, SENTINEL_THRESHOLD_RESOURCE_CRIT_PERCENT=crit)
                 self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_valid_overrides_are_applied(self):
-        result = load(SENTINEL_CONSOLE_SESSION_SECONDS="3600", SENTINEL_THRESHOLD_RESOURCE_WARN_PERCENT="70", SENTINEL_THRESHOLD_RESOURCE_CRIT_PERCENT="90")
+        result = settings_report(REPORT, SENTINEL_CONSOLE_SESSION_SECONDS="3600", SENTINEL_THRESHOLD_RESOURCE_WARN_PERCENT="70", SENTINEL_THRESHOLD_RESOURCE_CRIT_PERCENT="90")
         conf = json.loads(result.stdout)
         self.assertEqual((conf["session"], conf["warn"], conf["crit"]), (3600, 70, 90))

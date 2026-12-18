@@ -1,4 +1,5 @@
-import { useContext, useEffect, useId, useRef, useState } from 'react'
+import { ConfirmNotice } from '@/ui/ConfirmNotice'
+import { useContext, useState } from 'react'
 import { useLocation } from 'react-router'
 import { useApi } from '@/api/context'
 import type { AgentEnrollment as Enrollment, ServerDetail } from '@/api/types'
@@ -41,45 +42,21 @@ function RotateConfirm({
   onConfirm: () => void
   onCancel: () => void
 }) {
-  const titleId = useId()
-  const cancel = useRef<HTMLButtonElement>(null)
-  useEffect(() => cancel.current?.focus(), [])
   return (
-    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape cancels, from wherever the focus is inside
-    <div
-      role="alertdialog"
-      aria-labelledby={titleId}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.stopPropagation()
-          onCancel()
-        }
-      }}
+    <ConfirmNotice
+      status="warning"
+      word="ENDS THE TOKEN"
+      title={<>Give the agent of “{serverName}” a new token?</>}
+      confirmLabel={busy ? 'Rotating…' : 'Rotate token'}
+      busy={busy}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
     >
-      <Notice
-        status="warning"
-        word="ENDS THE TOKEN"
-        actions={
-          <>
-            <Button ref={cancel} onClick={onCancel} disabled={busy}>
-              Cancel
-            </Button>
-            <Button variant="primary" onClick={onConfirm} disabled={busy} aria-busy={busy}>
-              {busy ? 'Rotating…' : 'Rotate token'}
-            </Button>
-          </>
-        }
-      >
-        <p id={titleId} className="type-body-strong">
-          Give the agent of “{serverName}” a new token?
-        </p>
-        <p>
-          The current token stops working at once: the host fails until{' '}
-          <code className="type-data">{AGENT_ENV_FILE}</code> holds the new one, which is shown
-          once.
-        </p>
-      </Notice>
-    </div>
+      <p>
+        The current token stops working at once: the host fails until{' '}
+        <code className="type-data">{AGENT_ENV_FILE}</code> holds the new one, which is shown once.
+      </p>
+    </ConfirmNotice>
   )
 }
 

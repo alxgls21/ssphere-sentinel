@@ -1,4 +1,4 @@
-import { routeState as state } from '@/test/queries'
+import { routeState as state, where } from '@/test/queries'
 import { RoutePathAndState as Where } from '@/test/routes'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -50,8 +50,6 @@ function setup({
   )
   return { getCustomer, createCustomer, updateCustomer, deleteCustomer }
 }
-
-const where = () => screen.getByTestId('where').textContent
 
 describe('who may open it', () => {
   it('says so without the capability, and asks the server for nothing', () => {

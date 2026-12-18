@@ -5,10 +5,11 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
+from apps.core.models import ValidatedModel
 from apps.agents.models import Agent
 
 
-class NetworkTarget(models.Model):
+class NetworkTarget(ValidatedModel):
     """A configured network probe destination monitored by an assigned agent."""
 
     class Protocol(models.TextChoices):
@@ -82,10 +83,6 @@ class NetworkTarget(models.Model):
             raise ValidationError({"port": "TCP targets require a port."})
         if self.protocol == self.Protocol.ICMP and self.port is not None:
             raise ValidationError({"port": "ICMP targets must not set a port."})
-
-    def save(self, *args, **kwargs):
-        self.full_clean()
-        return super().save(*args, **kwargs)
 
 
 class NetworkMeasurement(models.Model):

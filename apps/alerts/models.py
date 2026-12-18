@@ -56,6 +56,7 @@ from django.db import models, transaction
 from django.db.models import F, Q
 from django.db.models.functions import Lower
 
+from apps.core.models import ValidatedModel
 from apps.alerts.conditions import (
     HEALTH,
     MATCHES,
@@ -647,7 +648,7 @@ class AlertEngineHeartbeat(models.Model):
         return f"Alert engine, last cycle {self.beat_at.isoformat() if self.beat_at else 'never'}"
 
 
-class NotificationSubscription(models.Model):
+class NotificationSubscription(ValidatedModel):
     """A console user who is emailed about the incidents they may see in the console."""
 
     class MinSeverity(models.TextChoices):
@@ -687,10 +688,6 @@ class NotificationSubscription(models.Model):
                 raise ValidationError({"user": "This user has no email address."})
             if not user.has_perm("console.use_console"):
                 raise ValidationError({"user": "Only console users can receive incident emails."})
-
-    def save(self, *args, **kwargs):
-        self.full_clean()
-        return super().save(*args, **kwargs)
 
     def covers(self, severity: str, kind: str) -> bool:
         """Whether this subscription asks for an email of ``kind`` about an incident of ``severity``."""

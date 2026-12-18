@@ -1,22 +1,15 @@
 import type { TargetProtocol, TargetSeries } from '@/api/types'
-import type {
-  BarSeriesOption,
-  ChartInstance,
-  ChartOption,
-  LineSeriesOption,
-} from '@/charts/echarts'
+import type { BarSeriesOption, ChartOption, LineSeriesOption } from '@/charts/echarts'
 import { incidentSeries, type IncidentSpan } from '@/charts/incidentSpans'
-import { BASE_ROOT_PX, readRootFontSize, type ChartTokens } from '@/charts/theme'
+import type { ChartTokens } from '@/charts/theme'
 import {
   maxNonNull,
-  stackedGridHeight,
   niceAxis,
   referenceLine,
   sharedCrosshair,
-  timeAxis,
-  timeCursorX,
   timeExtent,
-  valueAxis,
+  historyLayout,
+  historyBar,
 } from '@/charts/timeSeries'
 import { formatLatency, type Timezone } from '@/lib/format'
 import { DEFAULT_TARGET_LIMITS, type TargetLimits } from '@/lib/targets'
@@ -30,18 +23,10 @@ import { historySpecs, tooltipContent, valuesOf, type TargetHistoryId } from './
  */
 
 /** Geometry at the 16px root, in px. */
-const G = { left: 52, right: 12, top: 8, grid: 48, gap: 10, axisBand: 28 } as const
-const GRIDS = 3
-
-const FIXED = G.top + (GRIDS - 1) * G.gap + G.axisBand
-
-/** The minimum plot (x-axis band included): the figure grows from here. */
-export const TARGET_CHART_HEIGHT_PX = FIXED + GRIDS * G.grid
-
-/** Height of each grid in base px: the plot's spare room is shared by the three. */
-export function targetGridHeight(containerPx: number | undefined, scale: number): number {
-  return stackedGridHeight(containerPx, scale, FIXED, G.grid, GRIDS)
-}
+const layout = historyLayout(52, 48)
+export const TARGET_CHART_HEIGHT_PX = layout.minimum
+export const targetGridHeight = layout.gridHeight
+export const targetCursorPoint = layout.cursorPoint
 
 interface TargetOptionInput {
   protocol: TargetProtocol
@@ -92,20 +77,7 @@ export function buildTargetOption({
     const values = valuesOf(series, spec.id)
     const data = series.t.map((t, index) => [t, values[index] ?? null])
     if (spec.id === 'failed') {
-      return [
-        {
-          id: spec.id,
-          name: spec.id,
-          type: 'bar',
-          xAxisIndex: spec.grid,
-          yAxisIndex: spec.grid,
-          z: 2,
-          data,
-          barMaxWidth: px(6),
-          // Rounded at the data end, square at the baseline.
-          itemStyle: { color: stroke, borderRadius: [2, 2, 0, 0] },
-        },
-      ]
+      return [historyBar(spec.id, spec.grid, data, stroke, scale)]
     }
     return [
       {
@@ -129,8 +101,6 @@ export function buildTargetOption({
     ]
   })
 
-  const top = (index: number) => G.top + index * (gridHeight + G.gap)
-  const lastGrid = GRIDS - 1
   const formats = [
     (value: number) => formatLatency(value),
     (value: number) => `${value}%`,
@@ -138,20 +108,7 @@ export function buildTargetOption({
   ]
 
   return {
-    // outerBoundsMode none: the insets are exact, so every grid aligns on the shared time axis.
-    grid: axes.map((_, index) => ({
-      left: px(G.left),
-      right: px(G.right),
-      top: px(top(index)),
-      height: px(gridHeight),
-      outerBoundsMode: 'none' as const,
-    })),
-    xAxis: axes.map((_, index) =>
-      timeAxis({ gridIndex: index, extent, tz, labelled: index === lastGrid }),
-    ),
-    yAxis: axes.map((axis, index) =>
-      valueAxis({ gridIndex: index, axis, format: formats[index] ?? String }),
-    ),
+    ...layout.axesFor(axes, formats, extent, tz, scale, gridHeight),
     ...sharedCrosshair({
       tz,
       content: (index) => tooltipContent(protocol, series, index, tz, hidden, colors),
@@ -188,18 +145,4 @@ export function buildTargetOption({
           )),
     ],
   }
-}
-
-/**
- * Where the keyboard cursor puts the crosshair for the bucket at `time`: that bucket's x, vertically
- * inside the first grid (the tooltip is linked to all).
- */
-export function targetCursorPoint(
-  chart: ChartInstance,
-  time: number,
-): readonly [number, number] | null {
-  const x = timeCursorX(chart, time)
-  if (x === null) return null
-  const scale = readRootFontSize() / BASE_ROOT_PX
-  return [x, (G.top + targetGridHeight(chart.getHeight(), scale) / 2) * scale]
 }

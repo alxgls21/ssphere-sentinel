@@ -1,20 +1,13 @@
 import type { DeviceSeries, InterfaceSeries } from '@/api/types'
-import type {
-  BarSeriesOption,
-  ChartInstance,
-  ChartOption,
-  LineSeriesOption,
-} from '@/charts/echarts'
-import { BASE_ROOT_PX, readRootFontSize, type ChartTokens } from '@/charts/theme'
+import type { BarSeriesOption, ChartOption, LineSeriesOption } from '@/charts/echarts'
+import type { ChartTokens } from '@/charts/theme'
 import {
   maxNonNull,
-  stackedGridHeight,
   niceAxis,
   sharedCrosshair,
-  timeAxis,
-  timeCursorX,
   timeExtent,
-  valueAxis,
+  historyLayout,
+  historyBar,
   type NiceAxis,
 } from '@/charts/timeSeries'
 import { formatBitsPerSecond, formatLatency, type Timezone } from '@/lib/format'
@@ -38,18 +31,10 @@ import {
  */
 
 /** Geometry at the 16px root, in px. */
-const G = { left: 60, right: 12, top: 8, grid: 48, gap: 10, axisBand: 28 } as const
-const GRIDS = 3
-
-const FIXED = G.top + (GRIDS - 1) * G.gap + G.axisBand
-
-/** The minimum plot (x-axis band included): the figure grows from here. */
-export const SNMP_CHART_HEIGHT_PX = FIXED + GRIDS * G.grid
-
-/** Height of each grid in base px: the plot's spare room is shared by the three. */
-export function snmpGridHeight(containerPx: number | undefined, scale: number): number {
-  return stackedGridHeight(containerPx, scale, FIXED, G.grid, GRIDS)
-}
+const layout = historyLayout(60, 48)
+export const SNMP_CHART_HEIGHT_PX = layout.minimum
+export const snmpGridHeight = layout.gridHeight
+export const snmpCursorPoint = layout.cursorPoint
 
 interface Stack<Id extends string> {
   specs: readonly HistorySpec<Id>[]
@@ -78,20 +63,7 @@ function buildStack<Id extends string>(input: Stack<Id>): ChartOption {
     const stroke = colors[spec.color]
     const data = values(spec.id).map((value, index) => [t[index] ?? 0, value ?? null])
     if (spec.bar) {
-      return [
-        {
-          id: spec.id,
-          name: spec.id,
-          type: 'bar',
-          xAxisIndex: spec.grid,
-          yAxisIndex: spec.grid,
-          z: 2,
-          data,
-          barMaxWidth: px(6),
-          // Rounded at the data end, square at the baseline.
-          itemStyle: { color: stroke, borderRadius: [2, 2, 0, 0] },
-        },
-      ]
+      return [historyBar(spec.id, spec.grid, data, stroke, scale)]
     }
     return [
       {
@@ -121,22 +93,8 @@ function buildStack<Id extends string>(input: Stack<Id>): ChartOption {
     ]
   })
 
-  const top = (index: number) => G.top + index * (gridHeight + G.gap)
   return {
-    // outerBoundsMode none: the insets are exact, so every grid aligns on the shared time axis.
-    grid: axes.map((_, index) => ({
-      left: px(G.left),
-      right: px(G.right),
-      top: px(top(index)),
-      height: px(gridHeight),
-      outerBoundsMode: 'none' as const,
-    })),
-    xAxis: axes.map((_, index) =>
-      timeAxis({ gridIndex: index, extent, tz, labelled: index === GRIDS - 1 }),
-    ),
-    yAxis: axes.map((axis, index) =>
-      valueAxis({ gridIndex: index, axis, format: formats[index] ?? String }),
-    ),
+    ...layout.axesFor(axes, formats, extent, tz, scale, gridHeight),
     ...sharedCrosshair({ tz, content }),
     series,
   }
@@ -210,18 +168,4 @@ export function buildInterfaceOption({
     content: (index) =>
       interfaceTooltip(series, index, common.tz, common.hidden, common.tokens.colors),
   })
-}
-
-/**
- * Where the keyboard cursor puts the crosshair for the bucket at `time`: that bucket's x, vertically
- * inside the first grid (the tooltip is linked to all).
- */
-export function snmpCursorPoint(
-  chart: ChartInstance,
-  time: number,
-): readonly [number, number] | null {
-  const x = timeCursorX(chart, time)
-  if (x === null) return null
-  const scale = readRootFontSize() / BASE_ROOT_PX
-  return [x, (G.top + snmpGridHeight(chart.getHeight(), scale) / 2) * scale]
 }

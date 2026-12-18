@@ -12,6 +12,7 @@ from functools import partial
 from pathlib import Path
 from unittest.mock import patch
 
+from agent.tests.runtime_helpers import capture_signal, record_posts
 from agent.cli import main
 from agent.config import Config
 from agent.heartbeat import send_heartbeat
@@ -330,15 +331,11 @@ class CliIntegrationTests(unittest.TestCase):
             queue.close()
 
     def _run_with_post(self, argv, post_fn):
-        def recording(url, *, headers=None, payload=None, timeout=10.0):
-            self.posts.append(payload)
-            return post_fn(url, headers=headers, payload=payload, timeout=timeout)
-
         stdout, stderr = io.StringIO(), io.StringIO()
         with (
             patch.dict("os.environ", self.env, clear=False),
             patch("agent.config.os.environ", self.env),
-            patch("agent.heartbeat.post_json", side_effect=recording),
+            patch("agent.heartbeat.post_json", side_effect=record_posts(self.posts, post_fn)),
             patch("agent.heartbeat.collect_telemetry", return_value={"version": 1}),
             patch("agent.heartbeat.collect_docker", return_value={"version": 1}),
             patch("agent.probe_scheduler.probe_target", side_effect=lambda t, **_: OK),
@@ -366,10 +363,6 @@ class CliIntegrationTests(unittest.TestCase):
     def test_run_shuts_down_gracefully_on_sigterm(self):
         installed = {}
 
-        def fake_signal(sig, handler):
-            installed[sig] = handler
-            return signal.SIG_DFL
-
         def post_then_sigterm(url, *, headers=None, payload=None, timeout=10.0):
             if len(self.posts) >= 2:
                 installed[signal.SIGTERM](signal.SIGTERM, None)
@@ -377,7 +370,7 @@ class CliIntegrationTests(unittest.TestCase):
 
         env = dict(self.env, SENTINEL_HEARTBEAT_INTERVAL="1")
         self.env = env
-        with patch("agent.runner.signal.signal", side_effect=fake_signal):
+        with patch("agent.runner.signal.signal", side_effect=capture_signal(installed)):
             began = time.monotonic()
             code, _out, err = self._run_with_post(["run"], post_then_sigterm)
             elapsed = time.monotonic() - began

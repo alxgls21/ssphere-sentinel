@@ -1,3 +1,4 @@
+import { devicePath } from './paths'
 import type {
   EngineState,
   EngineStatus,
@@ -94,7 +95,7 @@ export function entityTarget(
       // `<device>:<ifIndex>`: the device's page, with that interface's history open.
       const [device = '', ifIndex = ''] = ref.split(':')
       return {
-        pathname: `/snmp/${encodeURIComponent(device)}`,
+        pathname: devicePath(device),
         extra: ifIndex ? { interface: ifIndex } : {},
       }
     }

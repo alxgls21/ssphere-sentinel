@@ -8,7 +8,7 @@ from uuid import uuid4
 from agent.network_config import NetworkTargetConfig
 from agent.network_probe import ProbeAttempt, ProbeResult
 from agent.probe_scheduler import ProbeScheduler
-from agent.tests.timing import DeferredExecutor, LogWatcher, ManualClock, Tally, prime
+from agent.tests.timing import SchedulerFixture, DeferredExecutor, LogWatcher, ManualClock, Tally, prime
 
 OK = ProbeResult(
     success=True,
@@ -34,20 +34,7 @@ def make_target(interval=60.0, *, enabled=True, probe_count=1):
     )
 
 
-class SchedulerTestCase(unittest.TestCase):
-    def setUp(self):
-        self.sunk = []
-        self.lock = threading.Lock()
-        self.schedulers = []
-
-    def tearDown(self):
-        for scheduler in self.schedulers:
-            scheduler.stop(timeout=5)
-
-    def sink(self, measurement):
-        with self.lock:
-            self.sunk.append(measurement)
-
+class SchedulerTestCase(SchedulerFixture):
     def make(self, targets, **kwargs):
         scheduler = ProbeScheduler(targets, sink=kwargs.pop("sink", self.sink), **kwargs)
         self.schedulers.append(scheduler)

@@ -1,3 +1,4 @@
+import { where } from '@/test/queries'
 import { RoutePath as Where } from '@/test/routes'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -24,7 +25,6 @@ function page(route: string, capabilities = can()) {
 }
 
 const sections = () => screen.getByRole('navigation', { name: 'Settings sections' })
-const where = () => screen.getByTestId('where').textContent
 
 describe('Settings', () => {
   it('is headed Settings, with the section under its links', () => {

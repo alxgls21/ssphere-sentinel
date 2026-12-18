@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import unittest
 from concurrent.futures import Future
 
 # Upper bound for conditions that are certain to happen. A passing test never
@@ -128,3 +129,18 @@ class LogWatcher(logging.Handler):
             return self._condition.wait_for(
                 lambda: any(text in message for message in self._messages), timeout
             )
+
+
+class SchedulerFixture(unittest.TestCase):
+    def setUp(self):
+        self.sunk = []
+        self.lock = threading.Lock()
+        self.schedulers = []
+
+    def tearDown(self):
+        for scheduler in self.schedulers:
+            scheduler.stop(timeout=5)
+
+    def sink(self, result):
+        with self.lock:
+            self.sunk.append(result)
