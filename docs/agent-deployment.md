@@ -19,7 +19,7 @@ server (no Django, Gunicorn or PostgreSQL driver).
 
 The shipped files are in [`deploy/systemd/`](../deploy/systemd/): the unit, an
 environment template, the ICMP helper script and an opt-in Docker drop-in. Replace `<tag>` below with
-the release you deploy (for example `v0.9.5`).
+the release you deploy (for example `v0.9.6-rc.1`, including the pre-release suffix).
 
 ## Requirements
 

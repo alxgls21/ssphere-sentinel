@@ -78,7 +78,7 @@ settings template and the preflight script; this is what `install.sh` does,
 by hand:
 
 ```bash
-version=0.9.5   # the release you deploy
+version=0.9.6-rc.1   # use the exact published version, including any -rc.N suffix
 mkdir -p /opt/ssphere-sentinel && cd /opt/ssphere-sentinel
 base=https://github.com/alxgls21/ssphere-sentinel/releases/download/v$version
 curl -fsSLO "$base/sentinel-$version.tar.gz"

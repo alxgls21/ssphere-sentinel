@@ -7,6 +7,7 @@ import { registryOverrides } from '@/config/testing'
 import { STATUS_TEXT } from '@/ui/status'
 import { FlashStrip, StatusBar } from './StatusBar'
 import { renderShell } from './testing'
+import { APP_VERSION } from './version'
 
 const T0 = Date.UTC(2026, 0, 1, 14, 5, 0)
 
@@ -83,7 +84,7 @@ const bar = () => screen.getByRole('contentinfo')
 describe('StatusBar: landmark and source', () => {
   it('is the contentinfo landmark and shows the version', () => {
     setup()
-    expect(within(bar()).getByText('v0.9.5')).toBeInTheDocument()
+    expect(within(bar()).getByText(`v${APP_VERSION}`)).toBeInTheDocument()
   })
 
   it('names the mock data source and the current scenario', () => {

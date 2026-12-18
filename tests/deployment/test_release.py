@@ -31,8 +31,13 @@ def load_yaml(test: unittest.TestCase, text: str):
 
 
 class VersionTests(unittest.TestCase):
-    def test_the_server_and_the_agent_declare_one_version(self):
-        self.assertEqual(len(set(release.declared_versions().values())), 1)
+    def test_server_agent_and_console_declare_one_version(self):
+        versions = release.declared_versions()
+        self.assertEqual(set(versions), {
+            "pyproject.toml", "agent/__init__.py", "frontend/package.json",
+            "frontend/package-lock.json", "frontend/package-lock.json (root package)",
+        })
+        self.assertEqual(set(versions.values()), {VERSION})
 
     def test_a_tag_names_the_declared_version(self):
         self.assertEqual(release.version_of(f"v{VERSION}"),

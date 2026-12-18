@@ -400,6 +400,9 @@ Anything else may work, and is not tested.
 
 ## Releases
 
+For a first deployment of a release candidate, follow the [pilot checklist](docs/pilot.md).
+The latest stable installer can point to an older database layout.
+
 A release is a tag `vX.Y.Z` (or `vX.Y.Z-rc.N` for a pre-release) on `main`,
 after the version in `pyproject.toml` and `agent/__init__.py` has been set to
 `X.Y.Z` in a commit. Pushing the tag starts

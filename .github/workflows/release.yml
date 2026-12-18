@@ -181,7 +181,11 @@ jobs:
         run: |
           (cd dist && sha256sum --check SHA256SUMS)
           cat > notes.md <<EOF
-          Install or update, on a Linux server with Docker:
+          **PostgreSQL 19 only.** For an older installation, [move the data into a fresh project](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/server-deployment.md#moving-to-postgresql-19) before switching releases. Changing the version setting alone does not migrate data.
+
+          [Pilot checklist](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/pilot.md) · Linux amd64 with Docker Engine 24+ and Compose 2.24+
+
+          Install this exact version:
 
               curl -fsSL https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/install.sh | sudo bash -s -- --version $VERSION
 

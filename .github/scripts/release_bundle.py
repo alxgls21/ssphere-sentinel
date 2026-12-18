@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import io
+import json
 import re
 import sys
 import tarfile
@@ -68,7 +69,13 @@ def declared_versions() -> dict[str, str]:
     agent = re.search(r'(?m)^__version__ = "([^"]+)"$', (ROOT / "agent" / "__init__.py").read_text())
     if not server or not agent:
         raise ReleaseError("cannot read the versions of pyproject.toml and agent/__init__.py")
-    return {"pyproject.toml": server[1], "agent/__init__.py": agent[1]}
+    versions = {"pyproject.toml": server[1], "agent/__init__.py": agent[1]}
+    for path in ("frontend/package.json", "frontend/package-lock.json"):
+        manifest = json.loads((ROOT / path).read_text())
+        versions[path] = manifest["version"]
+        if path.endswith("package-lock.json"):
+            versions[path + " (root package)"] = manifest["packages"][""]["version"]
+    return versions
 
 
 def version_of(tag: str) -> dict[str, str]:
