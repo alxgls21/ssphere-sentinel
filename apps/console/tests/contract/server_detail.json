@@ -47,7 +47,7 @@
         "id": "00000000-0000-0000-0000-000000005001:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
         "serverId": "00000000-0000-0000-0000-000000005001",
         "name": "db",
-        "image": "postgres:16",
+        "image": "postgres:19",
         "state": "running",
         "health": "unhealthy",
         "startedAt": "<iso-utc>",

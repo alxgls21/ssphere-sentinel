@@ -20,7 +20,7 @@ FILES=(django_secret_key agent_token_pepper postgres_password)
 fingerprint() { sudo sha256sum "${FILES[@]/#/secrets/}"; }
 
 step "An .env with the address and the PostgreSQL version, and nothing secret"
-printf 'SENTINEL_URL=https://sentinel.example.test\nSENTINEL_POSTGRES=18\nSENTINEL_HTTP_BIND=127.0.0.1\n' > .env
+printf 'SENTINEL_URL=https://sentinel.example.test\nSENTINEL_POSTGRES=19\nSENTINEL_HTTP_BIND=127.0.0.1\n' > .env
 scripts/postgres-preflight.sh
 docker compose up --detach --build --wait --wait-timeout 300
 

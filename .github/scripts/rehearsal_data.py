@@ -1,4 +1,4 @@
-"""Test data of the PostgreSQL migration rehearsal (postgres-upgrade-e2e.sh).
+"""Test data of the PostgreSQL restore rehearsal (postgres-restore-e2e.sh).
 
 Run inside the web container, as the argument of ``manage.py shell -c`` (the
 shell's stdin path is not reliable through ``docker compose exec``), with
@@ -106,7 +106,7 @@ def seed():
             received_at=BASE,
             last_discovered_at=BASE,
         )
-        for index, (name, image) in enumerate((("web", "nginx:1.27"), ("db", "postgres:18-alpine"))):
+        for index, (name, image) in enumerate((("web", "nginx:1.27"), ("db", "postgres:19-alpine"))):
             DockerContainer.objects.create(
                 server=server,
                 container_id=f"rehearsal{index:04d}",

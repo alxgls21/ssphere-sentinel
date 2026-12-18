@@ -1,4 +1,4 @@
-"""Guards for the way the migration rehearsal (.github/scripts) talks to Django.
+"""Guards for the way the restore rehearsal (.github/scripts) talks to Django.
 
 The rehearsal once failed because ``manage.py shell`` announces its automatic
 imports on stdout ("32 objects imported automatically"), in front of what the
@@ -16,7 +16,7 @@ from tests.deployment.helpers import logical_lines
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / ".github" / "scripts"
-REHEARSAL = SCRIPTS / "postgres-upgrade-e2e.sh"
+REHEARSAL = SCRIPTS / "postgres-restore-e2e.sh"
 
 
 class ShellInvocationTests(unittest.TestCase):
@@ -52,7 +52,7 @@ class RehearsalVerificationTests(unittest.TestCase):
             self.assertRegex(self.script, rf"'{table} \d+'")
 
     def test_the_records_are_checked_after_every_move(self):
-        for where in ("after the restore", "after the rollback", "once the PostgreSQL 16 volume is retired"):
+        for where in ("after the restore", "after the rollback"):
             self.assertRegex(self.script, rf'assert_rehearsal_data "[^"]*{where}')
 
     def test_the_comparison_is_strict(self):
@@ -64,9 +64,9 @@ class RehearsalVerificationTests(unittest.TestCase):
     def test_preflight_and_initialization_guard_steps_are_kept(self):
         for text in (
             "run_preflight",
-            "--migrate",
-            "--confirm 18",
-            "--confirm 16",
+            "existing PostgreSQL 19 installation",
+            "restore_project=",
+            "unset COMPOSE_PROJECT_NAME",
             "creating one is not authorized",
             "revoke_initialization",
             "authorize_initialization",

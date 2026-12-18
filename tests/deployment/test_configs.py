@@ -209,12 +209,7 @@ def dotenv_values(path: Path) -> dict[str, str]:
 POSTGRES_DIR = ROOT / "deploy" / "postgres"
 # The .env of an installation made before SENTINEL_DB_ROLES existed (frozen).
 LEGACY_ENV = Path(__file__).parent / "legacy.env.example"
-# Volume and mount of each supported PostgreSQL major version. 16 keeps the
-# layout (and volume) of installations that predate version selection.
-LAYOUTS = {
-    "16": ("postgres_data", "/var/lib/postgresql/data"),
-    "18": ("postgres18_data", "/var/lib/postgresql"),
-}
+LAYOUTS = {"19": ("postgres19_data", "/var/lib/postgresql")}
 # The long-running processes beside web: the image again, the runtime login, no migrations.
 WORKERS = {
     "alert-engine": "run_alert_engine",
@@ -240,7 +235,7 @@ class ComposeTests(unittest.TestCase):
     def selected_file(self, environment: dict[str, str]) -> Path:
         """The database file Compose includes for ``environment`` (the .env values)."""
         (include,) = self.compose["include"]
-        return ROOT / interpolate(include["path"], environment)
+        return ROOT / include["path"].replace("${SENTINEL_POSTGRES:?Set SENTINEL_POSTGRES=19 after checking existing data}", environment["SENTINEL_POSTGRES"])
 
     def database(self, environment: dict[str, str]) -> dict:
         """The db service and volumes Compose resolves for ``environment``."""
@@ -251,11 +246,11 @@ class ComposeTests(unittest.TestCase):
         self.assertNotIn("name", self.compose)  # project name drives volume names
         self.assertEqual(set(self.compose["services"]), {"web", "migrate", "proxy", *WORKERS})
         self.assertNotIn("volumes", self.compose)
-        self.assertEqual(self.database({})["services"].keys(), {"db"})
+        self.assertEqual(self.database({"SENTINEL_POSTGRES": "19"})["services"].keys(), {"init", "db"})
 
     def test_the_database_comes_from_a_file_selected_by_one_setting(self):
         (include,) = self.compose["include"]
-        self.assertEqual(include["path"], "deploy/postgres/postgres-${SENTINEL_POSTGRES:-16}.yml")
+        self.assertEqual(include["path"], "deploy/postgres/postgres-${SENTINEL_POSTGRES:?Set SENTINEL_POSTGRES=19 after checking existing data}.yml")
         # Compose 2.20 does not pass the project's .env to an included file
         # unless it is named; naming it works in every release. The second file
         # holds the bootstrap password with the separate logins (below).
@@ -266,16 +261,10 @@ class ComposeTests(unittest.TestCase):
             [f"postgres-{major}.yml" for major in sorted(LAYOUTS)],
         )
 
-    def test_an_existing_installation_keeps_its_postgresql_16_service_unchanged(self):
-        # An .env without SENTINEL_POSTGRES belongs to an installation that
-        # predates PostgreSQL 18: pulling this file must not change its database.
-        database = self.database({})
-        self.assertEqual(database["file"], "postgres-16.yml")
-        reference = self.yaml.safe_load((Path(__file__).parent / "postgres16-reference.yml").read_text())
-        self.assertEqual(database["services"], reference["services"])
-        self.assertEqual(database["volumes"], reference["volumes"])
-        # The same for the .env such an installation actually has.
-        self.assertEqual(self.database(dotenv_values(LEGACY_ENV)), database)
+    def test_an_upgrade_cannot_silently_select_a_fresh_database(self):
+        for env in ({}, dotenv_values(LEGACY_ENV)):
+            with self.assertRaises(KeyError):
+                self.selected_file(env)
 
     def test_the_example_does_not_authorize_database_initialization(self):
         # Copying the example's lines into an existing installation must not
@@ -284,12 +273,12 @@ class ComposeTests(unittest.TestCase):
         self.assertNotIn("SENTINEL_POSTGRES_INITIALIZE", example)
         self.assertIn("# SENTINEL_POSTGRES_INITIALIZE=true", (ROOT / ".env.example").read_text())
 
-    def test_a_new_installation_runs_postgresql_18_with_the_versioned_layout(self):
+    def test_a_new_installation_runs_postgresql_19_with_the_versioned_layout(self):
         example = dotenv_values(ROOT / ".env.example")
-        self.assertEqual(example["SENTINEL_POSTGRES"], "18")
+        self.assertEqual(example["SENTINEL_POSTGRES"], "19")
         database = self.database(example)
-        self.assertEqual(database["file"], "postgres-18.yml")
-        self.assertEqual(database["services"]["db"]["image"], "postgres:18-alpine")
+        self.assertEqual(database["file"], "postgres-19.yml")
+        self.assertEqual(database["services"]["db"]["image"], "postgres:19-alpine")
 
     def test_each_version_file_pairs_its_image_with_its_own_volume_and_mount(self):
         # A major version never meets another version's cluster: the image, the
@@ -300,45 +289,22 @@ class ComposeTests(unittest.TestCase):
                 db = document["services"]["db"]
                 self.assertEqual(db["image"], f"postgres:{major}-alpine")
                 self.assertEqual(db["volumes"][0], f"{volume}:{mount}")
-                # PostgreSQL 18 also reads the secrets of a new installation, and only those.
-                self.assertEqual(db["volumes"][1:], [] if major == "16" else ["./secrets:/run/sentinel/secrets:ro"])
+                # PostgreSQL 19 also reads the secrets of a new installation, and only those.
+                self.assertEqual(db["volumes"][1:], ["./secrets:/run/sentinel/secrets:ro"])
                 self.assertEqual(set(document["volumes"]), {volume})
                 # The image's own PGDATA belongs to its layout.
                 self.assertNotIn("PGDATA", db["environment"])
         self.assertEqual(len({volume for volume, _ in LAYOUTS.values()}), len(LAYOUTS))
 
-    def test_version_files_differ_only_in_image_volume_and_initialization_guard(self):
-        # The guard, and on PostgreSQL 18 (new installations) the secrets the init service creates.
-        guard = ("entrypoint", "command", "depends_on")
-
-        def comparable(major: str) -> dict:
-            document = self.version_file(major)
-            db = {**document["services"]["db"], "image": None, "volumes": None}
-            for key in guard:
-                db.pop(key, None)
-            db["environment"] = {
-                name: value
-                for name, value in db["environment"].items()
-                if name not in ("SENTINEL_POSTGRES_INITIALIZE", "POSTGRES_PASSWORD")
-            }
-            return {"services": {"db": db}, "top_level_keys": sorted(document)}
-
-        majors = sorted(LAYOUTS)
-        for other in majors[1:]:
-            self.assertEqual(comparable(majors[0]), comparable(other))
-
-    def test_postgresql_16_is_unchanged_and_only_18_creates_secrets(self):
-        sixteen, eighteen = self.version_file("16"), self.version_file("18")
-        self.assertEqual(set(sixteen["services"]), {"db"})
-        self.assertEqual(sixteen["services"]["db"]["environment"]["POSTGRES_PASSWORD"],
-                         "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}")
-        self.assertEqual(set(eighteen["services"]), {"init", "db"})
-        self.assertEqual(eighteen["services"]["db"]["environment"]["POSTGRES_PASSWORD"], "${POSTGRES_PASSWORD:-}")
-        self.assertEqual(eighteen["services"]["db"]["depends_on"],
+    def test_postgresql_19_initializes_secrets_before_start(self):
+        nineteen = self.version_file("19")
+        self.assertEqual(set(nineteen["services"]), {"init", "db"})
+        self.assertEqual(nineteen["services"]["db"]["environment"]["POSTGRES_PASSWORD"], "${POSTGRES_PASSWORD:-}")
+        self.assertEqual(nineteen["services"]["db"]["depends_on"],
                          {"init": {"condition": "service_completed_successfully"}})
 
     def test_the_init_service_holds_no_secret_and_reaches_nothing(self):
-        init = self.version_file("18")["services"]["init"]
+        init = self.version_file("19")["services"]["init"]
         self.assertEqual(init["entrypoint"], ["python", "-m", "sentinel.secrets", "init"])
         self.assertEqual(init["build"], ".")
         self.assertEqual(init["network_mode"], "none")
@@ -349,13 +315,13 @@ class ComposeTests(unittest.TestCase):
         self.assertEqual(init["user"], "0:0")
         self.assertEqual(init["cap_add"], ["CHOWN", "DAC_READ_SEARCH"])
         self.assertIn("no-new-privileges:true", init["security_opt"])
-        self.assertEqual(init["volumes"], ["./secrets:/run/sentinel/secrets", "postgres18_data:/var/lib/postgresql:ro"])
+        self.assertEqual(init["volumes"], ["./secrets:/run/sentinel/secrets", "postgres19_data:/var/lib/postgresql:ro"])
         # Whether .env sets the database password, never the password itself.
         self.assertEqual(init["environment"], {"SENTINEL_ENV_SETS_DATABASE_PASSWORD": "${POSTGRES_PASSWORD:+yes}"})
         self.assertNotIn("env_file", init)
 
     def test_a_selection_without_a_version_file_cannot_resolve(self):
-        for value in ("17", "18-alpine", "latest", "../x"):
+        for value in ("16", "18", "20", "19-alpine", "latest", "../x"):
             with self.subTest(value=value):
                 self.assertFalse(self.selected_file({"SENTINEL_POSTGRES": value}).is_file())
 
@@ -478,9 +444,7 @@ class ComposeTests(unittest.TestCase):
         self.assertTrue(default.is_file())
         self.assertEqual(dotenv_values(default), {})  # no settings, no secrets
 
-    def test_an_existing_installation_needs_no_new_setting(self):
-        # Every value compose.yml takes from .env has a default, so an .env
-        # made before a setting existed still resolves.
+    def test_only_the_database_version_is_mandatory(self):
         lines = [
             line
             for line in (ROOT / "compose.yml").read_text().splitlines()
@@ -488,7 +452,9 @@ class ComposeTests(unittest.TestCase):
         ]
         references = re.findall(r"\$\{([^}]*)\}", "\n".join(lines))
         self.assertTrue(references)
-        for reference in references:
+        required = [ref for ref in references if ":?" in ref]
+        self.assertEqual([ref.split(":")[0] for ref in required], ["SENTINEL_POSTGRES"])
+        for reference in set(references) - set(required):
             self.assertRegex(reference, r"^[A-Z_0-9]+:-", reference)
         self.assertNotIn("SENTINEL_DB_ROLES", dotenv_values(LEGACY_ENV))
 
@@ -538,7 +504,7 @@ class ComposeTests(unittest.TestCase):
         # the real thing with `docker compose config` (.github/scripts/compose-config-check.sh).
         from sentinel import database
 
-        legacy = dotenv_values(LEGACY_ENV)
+        legacy = dict(dotenv_values(LEGACY_ENV), SENTINEL_POSTGRES="19")
         separate = {name: value for name, value in legacy.items() if name != "POSTGRES_PASSWORD"}
         separate.update(SENTINEL_DB_ROLES="separate", SENTINEL_DB_PASSWORD="runtime-secret",
                         SENTINEL_BOOTSTRAP_ENV_FILE=".env.bootstrap", SENTINEL_MIGRATE_ENV_FILE=".env.migrate")
@@ -815,7 +781,7 @@ def yaml_load(path: Path) -> dict:
     return yaml.safe_load(path.read_text())
 
 class InitializationGuardTests(unittest.TestCase):
-    """The PostgreSQL 18 entrypoint guard, run as Compose would run it, with a
+    """The PostgreSQL 19 entrypoint guard, run as Compose would run it, with a
     stand-in for the image's docker-entrypoint.sh."""
 
     def setUp(self):
@@ -823,7 +789,7 @@ class InitializationGuardTests(unittest.TestCase):
             import yaml
         except ImportError:  # pragma: no cover - CI installs PyYAML
             self.skipTest("PyYAML is not installed")
-        self.db = yaml.safe_load((POSTGRES_DIR / "postgres-18.yml").read_text())["services"]["db"]
+        self.db = yaml.safe_load((POSTGRES_DIR / "postgres-19.yml").read_text())["services"]["db"]
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         base = Path(self.directory.name)
@@ -870,7 +836,7 @@ class InitializationGuardTests(unittest.TestCase):
 
     def test_an_existing_cluster_starts_without_any_setting(self):
         # Restoring a volume that holds a cluster is not an initialization.
-        (self.pgdata / "PG_VERSION").write_text("18\n")
+        (self.pgdata / "PG_VERSION").write_text("19\n")
         result = self.start()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.calls.read_text().strip(), "postgres")
@@ -887,13 +853,13 @@ class InitializationGuardTests(unittest.TestCase):
     def test_the_password_of_dotenv_wins_and_the_secrets_alone_do_not_authorize(self):
         (self.secrets / "postgres_password").write_text("from-the-secrets\n")
         self.assertEqual(self.start().returncode, 1)  # no marker: not a new installation
-        (self.pgdata / "PG_VERSION").write_text("18\n")
+        (self.pgdata / "PG_VERSION").write_text("19\n")
         result = self.start()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(Path(f"{self.calls}.password").read_text(), "from-dotenv")
 
     def test_no_password_at_all_is_refused(self):
-        (self.pgdata / "PG_VERSION").write_text("18\n")
+        (self.pgdata / "PG_VERSION").write_text("19\n")
         result = self.start(POSTGRES_PASSWORD="")
         self.assertEqual(result.returncode, 1)
         self.assertFalse(self.started())
@@ -913,14 +879,6 @@ class InitializationGuardTests(unittest.TestCase):
 
     def test_the_command_is_stated_because_the_entrypoint_is_overridden(self):
         self.assertEqual(self.db["command"], ["postgres"])
-
-    def test_the_postgresql_16_service_has_no_guard(self):
-        import yaml
-
-        db = yaml.safe_load((POSTGRES_DIR / "postgres-16.yml").read_text())["services"]["db"]
-        for key in ("entrypoint", "command"):
-            self.assertNotIn(key, db)
-        self.assertNotIn("SENTINEL_POSTGRES_INITIALIZE", db["environment"])
 
 
 class OperatorGuideTests(unittest.TestCase):
@@ -969,7 +927,7 @@ class OperatorGuideTests(unittest.TestCase):
 
     def test_copies_of_the_environment_the_guides_make_are_never_committed(self):
         copies = {copy for _, line in self.lines() for copy in re.findall(r"\bcp \.env (\S+)", line)}
-        self.assertLessEqual({"env.legacy.backup", "env.pg16.backup"}, copies)
+        self.assertLessEqual({"env.legacy.backup", "env.pg19.backup"}, copies)
         if shutil.which("git") is None or not (ROOT / ".git").exists():
             self.skipTest("not a git checkout")
         for name in sorted(copies | {".env", ".env.bootstrap", ".env.migrate", ".env.tunnel"}):

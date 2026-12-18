@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Separate database logins (SENTINEL_DB_ROLES=separate) on real Docker Compose
-# containers, on the PostgreSQL major version SENTINEL_E2E_POSTGRES names (16 or
-# 18), through the two ways docs/server-deployment.md describes:
+# containers, on PostgreSQL 19, through the two ways docs/server-deployment.md describes:
 #
 #   an existing installation   one superuser login, moved to the separate logins:
 #                              its bootstrap password leaves .env, scripts/postgres-roles.sh
@@ -22,7 +21,7 @@
 # means to run, "SCENARIO PASS <name>" after each and a result line. A scenario that does not
 # run is not a pass: the report fails a run that did not pass every one it announced.
 #
-# Needs the .env made by `ci-env.sh <16|18>`, SENTINEL_E2E_POSTGRES and COMPOSE_PROJECT_NAME
+# Needs the .env made by `ci-env.sh 19`, SENTINEL_E2E_POSTGRES and COMPOSE_PROJECT_NAME
 # (the Compose project it owns, which the CI job removes at the end), and a host without
 # database volumes. CI only: it rewrites .env and creates .env.migrate and .env.bootstrap, which
 # stay, because .env names them and Compose needs them to load the project. Nothing secret is
@@ -50,7 +49,7 @@ adopt=()
 
 # What PostgreSQL refuses the logins of the containers (42501, insufficient privilege), as the
 # statements the scenarios run in them; apps/core/tests/test_compose_e2e_postgres.py runs the same
-# statements against PostgreSQL 16 and 18.
+# statements against PostgreSQL 19.
 RECORD_WRITES=(
     "INSERT INTO django_migrations (app, name, applied) VALUES ('e2e', 'probe', now())"
     "UPDATE django_migrations SET name = name"
@@ -964,14 +963,10 @@ cleanup() {
 
 main() {
     postgres=${SENTINEL_E2E_POSTGRES:-}
-    case "$postgres" in 16 | 18) ;; *) fail "SENTINEL_E2E_POSTGRES must be 16 or 18" ;; esac
+    case "$postgres" in 19) ;; *) fail "SENTINEL_E2E_POSTGRES must be 19" ;; esac
     : "${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME names the Compose project this script owns}"
-    if [ "$postgres" = 18 ]; then
-        grep -qx 'SENTINEL_POSTGRES=18' .env || fail "PostgreSQL 18 is not selected in .env: run ci-env.sh 18 first"
-        grep -qx 'SENTINEL_POSTGRES_INITIALIZE=true' .env || fail "the first start is not authorized in .env: run ci-env.sh 18 first"
-    else
-        if grep -q '^SENTINEL_POSTGRES=' .env; then fail "an installation on PostgreSQL 16 selects no version: run ci-env.sh 16"; fi
-    fi
+    grep -qx 'SENTINEL_POSTGRES=19' .env || fail "PostgreSQL 19 is not selected in .env: run ci-env.sh 19 first"
+    grep -qx 'SENTINEL_POSTGRES_INITIALIZE=true' .env || fail "the first start is not authorized in .env: run ci-env.sh 19 first"
     [ ! -e .env.migrate ] && [ ! -e .env.bootstrap ] || fail ".env.migrate or .env.bootstrap exists"
     [ -z "$(docker compose ps --all --quiet)" ] || fail "the Compose project $COMPOSE_PROJECT_NAME has containers already"
     [ -z "$(docker volume ls --quiet --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME")" ] \

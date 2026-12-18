@@ -74,7 +74,7 @@ class BundleTests(unittest.TestCase):
     def test_every_file_the_compose_files_name_is_in_it(self):
         prefix = f"sentinel-{VERSION}/"
         named = set(re.findall(r"(deploy/[\w./-]+\.(?:yml|env))", self.compose_text))
-        named |= {path.replace("${SENTINEL_POSTGRES:-16}", major) for path in named for major in ("16", "18")}
+        named.add("deploy/postgres/postgres-19.yml")
         named = {path for path in named if "$" not in path}
         self.assertTrue(named)
         for path in named:
@@ -96,11 +96,11 @@ class BundleTests(unittest.TestCase):
                          {key: value for key, value in repository.items() if key != "services"})
 
     def test_the_init_service_runs_the_server_image(self):
-        text = self.files[f"sentinel-{VERSION}/deploy/postgres/postgres-18.yml"].decode()
+        text = self.files[f"sentinel-{VERSION}/deploy/postgres/postgres-19.yml"].decode()
         document = load_yaml(self, text)
         self.assertEqual(document["services"]["init"]["image"], SERVER)
         self.assertNotIn("build", document["services"]["init"])
-        repository = load_yaml(self, (ROOT / "deploy" / "postgres" / "postgres-18.yml").read_text())
+        repository = load_yaml(self, (ROOT / "deploy" / "postgres" / "postgres-19.yml").read_text())
         expected = {key: value for key, value in repository["services"]["init"].items() if key != "build"}
         self.assertEqual({key: value for key, value in document["services"]["init"].items() if key != "image"}, expected)
         self.assertEqual(document["services"]["db"], repository["services"]["db"])
@@ -158,19 +158,18 @@ class ReleaseWorkflowTests(unittest.TestCase):
             self.assertNotIn("if", job)
             self.assertNotIn("continue-on-error", job)
 
-    def test_ci_runs_on_the_tagged_commit_with_extended_rehearsals_available_manually(self):
+    def test_ci_runs_on_the_tagged_commit_with_extended_nightly_and_manual_rehearsals(self):
         self.assertEqual(self.jobs["ci"]["uses"], "./.github/workflows/ci.yml")
         ci = load_yaml(self, (ROOT / ".github" / "workflows" / "ci.yml").read_text())
         self.assertIn("workflow_call", ci[True])
         self.assertIn("workflow_dispatch", ci[True])
-        self.assertEqual(
-            ci["jobs"]["deployment"]["if"],
-            "startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'",
-        )
-        for job in ("first-run", "compose-compatibility", "separate-roles", "database-upgrade"):
+        self.assertEqual(ci[True]["schedule"], [{"cron": "17 2 * * *"}])
+        full = "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')"
+        for job in ("postgres", "deployment", "first-run", "compose-compatibility", "separate-roles", "database-restore"):
             with self.subTest(job=job):
-                self.assertEqual(ci["jobs"][job]["if"], "github.event_name == 'workflow_dispatch'")
-        self.assertIn("!startsWith(github.ref, 'refs/tags/')", ci["jobs"]["postgres"]["if"])
+                self.assertEqual(ci["jobs"][job]["if"], full)
+        for job in ("frontend", "server", "agent", "agent-extras", "security", "packaging"):
+            self.assertIn("github.event_name != 'pull_request'", ci["jobs"][job]["if"])
 
     def test_each_job_may_do_only_its_own_part(self):
         expected = {

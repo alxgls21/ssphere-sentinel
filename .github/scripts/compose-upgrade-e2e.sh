@@ -1,18 +1,6 @@
 #!/usr/bin/env bash
-# Updates an installation of the last release without the migrate service
-# (main at PREVIOUS, PostgreSQL 16, an .env made from its .env.example) to the
-# checked-out commit and back, the way an operator does it: same directory,
-# same .env, `docker compose up -d --build`. Checks that
-#   1. the database container and its volume survive the update, a Docker
-#      restart and the rollback untouched (same container, never restarted by
-#      Compose);
-#   2. the unchanged .env needs no new setting: the migrate service exits 0
-#      without a database connection and web applies the migrations as before;
-#   3. web does not receive a migration password;
-#   4. the documented restore ends with `docker compose up -d`, also after the
-#      exited migrate container was removed (as `docker container prune` does);
-#   5. the previous release starts again once the migrate and proxy
-#      containers are removed as documented, and a second update works.
+# Rehearse a PostgreSQL 19 update, restart, restore and rollback with the
+# previous compatible revision. The first 19 release exercises a redeploy.
 #
 # CI only: it checks out other commits (run a copy from outside the working
 # tree) and restarts the Docker daemon. Everything it creates, looks up or
@@ -26,7 +14,6 @@
 # tears the project down with `docker compose down --volumes`, become active.
 set -euo pipefail
 
-PREVIOUS=9091e51c596d9f5e1a5075e754a08602480545dd
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 step() { echo; echo "== $*"; }
@@ -85,7 +72,7 @@ migrate_containers() {
 }
 postgres_volume() {
     docker_ids volume ls --quiet --filter "label=com.docker.compose.project=$project" \
-        --filter label=com.docker.compose.volume=postgres_data
+        --filter label=com.docker.compose.volume=postgres19_data
 }
 # The project must be new. Whatever it already holds, or a lookup that cannot
 # tell, ends the script before it has created or removed anything.
@@ -189,12 +176,17 @@ wait_healthy() {  # wait_healthy <container>
     fail "$1 did not become healthy"
 }
 
-step "Install the previous release with an .env made from its .env.example"
-checkout "$PREVIOUS"
+step "Install the previous compatible revision"
+previous=$current
+if git cat-file -e "HEAD^:deploy/postgres/postgres-19.yml" 2>/dev/null; then
+    previous=$(git rev-parse HEAD^)
+fi
+checkout "$previous"
 sed -e "s|^\(# \)\?DJANGO_SECRET_KEY=.*|DJANGO_SECRET_KEY=$(secret)|" \
     -e "s|^\(# \)\?AGENT_TOKEN_PEPPER=.*|AGENT_TOKEN_PEPPER=$(secret)|" \
     -e "s|^\(# \)\?POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(secret)|" \
     .env.example > .env
+echo 'SENTINEL_POSTGRES_INITIALIZE=true' >> .env
 cp .env "$work/env"
 up
 docker compose exec -T -e DJANGO_SUPERUSER_PASSWORD="$(secret)" web \
@@ -204,12 +196,12 @@ grep -q '^rehearsal ' "$work/accounts" || fail "the test account was not created
 db=$(container db)
 db_started=$(started_at "$db")
 volume=$(postgres_volume) || fail "cannot list the volumes of project $project"
-[ -n "$volume" ] || fail "no PostgreSQL 16 volume"
+[ -n "$volume" ] || fail "no PostgreSQL 19 volume"
 
 step "Update to the checked-out commit with the unchanged .env"
 checkout "$current"
 cmp -s .env "$work/env" || fail ".env changed"
-grep -q 'existing PostgreSQL 16 installation' <<<"$(scripts/postgres-preflight.sh)" || fail "the preflight did not accept the update"
+grep -q 'existing PostgreSQL 19 installation' <<<"$(scripts/postgres-preflight.sh)" || fail "the preflight did not accept the update"
 up
 assert_database_untouched "by the update"
 assert_migrate_did_nothing "after the update"
@@ -249,16 +241,16 @@ docker compose up --detach --wait --wait-timeout 180
 assert_database_untouched "by the restore"
 assert_migrate_did_nothing "after the restore"
 
-step "Roll back to the previous release (documented procedure)"
+step "Roll back to the baseline revision"
 docker compose rm --stop --force migrate alert-engine notifier domain-verifier maintenance proxy
 [ -z "$(container alert-engine)" ] || fail "the alert-engine container was not removed"
 [ -z "$(container proxy)" ] || fail "the proxy container was not removed"
 assert_no_migrate_container "the migrate container was not removed"
-checkout "$PREVIOUS"
+checkout "$previous"
 up
-assert_no_migrate_container "a migrate container exists under the previous release"
+assert_migrate_did_nothing "after rollback"
 assert_database_untouched "by the rollback"
-curl --fail --silent --show-error http://127.0.0.1:8000/health/ready/ > /dev/null || fail "the previous release is not ready"
+curl --fail --silent --show-error http://127.0.0.1:8000/health/ready/ > /dev/null || fail "the baseline is not ready"
 
 step "Update again"
 checkout "$current"

@@ -33,7 +33,7 @@ case "$*" in
     "version --format {{.Server.Version}}") echo "$FAKE_ENGINE" ;;
     "compose version --short") echo "$FAKE_COMPOSE" ;;
     "compose config") printf 'name: sentinel\\nservices: {}\\n' ;;
-    "compose config --volumes") echo postgres18_data ;;
+    "compose config --volumes") echo postgres19_data ;;
     "volume ls --quiet") for volume in $FAKE_VOLUMES; do echo "$volume"; done ;;
     "volume inspect --format {{.CreatedAt}} "*) echo "2026-01-01 00:00:00 +0000 UTC" ;;
     "compose pull --quiet") ;;
@@ -130,11 +130,11 @@ class InstallScriptTests(unittest.TestCase):
     def test_behind_a_reverse_proxy(self):
         result = self.install(*self.local("0.1.0"), "--url", "https://sentinel.example.com", "--proxy", "--yes")
         self.assertEqual(result.returncode, 0, self.output)
-        self.assertEqual(self.env(), {"SENTINEL_URL": "https://sentinel.example.com", "SENTINEL_POSTGRES": "18",
+        self.assertEqual(self.env(), {"SENTINEL_URL": "https://sentinel.example.com", "SENTINEL_POSTGRES": "19",
                                       "SENTINEL_HTTP_BIND": "127.0.0.1", "SENTINEL_HTTP_PORT": "8000"})
         self.assertEqual(self.mode(".env"), 0o600)
         self.assertEqual((self.dir / ".sentinel-release").read_text().strip(), "0.1.0")
-        for name in ("compose.yml", "compose.tunnel.yml", ".env.example", "deploy/postgres/postgres-18.yml"):
+        for name in ("compose.yml", "compose.tunnel.yml", ".env.example", "deploy/postgres/postgres-19.yml"):
             self.assertTrue((self.dir / name).is_file(), name)
         self.assertEqual(self.mode("scripts/postgres-preflight.sh"), 0o755)
         self.assertFalse((self.dir / ".env.tunnel").exists())
@@ -249,6 +249,16 @@ class InstallScriptTests(unittest.TestCase):
         (self.dir / "secrets").mkdir(exist_ok=True)
         (self.dir / "secrets" / "agent_token_pepper").write_text("kept\n")
         return (self.dir / ".env").read_text()
+
+    def test_older_installations_are_refused_before_replacing_files(self):
+        settings = self.installed()
+        for value in ("", "SENTINEL_POSTGRES=16", "SENTINEL_POSTGRES=18"):
+            (self.dir / ".env").write_text(settings.replace("SENTINEL_POSTGRES=19", value))
+            result = self.install(*self.local("0.2.0"), "--yes")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("PostgreSQL 19 is required", self.output)
+            self.assertEqual((self.dir / ".sentinel-release").read_text().strip(), "0.1.0")
+            self.assertFalse((self.dir / "backups").exists())
 
     def test_an_update_backs_up_first_and_keeps_the_settings(self):
         settings = self.installed("0.1.0")

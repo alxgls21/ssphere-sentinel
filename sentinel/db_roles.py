@@ -172,11 +172,7 @@ every start refuse while a managed role may create a large object
 belongs to, by any function that creates one (an alias of one included), or
 by a large-object function this program does not know.
 
-PostgreSQL 16 to 18 only. ``GRANT ... WITH INHERIT FALSE, SET TRUE`` and the
-membership options in ``pg_auth_members`` exist from 16; the MAINTAIN
-privilege exists from 17 and is only ever looked for (and revoked from
-``sentinel_app``) there; nothing is granted with ALL, which means a
-different set of privileges in 17 and later.
+PostgreSQL 19 only. Grants are explicit, including checks for MAINTAIN.
 """
 
 from __future__ import annotations
@@ -194,8 +190,10 @@ from dataclasses import dataclass
 
 from sentinel.database import (
     BOOTSTRAP_PASSWORD,
+    MAX_SERVER_VERSION,
     MIGRATION_ROLE,
     MIGRATIONS_TABLE,
+    MIN_SERVER_VERSION,
     OWNER_ROLE,
     PROVISIONING_LOCK,
     RESTRICTED_SCHEMA,
@@ -213,8 +211,6 @@ SEARCH_PATH = "public, pg_temp"
 SCRAM_ITERATIONS = 4096
 SCRAM_SALT_BYTES = 16
 
-MIN_SERVER_VERSION = 160000
-MAX_SERVER_VERSION = 189999
 
 # Passwords: what `secrets.token_urlsafe` and base64 produce. Nothing that a
 # shell, an env file or SASLprep would change (no "~": a shell expands it
@@ -650,8 +646,7 @@ UNEXPECTED_ACCESS = f"""\
                     THEN 'PUBLIC' ELSE h.name END
           FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace, {HOLDERS},
                pg_catalog.unnest(ARRAY['USAGE', 'SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']
-                                 || CASE WHEN pg_catalog.current_setting('server_version_num')::integer >= 170000
-                                         THEN ARRAY['MAINTAIN'] ELSE ARRAY[]::text[] END) asked
+                                 || ARRAY['MAINTAIN']) asked
          WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f', 't', 'S') AND n.nspname NOT IN ('pg_catalog', 'information_schema')
            AND NOT (n.oid = {PUBLIC_SCHEMA} AND c.relkind IN ('r', 'p', 'S'))
            -- Its owner holds what it owns (the owner role, the TOAST tables of its tables;
@@ -947,7 +942,7 @@ def _session_checks(database: str) -> str:
 DO $sentinel_session$
 BEGIN
   IF pg_catalog.current_setting('server_version_num')::integer NOT BETWEEN {MIN_SERVER_VERSION} AND {MAX_SERVER_VERSION} THEN
-    RAISE EXCEPTION 'sentinel-roles: PostgreSQL % is not supported (16 to 18)', pg_catalog.current_setting('server_version');
+    RAISE EXCEPTION 'sentinel-roles: PostgreSQL % is not supported (19 only)', pg_catalog.current_setting('server_version');
   END IF;
   IF pg_catalog.current_setting('is_superuser') <> 'on' THEN
     RAISE EXCEPTION 'sentinel-roles: run this as the bootstrap superuser (docker compose exec db psql)';
@@ -1158,14 +1153,11 @@ DECLARE
   relation record;
   privilege text;
   app_oid oid := {APP_NAME}::pg_catalog.regrole;
-  extra text[] := ARRAY['TRUNCATE', 'REFERENCES', 'TRIGGER'];
+  extra text[] := ARRAY['TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN'];
   wanted text[];
   unwanted text[];
 BEGIN
-  IF pg_catalog.current_setting('server_version_num')::integer >= 170000 THEN
-    extra := extra || ARRAY['MAINTAIN'];
-    EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE {OWNER} IN SCHEMA {SCHEMA} REVOKE MAINTAIN ON TABLES FROM {APP}';
-  END IF;
+  EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE {OWNER} IN SCHEMA {SCHEMA} REVOKE MAINTAIN ON TABLES FROM {APP}';
   FOR relation IN
     SELECT c.oid::pg_catalog.regclass AS oid, c.relname AS name, c.relacl AS acl
       FROM pg_catalog.pg_class c
@@ -1199,8 +1191,8 @@ BEGIN
     END LOOP;
   END LOOP;
   -- Column privileges: the runtime role needs none, and the table ACLs above do not show them
-  -- (INSERT on the columns of django_migrations is INSERT into it). Dropped columns keep
-  -- theirs in PostgreSQL 16, where they no longer matter.
+  -- (INSERT on the columns of django_migrations is INSERT into it). Privileges on dropped
+  -- columns no longer matter.
   FOR relation IN
     SELECT DISTINCT a.attrelid::pg_catalog.regclass AS oid, a.attname AS name
       FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_class c ON c.oid = a.attrelid,
@@ -1405,8 +1397,7 @@ def _check_block(name: str, database: str, superuser_checks: str, *, only_in_sta
     FOREACH privilege IN ARRAY CASE WHEN relation.name = {_literal(MIGRATIONS_TABLE)}
                                     THEN ARRAY['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']
                                     ELSE ARRAY['TRUNCATE', 'REFERENCES', 'TRIGGER'] END
-                            || CASE WHEN pg_catalog.current_setting('server_version_num')::integer >= 170000
-                                    THEN ARRAY['MAINTAIN'] ELSE ARRAY[]::text[] END LOOP
+                            || ARRAY['MAINTAIN'] LOOP
       -- On some of the columns is enough for INSERT, UPDATE and REFERENCES. (PL/pgSQL ends
       -- the condition of IF at the first THEN outside parentheses: the CASE needs them.)
       IF (CASE WHEN privilege IN ('INSERT', 'UPDATE', 'REFERENCES')

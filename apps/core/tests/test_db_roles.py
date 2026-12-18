@@ -1,7 +1,7 @@
 """The PostgreSQL role provisioning program (sentinel/db_roles.py), read as text.
 
 These tests check what the generator writes: the statements, their order, the
-quoting, the values it accepts. Whether PostgreSQL 16 and 18 then do what the
+quoting, the values it accepts. Whether PostgreSQL 19 then do what the
 program asks is not something they can show; a real server has to.
 """
 
@@ -613,7 +613,7 @@ class PrivilegeTests(SimpleTestCase):
     def test_existing_tables_get_exactly_the_runtime_privileges(self):
         grants = squash(dict(do_blocks(program().sql))["sentinel_grants"])
         self.assertIn("wanted := ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE'];", grants)
-        self.assertIn("extra text[] := ARRAY['TRUNCATE', 'REFERENCES', 'TRIGGER'];", grants)
+        self.assertIn("extra text[] := ARRAY['TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN'];", grants)
         self.assertIn("c.relkind IN ('r', 'p')", grants)
         # Missing privileges are granted, and only directly held ones are revoked: a rerun changes nothing.
         self.assertIn(
@@ -867,7 +867,7 @@ RAISE = "THEN RAISE EXCEPTION"
 OIDS = "owner_oid, migrate_oid, app_oid"
 
 SESSION_GUARDS = (
-    f"IF pg_catalog.current_setting('server_version_num')::integer NOT BETWEEN 160000 AND 189999 {RAISE}",
+    f"IF pg_catalog.current_setting('server_version_num')::integer NOT BETWEEN 190000 AND 199999 {RAISE}",
     f"IF pg_catalog.current_setting('is_superuser') <> 'on' {RAISE}",
     f"IF pg_catalog.current_database() <> 'sentinel' {RAISE}",
     f"IF session_user IN ('sentinel_owner', 'sentinel_migrate', 'sentinel_app') {RAISE}",
@@ -1228,9 +1228,7 @@ class GuardTests(SimpleTestCase):
         self.assertGuards(verify, VERIFY_GUARDS + TRIPWIRE_GUARDS + (passwords,))
 
 
-# Every catalog object the program names, each one present in PostgreSQL 16. The
-# recent ones: pg_has_role's 'SET' and the membership options (16), sha256 (11),
-# regrole and regnamespace (9.5). A new name here needs that check too.
+# Every catalog object referenced by the role checks on PostgreSQL 19.
 CATALOG = {
     "acldefault", "pg_attribute", "pg_auth_members", "pg_authid", "pg_cast", "pg_class", "pg_database", "pg_db_role_setting",
     "pg_default_acl", "pg_depend", "pg_event_trigger", "pg_extension", "pg_locks", "pg_namespace", "pg_operator",
@@ -1238,13 +1236,12 @@ CATALOG = {
     "aclexplode", "convert_to", "count", "current_database", "current_setting", "encode", "format",
     "has_any_column_privilege", "has_database_privilege", "has_schema_privilege", "has_sequence_privilege",
     "has_table_privilege", "pg_backend_pid", "pg_describe_object", "pg_has_role", "pg_try_advisory_xact_lock", "regexp_replace", "sha256", "string_agg",
-    # The provisioning history (LIFECYCLE): in PostgreSQL long before 16.
+    # The provisioning history (LIFECYCLE): metadata.
     "num_nonnulls", "obj_description", "set_config",
-    # Who may create large objects (LARGE_OBJECTS): long before 16 too.
+    # Who may create large objects (LARGE_OBJECTS): functions.
     "pg_language", "lo_unlink",
     "name", "regclass", "regnamespace", "regoperator", "regprocedure", "regrole", "regtype",
-    # What else the roles could be given, checked by UNEXPECTED_ACCESS: in PostgreSQL 16 since 15
-    # (pg_parameter_acl, has_parameter_privilege) or long before.
+    # Privileges checked by UNEXPECTED_ACCESS.
     "pg_init_privs", "pg_largeobject_metadata", "pg_parameter_acl", "pg_foreign_data_wrapper", "pg_foreign_server",
     "pg_tablespace", "has_foreign_data_wrapper_privilege", "has_server_privilege", "has_tablespace_privilege",
     "has_parameter_privilege", "quote_ident", "unnest",
@@ -1255,47 +1252,26 @@ CATALOG = {
 
 
 class VersionTests(SimpleTestCase):
-    def test_postgresql_16_to_18_only(self):
+    def test_postgresql_19_only(self):
         session = dict(do_blocks(program().sql))["sentinel_session"]
-        self.assertIn("NOT BETWEEN 160000 AND 189999", session)
-        self.assertEqual((db_roles.MIN_SERVER_VERSION, db_roles.MAX_SERVER_VERSION), (160000, 189999))
+        self.assertIn("NOT BETWEEN 190000 AND 199999", session)
+        self.assertEqual((db_roles.MIN_SERVER_VERSION, db_roles.MAX_SERVER_VERSION), (190000, 199999))
 
-    def test_every_catalog_object_named_is_one_checked_for_postgresql_16(self):
+    def test_every_catalog_object_named_is_one_checked_for_postgresql_19(self):
         named = set()
         for sql in programs():
             named |= set(re.findall(r"pg_catalog\.(\w+)", sql))
         self.assertEqual(named, CATALOG)
 
-    def test_maintain_is_only_looked_for_where_it_exists(self):
-        sql = program("auth_user").sql
-        self.assertNotIn("MAINTAIN", code_everywhere(sql))
-        for tag, text in do_blocks(sql):
-            if "MAINTAIN" in text:
-                self.assertIn("pg_catalog.current_setting('server_version_num')::integer >= 170000", text, tag)
-        blocks = {tag: squash(uncommented(text)) for tag, text in do_blocks(sql)}
-        # Only under the version check: PostgreSQL 16 has no MAINTAIN, and a bare 'MAINTAIN'
-        # would be read as an array literal.
-        self.assertIn(
-            "IF pg_catalog.current_setting('server_version_num')::integer >= 170000 THEN"
-            " extra := extra || ARRAY['MAINTAIN'];"
-            " EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE \"sentinel_owner\" IN SCHEMA public REVOKE MAINTAIN ON TABLES FROM \"sentinel_app\"';"
-            " END IF;",
-            blocks["sentinel_grants"],
-        )
-        self.assertIn(
-            "|| CASE WHEN pg_catalog.current_setting('server_version_num')::integer >= 170000"
-            " THEN ARRAY['MAINTAIN'] ELSE ARRAY[]::text[] END LOOP",
-            blocks["sentinel_verify"],
-        )
-        self.assertIn(
-            "|| CASE WHEN pg_catalog.current_setting('server_version_num')::integer >= 170000"
-            " THEN ARRAY['MAINTAIN'] ELSE ARRAY[]::text[] END) asked",
-            blocks["sentinel_verify"],
-        )
+    def test_maintain_is_always_checked_and_revoked(self):
+        blocks = {tag: squash(uncommented(text)) for tag, text in do_blocks(program("auth_user").sql)}
+        self.assertIn('REVOKE MAINTAIN ON TABLES FROM "sentinel_app"', blocks["sentinel_grants"])
+        self.assertIn("|| ARRAY['MAINTAIN'] LOOP", blocks["sentinel_verify"])
+        self.assertIn("|| ARRAY['MAINTAIN']) asked", blocks["sentinel_verify"])
         self.assertEqual({tag: text.count("MAINTAIN") for tag, text in blocks.items() if "MAINTAIN" in text},
                          {"sentinel_preflight": 1, "sentinel_reapply": 2, "sentinel_grants": 2, "sentinel_verify": 2})
 
-    def test_known_names_of_postgresql_17_and_18_are_not_used(self):
+    def test_grants_are_explicit_and_do_not_use_unrelated_settings(self):
         sql = "".join(programs())
         # 17: pg_maintain, transaction_timeout, allow_alter_system, event_triggers; 18: the rest.
         for newer in ("pg_maintain", "transaction_timeout", "allow_alter_system", "event_triggers",
@@ -1658,7 +1634,7 @@ class LargeObjectTests(SimpleTestCase):
     by the C function they call, and every large-object function PostgreSQL has classified."""
 
     def test_every_large_object_function_of_postgresql_is_classified(self):
-        # PostgreSQL 18.6 has these 20 (test_database_startup_postgres compares them with the
+        # PostgreSQL 19 has these 20 (test_database_startup_postgres compares them with the
         # server's own); a function in neither list is refused.
         self.assertEqual(set(db_roles.LARGE_OBJECT_CREATORS),
                          {"be_lo_creat", "be_lo_create", "be_lo_from_bytea", "be_lo_import", "be_lo_import_with_oid"})

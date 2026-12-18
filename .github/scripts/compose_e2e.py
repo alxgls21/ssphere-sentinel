@@ -103,7 +103,7 @@ SERVICES = {
     },
     # The console's front door: no secret of any kind, and no variable that could hold one.
     "proxy": {"kinds": set(), "variables": {}},
-    # The secrets of a new installation (PostgreSQL 18 only): whether .env sets the database password, never it.
+    # The secrets of a new installation (PostgreSQL 19 only): whether .env sets the database password, never it.
     "init": {"kinds": set(), "variables": {"SENTINEL_ENV_SETS_DATABASE_PASSWORD": OWN}},
 }
 # Services of one PostgreSQL version: in the configuration only then.

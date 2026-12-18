@@ -1,15 +1,5 @@
-# PostgreSQL 18 database service: used when SENTINEL_POSTGRES=18, which
-# .env.example sets for new installations.
-# The 18 image keeps its cluster in /var/lib/postgresql/18/docker, below a single
-# mount at /var/lib/postgresql (which is what lets a later major upgrade use
-# pg_upgrade).
-#
-# Apart from the image, the volume, the initialization guard and the secrets of a
-# new installation below (the init service), every version file defines the
-# service the same way (tests/deployment checks it).
-# The image and the volume belong together: never point a different PostgreSQL
-# major version at postgres18_data. docs/server-deployment.md describes the
-# supported way to move between versions.
+# PostgreSQL 19 only. PGDATA is /var/lib/postgresql/19/docker.
+# Keep the volume separate from all previous major versions.
 
 services:
   # The secrets of a new installation, created in ./secrets before the database
@@ -26,7 +16,7 @@ services:
       SENTINEL_ENV_SETS_DATABASE_PASSWORD: ${POSTGRES_PASSWORD:+yes}
     volumes:
       - ./secrets:/run/sentinel/secrets
-      - postgres18_data:/var/lib/postgresql:ro
+      - postgres19_data:/var/lib/postgresql:ro
     read_only: true
     cap_drop:
       - ALL
@@ -42,7 +32,7 @@ services:
         max-file: "5"
 
   db:
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-sentinel}
@@ -82,7 +72,7 @@ services:
       init:
         condition: service_completed_successfully
     volumes:
-      - postgres18_data:/var/lib/postgresql
+      - postgres19_data:/var/lib/postgresql
       - ./secrets:/run/sentinel/secrets:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
@@ -102,4 +92,4 @@ services:
         max-file: "5"
 
 volumes:
-  postgres18_data:
+  postgres19_data:

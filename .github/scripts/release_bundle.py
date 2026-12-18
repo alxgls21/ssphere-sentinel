@@ -32,8 +32,7 @@ IMAGE = re.compile(r"^ghcr\.io/[a-z0-9][a-z0-9._/-]*@sha256:[0-9a-f]{64}$")
 FILES = (
     "compose.yml",
     "compose.tunnel.yml",
-    "deploy/postgres/postgres-16.yml",
-    "deploy/postgres/postgres-18.yml",
+    "deploy/postgres/postgres-19.yml",
     "deploy/compose/no-bootstrap-secrets.env",
     "deploy/compose/no-migration-secrets.env",
     "scripts/postgres-preflight.sh",
@@ -43,7 +42,7 @@ FILES = (
 EXECUTABLE = {"scripts/postgres-preflight.sh"}
 
 # The builds of the Compose files, each replaced by its image: the proxy's, and the server image's for every
-# other service (those of compose.yml and the init service of the PostgreSQL 18 file).
+# other service (those of compose.yml and the init service of the PostgreSQL 19 file).
 SERVER_BUILD = re.compile(r"^(?P<indent> +)build: \.\n", re.MULTILINE)
 PROXY_BUILD = re.compile(
     r"^(?P<indent> +)build:\n"
@@ -56,7 +55,7 @@ PROXY_BUILD = re.compile(
 # (proxy builds, server builds) of each file that builds an image.
 BUILDS = {
     "compose.yml": (1, 6),  # proxy; migrate, web, alert-engine, notifier, domain-verifier, maintenance
-    "deploy/postgres/postgres-18.yml": (0, 1),  # init
+    "deploy/postgres/postgres-19.yml": (0, 1),  # init
 }
 
 

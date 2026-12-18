@@ -190,6 +190,9 @@ SEPARATE = "separate"
 RUNTIME = "runtime"
 MIGRATE = "migrate"
 
+MIN_SERVER_VERSION = 190000
+MAX_SERVER_VERSION = 199999
+
 OWNER_ROLE = "sentinel_owner"
 MIGRATION_ROLE = "sentinel_migrate"
 RUNTIME_ROLE = "sentinel_app"
@@ -404,6 +407,8 @@ def refusal(connection) -> str | None:
     while the connection is open; the caller closes a refused connection,
     which lets the lock go.
     """
+    if not MIN_SERVER_VERSION <= connection.info.server_version <= MAX_SERVER_VERSION:
+        return "Sentinel requires PostgreSQL 19. Restore an older database into a new PostgreSQL 19 cluster before starting."
     (admitted,) = _fetch(connection, ADMISSION_QUERY)
     if admitted is not None and (not admitted or _fetch(connection, PROVISIONING_QUERY)[0]):
         return (

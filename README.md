@@ -70,8 +70,7 @@ for the release being installed.
 
 ## Requirements
 
-- Server: Python 3.14+ and PostgreSQL 16 or 18 (PostgreSQL 18 for new Compose
-  installations).
+- Server: Python 3.14+ and PostgreSQL 19 only.
 - Agent: Python 3.11+ and `psutil`; Docker and SNMP support are optional extras.
 - `pip` and a Python virtual environment.
 - Docker Engine 24+ and Docker Compose 2.24+ only for the Compose deployment.
@@ -387,12 +386,12 @@ for deployment warnings that must not be relaxed for convenience.
 ## Support policy
 
 The support matrix below is covered by branch CI, the release smoke test, and
-the extended Docker and PostgreSQL rehearsals available through manual CI.
+the extended Docker and PostgreSQL rehearsals below.
 
 | Part | Supported | Why |
 | --- | --- | --- |
 | Server | The release's Docker image: Python 3.14 and Django 6.1 | `scripts/install.sh` installs it; nobody chooses the versions |
-| PostgreSQL | 18 for new installations, 16 for installations not moved yet | [PostgreSQL versions](docs/server-deployment.md#postgresql-versions) |
+| PostgreSQL | 19 only | [PostgreSQL versions](docs/server-deployment.md#postgresql-versions) |
 | Docker | Engine 24+, Compose 2.24+ (the oldest, 2.24.6, and the current release are tested) | Ubuntu 24.04 packages Compose 2.24 |
 | Agent | Python 3.11+ on Linux (3.11 and 3.14 are tested, with the extras at their lowest and latest versions) | It runs on the monitored hosts, with the Python they have |
 | Console | The browsers Vite's build targets | [Frontend guide](frontend/README.md) |
@@ -404,8 +403,8 @@ Anything else may work, and is not tested.
 A release is a tag `vX.Y.Z` (or `vX.Y.Z-rc.N` for a pre-release) on `main`,
 after the version in `pyproject.toml` and `agent/__init__.py` has been set to
 `X.Y.Z` in a commit. Pushing the tag starts
-[`.github/workflows/release.yml`](.github/workflows/release.yml). It runs core CI
-and the Compose stack and systemd agent smoke test on the tagged commit, then builds
+[`.github/workflows/release.yml`](.github/workflows/release.yml). It runs the full CI suite on the tagged commit, including the Compose stack
+and systemd agent smoke test, then builds
 the server and proxy images on the GitHub Container
 Registry (linux/amd64, with an SBOM and a provenance attestation), then the
 installation bundle installed by the release's own `scripts/install.sh` on a
@@ -416,9 +415,12 @@ A release that fails part-way publishes no release and moves no tag (images
 it already pushed keep only their version tag): fix the cause and tag the next
 patch version.
 
-Use **Actions → CI → Run workflow** to run the extended rehearsals for first
-installation, Compose compatibility and rollback, separate database logins,
-and PostgreSQL 16 to 18 upgrades.
+Branch pushes and pull requests from forks run server tests on PostgreSQL 19,
+frontend, agent (both Python versions and extras), packaging and security checks.
+Every night at 02:17 UTC, on **Actions → CI → Run workflow**, and before publishing
+a release, CI also runs both database password modes, installation, Compose
+compatibility, systemd, separate roles, backup, restore and rollback checks.
+The nightly run uses the default branch.
 
 The first release creates the two packages on GitHub as private: make them
 public once, in each package's settings (*Package settings → Change

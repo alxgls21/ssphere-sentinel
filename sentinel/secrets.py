@@ -3,7 +3,7 @@ read-only at /run/sentinel/secrets.
 
     python -m sentinel.secrets init
 
-runs before the database starts, at every start (the init service, deploy/postgres/postgres-18.yml):
+runs before the database starts, at every start (the init service, deploy/postgres/postgres-19.yml):
 
 - .env sets the database password (an installation that keeps its secrets there): nothing to do.
 - A new installation, with no secrets and no database: it creates the three secrets, each a file of its own,
@@ -43,10 +43,10 @@ FILES = {
 }
 DATABASE_PASSWORD = "POSTGRES_PASSWORD"
 # Written with the secrets of a new installation; the database's initialization guard reads it as the
-# authorization SENTINEL_POSTGRES_INITIALIZE=true gives (deploy/postgres/postgres-18.yml).
+# authorization SENTINEL_POSTGRES_INITIALIZE=true gives (deploy/postgres/postgres-19.yml).
 INITIALIZE_MARKER = "initialize-database"
-# The PostgreSQL 18 image's data directory, below the volume the init service mounts read-only.
-DATABASE_DIR = Path("/var/lib/postgresql/18/docker")
+# The PostgreSQL 19 image's data directory, below the volume the init service mounts read-only.
+DATABASE_DIR = Path("/var/lib/postgresql/19/docker")
 # The user and group the application image runs as (Dockerfile).
 OWNER = 10001
 SECRET_BYTES = 48

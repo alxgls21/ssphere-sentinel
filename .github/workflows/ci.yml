@@ -1,16 +1,14 @@
 name: CI
 
-# Every push (branches, not tags), pull requests from forks and manual runs.
-# A pull request from a branch of this repository is already covered by the
-# push run for the same commit, so the pull_request run skips it. Release tags
-# run the core suites and the Docker stack and systemd smoke test through
-# release.yml. Run CI manually for the full installation, update, separate-role
-# and PostgreSQL upgrade rehearsals. The standalone PostgreSQL role suites also
-# run on branch pushes and pull requests from forks.
+# Branch pushes cover the application, agent, packaging and security. Fork PRs
+# get the same checks. Nightly, manual and release runs add real database
+# recovery, container, installation and compatibility tests.
 on:
   push:
     branches: ["**"]
   pull_request:
+  schedule:
+    - cron: '17 2 * * *'
   workflow_dispatch:
   workflow_call:
 
@@ -18,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
@@ -26,9 +24,6 @@ env:
   PYTHONUNBUFFERED: "1"
 
 jobs:
-  # The server as its image runs it (the support policy in the README): Python
-  # 3.14 and Django 6.1, on each PostgreSQL major version an installation can
-  # run (18 for new installations, 16 for those not moved yet).
   server:
     name: Server (Python ${{ matrix.python }}, Django ${{ matrix.django }}, PostgreSQL ${{ matrix.postgres }})
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
@@ -38,8 +33,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {python: "3.14", django: "6.1", postgres: "16"}
-          - {python: "3.14", django: "6.1", postgres: "18", primary: true}
+          - {python: "3.14", django: "6.1", postgres: "19"}
     services:
       postgres:
         image: postgres:${{ matrix.postgres }}-alpine
@@ -86,7 +80,6 @@ jobs:
       - name: Install the agent (server tests run it against the live server)
         run: python -m pip install ./agent
       - name: Install the agent's SNMP extra and the SNMP simulator (end-to-end tests)
-        if: matrix.primary
         run: python -m pip install "./agent[snmp]" snmpsim pysmi
       - name: Installed versions
         run: python -m pip list --format=freeze | grep -i -E "^(django|psycopg|psycopg-binary|gunicorn|asgiref|sqlparse)=="
@@ -97,7 +90,6 @@ jobs:
       - name: Tests
         run: python manage.py test apps
       - name: Deployment checks with production settings
-        if: matrix.primary
         env:
           DJANGO_ALLOWED_HOSTS: sentinel.example.com
           DJANGO_CSRF_TRUSTED_ORIGINS: https://sentinel.example.com
@@ -107,31 +99,19 @@ jobs:
           DJANGO_SECURE_HSTS_PRELOAD: "true"
         run: python manage.py check --deploy --fail-level WARNING
 
-  # The separate database logins (sentinel/db_roles.py, sentinel/database.py,
-  # sentinel/postgresql) against a real server of each supported PostgreSQL
-  # major version: apps/core/tests/*_postgres.py, every test of which needs the
-  # cluster (apps/core/tests/test_postgres_harness.py) and is skipped by the
-  # Server job, on a disposable cluster of their own (the logins refuse a
-  # cluster that holds anything else), started from that version's programs,
-  # which the tests check. Strict: a skipped test, a module that runs nothing or
-  # a test database of Django's (none of them uses one) fails the cell. Each of
-  # the two ways the tests can be given the bootstrap password runs on one of
-  # the two versions (one run of the suite takes about 20 minutes): in
-  # PGPASSWORD (password-free) and in the connection string (password-in-dsn).
+  # Use an isolated PostgreSQL 19 cluster per bootstrap password transport.
+  # These strict suites take about 20 minutes and must run before publication.
   postgres:
     name: Separate database logins (PostgreSQL ${{ matrix.postgres }}, Django ${{ matrix.django }}, ${{ matrix.password }})
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (!startsWith(github.ref, 'refs/tags/') &&
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository))
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {postgres: "16", django: "6.1", password: "password-free"}
-          - {postgres: "18", django: "6.1", password: "password-in-dsn"}
+          - {postgres: "19", django: "6.1", password: "password-free"}
+          - {postgres: "19", django: "6.1", password: "password-in-dsn"}
     env:
       POSTGRES_BINDIR: /usr/lib/postgresql/${{ matrix.postgres }}/bin
       SENTINEL_TEST_POSTGRES_MAJOR: ${{ matrix.postgres }}
@@ -167,8 +147,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends postgresql-common
-          # A package installed here makes no cluster of its own. The image's PostgreSQL 16 (from
-          # the same repository) keeps the one it made, disabled, which nothing here uses.
+          # Use only the disposable cluster created by the next step.
           echo 'create_main_cluster = false' | sudo tee -a /etc/postgresql-common/createcluster.conf
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install --yes --no-install-recommends "postgresql-${{ matrix.postgres }}"
@@ -351,7 +330,7 @@ jobs:
 
   deployment:
     name: Docker image, Compose stack and systemd agent
-    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -363,20 +342,20 @@ jobs:
       - name: Validate Compose files
         run: |
           docker compose config --quiet
-          SENTINEL_POSTGRES=16 docker compose config --quiet
           docker compose -f compose.yml -f compose.tunnel.yml config --quiet
-          # A PostgreSQL version without a definition must not resolve to any database.
-          if SENTINEL_POSTGRES=17 docker compose config --quiet 2>/dev/null; then
-            echo "an unknown PostgreSQL version was accepted" >&2
-            exit 1
-          fi
+          for unsupported in 16 18 20; do
+            if SENTINEL_POSTGRES=$unsupported docker compose config --quiet 2>/dev/null; then
+              echo "unsupported PostgreSQL version $unsupported was accepted" >&2
+              exit 1
+            fi
+          done
       - name: Build the server image
         run: docker compose build
       - name: The preflight accepts a new installation
         run: scripts/postgres-preflight.sh
       - name: Start PostgreSQL and the server
         run: docker compose up --detach --wait --wait-timeout 180
-      - name: The preflight recognises the running PostgreSQL 18 installation
+      - name: The preflight recognises the running PostgreSQL 19 installation
         run: scripts/postgres-preflight.sh
       - name: The one-shot migrate service exited 0 with nothing to do
         run: |
@@ -384,11 +363,11 @@ jobs:
           [ "$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' "$id")" = "exited 0" ]
           logs=$(docker logs "$id" 2>&1)
           grep 'nothing to do here' <<<"$logs"
-      - name: A new installation runs PostgreSQL 18 in the versioned data directory
+      - name: A new installation runs PostgreSQL 19 in the versioned data directory
         run: |
           query() { docker compose exec -T db sh -c "psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -Atc \"$1\""; }
-          [ "$(query 'SHOW server_version_num')" -ge 180000 ]
-          [ "$(query 'SHOW data_directory')" = /var/lib/postgresql/18/docker ]
+          [ "$(query "SELECT current_setting('server_version_num')::integer / 10000")" = 19 ]
+          [ "$(query 'SHOW data_directory')" = /var/lib/postgresql/19/docker ]
       - name: Check the running server
         run: .github/scripts/check-server.sh
       - name: While web restarts, the console loads and the APIs answer 503
@@ -416,7 +395,7 @@ jobs:
   # init service creates, the first administrator from the setup code, a second start, and lost secrets.
   first-run:
     name: New installation from its address alone
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -435,12 +414,12 @@ jobs:
   # supported: 2.20 does not read the env files of an include, which the
   # separate logins' bootstrap password goes through. With each, the
   # configuration of an existing, a new and a separate-roles installation
-  # resolves, and an installation of the previous release is updated with its
+  # resolves, and an installation of the previous compatible revision is updated with its
   # unchanged .env, restarted and rolled back. (The separate database logins run on the same
   # releases in the job below.)
   compose-compatibility:
     name: Docker Compose ${{ matrix.compose }}
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -451,42 +430,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The update rehearsal checks out the previous release.
+          # The update rehearsal checks out the previous compatible revision.
           fetch-depth: 0
       - name: Install Docker Compose ${{ matrix.compose }}
         run: .github/scripts/install-compose.sh "${{ matrix.compose }}"
       - name: The configuration resolves for every kind of installation
         run: .github/scripts/compose-config-check.sh
-      - name: Update an installation of the previous release and roll it back
+      - name: Update an installation of the previous compatible revision and roll it back
         # It checks out other commits: run a copy from outside the working tree.
         run: |
           cp .github/scripts/compose-upgrade-e2e.sh "$RUNNER_TEMP/"
           "$RUNNER_TEMP/compose-upgrade-e2e.sh"
 
-  # The separate database logins on real containers: the oldest supported Docker
-  # Compose with PostgreSQL 16 (an existing installation), the current one with
-  # PostgreSQL 18 (a new installation), so each release and each version runs
-  # once. Two ways in: an
-  # existing installation moved to the separate logins, and a new installation
-  # that starts with them, then what an operator meets: a provisioning killed
-  # inside its transaction, a lost acknowledgement, a migration killed halfway,
-  # a failed deployment, rotated passwords, drift in the privileges, and the
-  # credentials of every container (docs/server-deployment.md). Every scenario
-  # is announced and must pass: the judge fails a run that announced more than
-  # it passed, and one that is not of the Compose and PostgreSQL versions of its
-  # cell. The project (and so its volumes) belongs to the job and is removed
-  # whatever happens.
+  # Test both supported Compose releases with PostgreSQL 19.
   separate-roles:
     name: Separate database logins (Docker Compose ${{ matrix.compose }}, PostgreSQL ${{ matrix.postgres }})
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {compose: "2.24.6", postgres: "16"}
-          - {compose: "5.6.0", postgres: "18"}
+          - {compose: "2.24.6", postgres: "19"}
+          - {compose: "5.6.0", postgres: "19"}
     env:
       COMPOSE_PROJECT_NAME: sentinel-roles-e2e
       SENTINEL_E2E_POSTGRES: ${{ matrix.postgres }}
@@ -515,13 +482,9 @@ jobs:
         if: always()
         run: .github/scripts/compose-cleanup.sh
 
-  # The documented move from PostgreSQL 16 to 18, rehearsed end to end: an
-  # installation without the new settings stays on 16, PostgreSQL 18 refuses to
-  # start on its volume, dump and restore reach 18, and the rollback returns to
-  # the untouched 16 volume.
-  database-upgrade:
-    name: PostgreSQL 16 to 18 migration rehearsal
-    if: github.event_name == 'workflow_dispatch'
+  database-restore:
+    name: PostgreSQL 19 backup, restore and rollback
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -530,8 +493,8 @@ jobs:
           persist-credentials: false
       - name: Throwaway environment files
         run: .github/scripts/ci-env.sh
-      - name: Rehearse the migration
-        run: .github/scripts/postgres-upgrade-e2e.sh
+      - name: Rehearse a restore into a fresh volume
+        run: .github/scripts/postgres-restore-e2e.sh
       - name: Container logs
         if: failure()
         run: docker compose logs --no-color

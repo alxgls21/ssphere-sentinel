@@ -40,27 +40,11 @@ case "$*" in
 esac
 """
 
-LEGACY, CURRENT = "sentinel_postgres_data", "sentinel_postgres18_data"
-KEYS = {"16": "postgres_data", "18": "postgres18_data"}
-VOLUMES = {
-    "none": [],
-    "only16": [LEGACY],
-    "only18": [CURRENT],
-    "both": [LEGACY, CURRENT],
-}
-
-
-def expected_status(state: str, selected: str, migrate: bool, confirm: str | None) -> int:
-    """The policy, stated independently of the script."""
-    if state == "none":
-        return 0
-    if state == "only16":
-        return 0 if selected == "16" or migrate else 1
-    if state == "only18":
-        return 0 if selected == "18" else 1
-    if confirm is None:
-        return 2
-    return 0 if confirm == selected else 1
+KEYS = {"19": "postgres19_data"}
+VOLUMES = {"none": [], "current": ["sentinel_postgres19_data"]}
+for old in ("postgres_data", "postgres18_data"):
+    VOLUMES[old] = ["sentinel_" + old]
+    VOLUMES[old + "_both"] = VOLUMES[old] + VOLUMES["current"]
 
 
 class PreflightTests(unittest.TestCase):
@@ -72,7 +56,7 @@ class PreflightTests(unittest.TestCase):
         write_executable(self.bin / "docker", FAKE_DOCKER)
         self.log = Path(self.directory.name) / "docker.log"
 
-    def run_script(self, state="none", selected="16", args=(), **extra):
+    def run_script(self, state="none", selected="19", args=(), **extra):
         environment = {
             "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
             "FAKE_DOCKER_LOG": str(self.log),
@@ -93,53 +77,34 @@ class PreflightTests(unittest.TestCase):
         )
 
     def test_the_decision_table(self):
-        options = [(False, None), (True, None), (False, "16"), (False, "18")]
-        for state, selected, (migrate, confirm) in itertools.product(VOLUMES, KEYS, options):
-            args = (["--migrate"] if migrate else []) + (["--confirm", confirm] if confirm else [])
-            with self.subTest(state=state, selected=selected, args=args):
-                result = self.run_script(state, selected, args)
-                self.assertEqual(
-                    result.returncode,
-                    expected_status(state, selected, migrate, confirm),
-                    result.stdout + result.stderr,
-                )
+        for state in VOLUMES:
+            with self.subTest(state=state):
+                result = self.run_script(state)
+                if state == "none":
+                    self.assertEqual(result.returncode, 0)
+                    self.assertIn("new installation", result.stdout)
+                    self.assertIn("SENTINEL_POSTGRES_INITIALIZE=true", result.stdout)
+                elif state == "current":
+                    self.assertEqual(result.returncode, 0)
+                    self.assertIn("existing PostgreSQL 19 installation", result.stdout)
+                else:
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn("REFUSED", result.stdout)
+                    self.assertIn(VOLUMES[state][0], result.stdout)
 
-    def test_a_new_installation_is_told_about_the_initialization_authorization(self):
-        output = self.run_script("none", "18").stdout
-        self.assertIn("new installation", output)
-        self.assertIn("SENTINEL_POSTGRES_INITIALIZE=true", output)
-
-    def test_existing_installations_are_recognised(self):
-        self.assertIn("existing PostgreSQL 16 installation", self.run_script("only16", "16").stdout)
-        self.assertIn("existing PostgreSQL 18 installation", self.run_script("only18", "18").stdout)
-
-    def test_refusals_name_the_way_forward(self):
-        premature = self.run_script("only16", "18").stdout
-        self.assertIn("REFUSED", premature)
-        self.assertIn("--migrate", premature)
-        self.assertIn("empty PostgreSQL 18 database", premature)
-        revert = self.run_script("only18", "16").stdout
-        self.assertIn("REFUSED", revert)
-        self.assertIn("no PostgreSQL 16 data", revert)
-
-    def test_both_volumes_are_ambiguous_until_confirmed(self):
-        result = self.run_script("both", "18")
-        self.assertEqual(result.returncode, 2)
-        self.assertIn("AMBIGUOUS", result.stdout)
-        self.assertIn("--confirm 18", result.stdout)
-        # --migrate does not settle an ambiguity.
-        self.assertEqual(self.run_script("both", "18", ["--migrate"]).returncode, 2)
-        mismatch = self.run_script("both", "16", ["--confirm", "18"])
-        self.assertEqual(mismatch.returncode, 1)
-        self.assertIn("selects PostgreSQL 16", mismatch.stdout)
+    def test_old_volume_selections_and_overrides_are_refused(self):
+        for key in ("postgres_data", "postgres18_data"):
+            self.assertEqual(self.run_script(FAKE_SELECTED_KEY=key).returncode, 3)
+        for args in (["--migrate"], ["--confirm", "19"]):
+            self.assertEqual(self.run_script(args=args).returncode, 3)
 
     def test_volumes_of_other_projects_do_not_count(self):
-        result = self.run_script("none", "18", FAKE_VOLUMES="other_postgres_data sentinel_postgres_data_old")
+        result = self.run_script("none", "19", FAKE_VOLUMES="other_postgres_data sentinel_postgres_data_old")
         self.assertEqual(result.returncode, 0)
         self.assertIn("new installation", result.stdout)
 
     def test_the_project_name_comes_from_compose(self):
-        result = self.run_script("only16", "18", FAKE_PROJECT="other", FAKE_VOLUMES="other_postgres_data")
+        result = self.run_script("postgres_data", "19", FAKE_PROJECT="other", FAKE_VOLUMES="other_postgres_data")
         self.assertEqual(result.returncode, 1)
         self.assertIn("project 'other'", result.stdout)
 
@@ -151,14 +116,14 @@ class PreflightTests(unittest.TestCase):
         }
         for name, extra in cases.items():
             with self.subTest(name):
-                self.assertEqual(self.run_script("none", "16", **extra).returncode, 3)
+                self.assertEqual(self.run_script("none", "19", **extra).returncode, 3)
         for args in (["--force"], ["--confirm"], ["--confirm", "17"]):
             with self.subTest(args=args):
-                self.assertEqual(self.run_script("none", "16", args).returncode, 3)
+                self.assertEqual(self.run_script("none", "19", args).returncode, 3)
 
     def test_it_only_lists_and_inspects(self):
         for state, selected in itertools.product(VOLUMES, KEYS):
-            self.run_script(state, selected, ["--confirm", selected])
+            self.run_script(state, selected)
         calls = {line for line in self.log.read_text().splitlines()}
         self.assertTrue(calls)
         for call in calls:

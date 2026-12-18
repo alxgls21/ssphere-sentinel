@@ -145,7 +145,7 @@ class ComposeCompatibilityJobTests(unittest.TestCase):
 
 
 class PostgresJobTests(unittest.TestCase):
-    """The job that runs the separate database logins against real PostgreSQL 16 and 18
+    """The job that runs the separate database logins against real PostgreSQL 19
     (apps/core/tests/*_postgres.py): each major version, strictly, in both ways the tests can
     be given the bootstrap password, on a disposable cluster of their own."""
 
@@ -159,10 +159,10 @@ class PostgresJobTests(unittest.TestCase):
         self.runs = [step.get("run", "").strip() for step in self.steps]
 
     def test_each_supported_major_and_each_way_of_giving_the_password_runs_and_no_cell_may_fail(self):
-        # The support policy (README): Django 6.1; each major version once, each password mode once.
+        # The support policy (README): Django 6.1; both password modes on PostgreSQL 19.
         self.assertEqual(self.job["strategy"]["matrix"], {"include": [
-            {"postgres": "16", "django": "6.1", "password": "password-free"},
-            {"postgres": "18", "django": "6.1", "password": "password-in-dsn"},
+            {"postgres": "19", "django": "6.1", "password": "password-free"},
+            {"postgres": "19", "django": "6.1", "password": "password-in-dsn"},
         ]})
         self.assertIs(self.job["strategy"]["fail-fast"], False)
         self.assertNotIn("continue-on-error", self.job)
@@ -370,11 +370,11 @@ class PostgresTestReportTests(unittest.TestCase):
                     log.write_text(text)
                     with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(summary)}), redirect_stdout(io.StringIO()):
                         result = self.report.main(["--log", str(log), "--mode", "password-free",
-                                                   "--server", "PostgreSQL 16.4", *self.MODULES])
+                                                   "--server", "PostgreSQL 19.0", *self.MODULES])
                     self.assertEqual(result, status)
             written = summary.read_text()
-            self.assertIn("### PostgreSQL 16.4, password-free: 3 tests, passed", written)
-            self.assertIn("### PostgreSQL 16.4, password-free: 3 tests, FAILED", written)
+            self.assertIn("### PostgreSQL 19.0, password-free: 3 tests, passed", written)
+            self.assertIn("### PostgreSQL 19.0, password-free: 3 tests, FAILED", written)
             self.assertIn(f"| `{self.MODULES[0]}` | 2 |", written)
 
 
@@ -396,7 +396,7 @@ class FirstRunJobTests(unittest.TestCase):
 
 
 class SupportPolicyTests(unittest.TestCase):
-    """What the README's support policy promises is what CI runs on every push, and no more."""
+    """Check the support matrix across the fast and extended CI jobs."""
 
     def setUp(self):
         self.jobs = load_workflow(self)["jobs"]
@@ -407,8 +407,8 @@ class SupportPolicyTests(unittest.TestCase):
     def test_the_server_runs_as_its_image_does_on_each_postgresql_version(self):
         cells = self.cells("server")
         self.assertEqual({(cell["python"], cell["django"]) for cell in cells}, {("3.14", "6.1")})
-        self.assertEqual(sorted(cell["postgres"] for cell in cells), ["16", "18"])
-        self.assertEqual(sum(bool(cell.get("primary")) for cell in cells), 1)
+        self.assertEqual(sorted(cell["postgres"] for cell in cells), ["19"])
+        self.assertFalse(any("matrix.primary" in step.get("if", "") for step in self.jobs["server"]["steps"]))
         image = re.search(r"python:(3\.\d+)-", (ROOT / "Dockerfile").read_text())[1]
         self.assertEqual(image, "3.14")
         pyproject = (ROOT / "pyproject.toml").read_text()
@@ -417,7 +417,7 @@ class SupportPolicyTests(unittest.TestCase):
 
     def test_each_compose_release_and_each_postgresql_version_meets_the_separate_logins_once(self):
         cells = self.cells("separate-roles")
-        self.assertEqual({(cell["compose"], cell["postgres"]) for cell in cells}, {("2.24.6", "16"), ("5.6.0", "18")})
+        self.assertEqual({(cell["compose"], cell["postgres"]) for cell in cells}, {("2.24.6", "19"), ("5.6.0", "19")})
         self.assertEqual(self.jobs["compose-compatibility"]["strategy"]["matrix"]["compose"], ["2.24.6", "5.6.0"])
 
     def test_the_agent_runs_on_the_oldest_python_it_declares_and_the_newest(self):

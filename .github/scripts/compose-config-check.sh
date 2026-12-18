@@ -3,7 +3,7 @@
 # of an existing installation (tests/deployment/legacy.env.example), of a new
 # installation (.env.example) and of separate database roles, and checks that
 #   - each one resolves (Compose before 2.24 refuses an env_file listed twice);
-#   - an existing installation resolves the database service it always ran;
+#   - only PostgreSQL 19 resolves, including with legacy credentials;
 #   - with separate roles each service gets its own password only: web and
 #     the alert engine the runtime login's, migrate the migration login's, db
 #     the bootstrap superuser's, from the file only Compose reads;
@@ -27,10 +27,11 @@ trap 'rm -rf "$work"; rm -f .env .env.migrate .env.bootstrap .env.tunnel' EXIT
 
 secret() { python3 -c 'import secrets; print(secrets.token_urlsafe(48))'; }
 env_from() {  # env_from <example>: the example with random secrets, as .env
-    sed -e "s|^\(# \)\?DJANGO_SECRET_KEY=.*|DJANGO_SECRET_KEY=$(secret)|" \
-        -e "s|^\(# \)\?AGENT_TOKEN_PEPPER=.*|AGENT_TOKEN_PEPPER=$(secret)|" \
-        -e "s|^\(# \)\?POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(secret)|" \
+    sed -E -e "s|^(# )?DJANGO_SECRET_KEY=.*|DJANGO_SECRET_KEY=$(secret)|" \
+        -e "s|^(# )?AGENT_TOKEN_PEPPER=.*|AGENT_TOKEN_PEPPER=$(secret)|" \
+        -e "s|^(# )?POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(secret)|" \
         "$1" > .env
+    if [ "$1" = tests/deployment/legacy.env.example ]; then echo "SENTINEL_POSTGRES=19" >> .env; fi
 }
 
 # check <legacy|separate>: the resolved services and who gets which password.
@@ -51,8 +52,7 @@ layout = sys.argv[2]
 # Every worker runs with every `docker compose up`; none holds an SMTP password before .env sets one.
 WORKERS = ("alert-engine", "notifier", "domain-verifier", "maintenance")
 assert set(services) - {"init"} == {"db", "migrate", "web", "proxy", *WORKERS}, sorted(services)
-# The init service (the secrets of a new installation) comes with PostgreSQL 18 only.
-assert ("init" in services) == services["db"]["image"].startswith("postgres:18"), sorted(services)
+assert "init" in services and services["db"]["image"] == "postgres:19-alpine", sorted(services)
 # The front door: the proxy alone is published; it holds no secret and reaches web, not the database.
 assert [name for name, service in services.items() if service.get("ports")] == ["proxy"], "another service is published"
 assert [port["target"] for port in services["proxy"]["ports"]] == [8080]
@@ -102,7 +102,8 @@ PY
 # the migration password (MIGRATION) into .env.migrate, the runtime's (RUNTIME) into .env.
 separate_env() {
     grep '^POSTGRES_PASSWORD=' .env > .env.bootstrap
-    sed -i '/^POSTGRES_PASSWORD=/d' .env
+    sed '/^POSTGRES_PASSWORD=/d' .env > "$work/env"
+    mv "$work/env" .env
     printf 'SENTINEL_DB_MIGRATE_PASSWORD=%s\n' "$MIGRATION" > .env.migrate
     printf 'SENTINEL_DB_ROLES=separate\nSENTINEL_DB_PASSWORD=%s\nSENTINEL_BOOTSTRAP_ENV_FILE=.env.bootstrap\nSENTINEL_MIGRATE_ENV_FILE=.env.migrate\n' \
         "$RUNTIME" >> .env
@@ -111,13 +112,9 @@ bootstrap_of() { sed -n 's/^POSTGRES_PASSWORD=//p' "$1"; }
 
 docker compose version
 
-step "An existing installation: its unchanged .env"
+step "An existing installation: legacy credentials on PostgreSQL 19"
 env_from tests/deployment/legacy.env.example
 BOOTSTRAP=$(bootstrap_of .env) MIGRATION="" check legacy
-[ "$(docker compose config --hash db)" = \
-    "$(docker compose --file tests/deployment/postgres16-reference.yml --project-directory . config --hash db)" ] \
-    || fail "the PostgreSQL 16 service differs from the one earlier releases ran"
-
 step "A new installation: .env.example"
 env_from .env.example
 BOOTSTRAP=$(bootstrap_of .env) MIGRATION="" check legacy
@@ -154,8 +151,7 @@ from sentinel.database import foreign_passwords  # noqa: E402
 
 services = json.load(open(sys.argv[1]))["services"]
 assert set(services) - {"init"} == {"db", "migrate", "web", "alert-engine", "proxy", "notifier", "domain-verifier", "maintenance"}, sorted(services)
-# The init service (the secrets of a new installation) comes with PostgreSQL 18 only.
-assert ("init" in services) == services["db"]["image"].startswith("postgres:18"), sorted(services)
+assert "init" in services and services["db"]["image"] == "postgres:19-alpine", sorted(services)
 holders = sorted(name for name, service in services.items()
                  if (service.get("environment") or {}).get("SENTINEL_SMTP_PASSWORD"))
 assert holders == ["notifier"], holders
@@ -182,8 +178,7 @@ from sentinel.database import foreign_passwords  # noqa: E402
 
 services = json.load(open(sys.argv[1]))["services"]
 assert set(services) - {"init"} == {"db", "migrate", "web", "alert-engine", "proxy", "notifier", "domain-verifier", "maintenance"}, sorted(services)
-# The init service (the secrets of a new installation) comes with PostgreSQL 18 only.
-assert ("init" in services) == services["db"]["image"].startswith("postgres:18"), sorted(services)
+assert "init" in services and services["db"]["image"] == "postgres:19-alpine", sorted(services)
 verifier = services["domain-verifier"]["environment"]
 assert (verifier["SENTINEL_DB_ACCESS"], verifier["SENTINEL_PROCESS"]) == ("runtime", "worker")
 assert verifier.get("SENTINEL_DB_PASSWORD") == os.environ["RUNTIME"], "the verifier lacks the runtime password"

@@ -225,7 +225,7 @@ install_new() {
         {
             echo "# SSphere Sentinel $release, installed by install.sh. Every setting of .env.example may be added."
             echo "SENTINEL_URL=$url"
-            echo "SENTINEL_POSTGRES=18"
+            echo "SENTINEL_POSTGRES=19"
             echo "SENTINEL_HTTP_BIND=$bind"
             echo "SENTINEL_HTTP_PORT=$port"
             if [ "$mode" = tunnel ]; then
@@ -265,6 +265,7 @@ install_new() {
 
 update() {
     local from=$1
+    grep -qx 'SENTINEL_POSTGRES=19' "$dir/.env" || fail "PostgreSQL 19 is required. Restore older installations into a fresh PostgreSQL 19 project first (docs/server-deployment.md). Nothing was updated."
     if [ "$from" = "$release" ]; then
         say "$dir already runs $release: starting it"
         start

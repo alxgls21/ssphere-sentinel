@@ -35,19 +35,19 @@ class HarnessTests(SimpleTestCase):
 
     def test_the_server_and_its_programs_must_be_of_the_major_version_named(self):
         connection = mock.MagicMock()
-        connection.execute.return_value.fetchone.return_value = (18,)
-        majors = {"psql": "18", "pg_dump": "16", "pg_restore": "18", "initdb": None, "pg_ctl": "18"}
+        connection.execute.return_value.fetchone.return_value = (19,)
+        majors = {"psql": "19", "pg_dump": "20", "pg_restore": "19", "initdb": None, "pg_ctl": "19"}
         with mock.patch.object(harness, "client_major", majors.get), \
                 mock.patch.object(harness, "wrapped", lambda program: program == "pg_ctl"):
-            with mock.patch.object(harness, "MAJOR", "16"), mock.patch.object(harness, "STRICT", True):
+            with mock.patch.object(harness, "MAJOR", "20"), mock.patch.object(harness, "STRICT", True):
                 self.assertEqual(harness.strict_requirements(connection), [
-                    "the server is PostgreSQL 18, not 16", "psql is from PostgreSQL 18, not 16",
-                    "pg_restore is from PostgreSQL 18, not 16", "initdb is not installed", "pg_ctl is from PostgreSQL 18, not 16",
+                    "the server is PostgreSQL 19, not 20", "psql is from PostgreSQL 19, not 20",
+                    "pg_restore is from PostgreSQL 19, not 20", "initdb is not installed", "pg_ctl is from PostgreSQL 19, not 20",
                 ])
-            with mock.patch.object(harness, "MAJOR", "18"), mock.patch.object(harness, "STRICT", True):
+            with mock.patch.object(harness, "MAJOR", "19"), mock.patch.object(harness, "STRICT", True):
                 self.assertEqual(harness.strict_requirements(connection), [
-                    "pg_dump is from PostgreSQL 16, not 18", "initdb is not installed",
-                    "pg_ctl is Debian's pg_wrapper: put the programs of PostgreSQL 18 first on PATH",
+                    "pg_dump is from PostgreSQL 20, not 19", "initdb is not installed",
+                    "pg_ctl is Debian's pg_wrapper: put the programs of PostgreSQL 19 first on PATH",
                 ])
             # Outside CI: what is there must match a version named; nothing else is asked.
             unasked = mock.MagicMock()

@@ -112,7 +112,7 @@ elif args[:2] == ["compose", "up"]:
         save()
         sys.exit(status)
     state["containers"].append({"id": "database", "status": "running", "labels": {"com.docker.compose.project": "@rehearsal@", "com.docker.compose.service": "db"}})
-    state["volumes"].append({"name": project + "_postgres_data", "labels": {"com.docker.compose.project": "@rehearsal@", "com.docker.compose.volume": "postgres_data"}})
+    state["volumes"].append({"name": project + "_postgres19_data", "labels": {"com.docker.compose.project": "@rehearsal@", "com.docker.compose.volume": "postgres19_data"}})
     save()
 elif args[:2] == ["compose", "down"]:
     # Like Compose: removes what belongs to the project in the environment.
@@ -140,6 +140,10 @@ with open(os.environ["FAKE_CALLS"], "a") as calls:
 
 if args[:2] == ["rev-parse", "HEAD"]:
     print("c0ffee")
+elif args == ["cat-file", "-e", "HEAD^:deploy/postgres/postgres-19.yml"]:
+    sys.exit(0)
+elif args == ["rev-parse", "HEAD^"]:
+    print("ba5e")
 elif args[:1] == ["status"]:
     sys.exit(scenario.get("git_status_status", 0))  # a clean tree prints nothing
 elif args[:1] == ["checkout"]:
@@ -165,7 +169,7 @@ def compose_labels(project: str, service: str) -> dict[str, str]:
 
 
 def volume_labels(project: str) -> dict[str, str]:
-    return {"com.docker.compose.project": project, "com.docker.compose.volume": "postgres_data"}
+    return {"com.docker.compose.project": project, "com.docker.compose.volume": "postgres19_data"}
 
 
 def foreign_resources() -> tuple[list[dict], list[dict]]:
@@ -178,8 +182,8 @@ def foreign_resources() -> tuple[list[dict], list[dict]]:
         {"id": "plain-container", "status": "exited", "labels": {}},
     ]
     volumes = [
-        {"name": f"{OTHER}_postgres_data", "labels": volume_labels(OTHER)},
-        {"name": f"{OTHER}-2_postgres_data", "labels": volume_labels(OTHER + "-2")},
+        {"name": f"{OTHER}_postgres19_data", "labels": volume_labels(OTHER)},
+        {"name": f"{OTHER}-2_postgres19_data", "labels": volume_labels(OTHER + "-2")},
         {"name": "plain-volume", "labels": {}},
     ]
     return containers, volumes
@@ -195,7 +199,7 @@ def host_state() -> dict:
             {"id": "rehearsal-web", "status": "running", "labels": compose_labels(PROJECT, "web")},
             *containers,
         ],
-        "volumes": [{"name": f"{PROJECT}_postgres_data", "labels": volume_labels(PROJECT)}, *volumes],
+        "volumes": [{"name": f"{PROJECT}_postgres19_data", "labels": volume_labels(PROJECT)}, *volumes],
     }
 
 
@@ -291,11 +295,11 @@ class ProjectScopedFunctionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.split(), ["rehearsal-migrate"])
         result = self.call("postgres_volume")
-        self.assertEqual(result.stdout.split(), [f"{PROJECT}_postgres_data"])
+        self.assertEqual(result.stdout.split(), [f"{PROJECT}_postgres19_data"])
         result = self.call("project_resources")
         self.assertEqual(
             sorted(result.stdout.split()),
-            sorted(["rehearsal-migrate", "rehearsal-db", "rehearsal-web", f"{PROJECT}_postgres_data"]),
+            sorted(["rehearsal-migrate", "rehearsal-db", "rehearsal-web", f"{PROJECT}_postgres19_data"]),
         )
 
     def test_removing_the_exited_migrate_container_touches_nothing_else(self):
@@ -392,7 +396,7 @@ class ProjectScopedFunctionTests(unittest.TestCase):
         )
         self.assertEqual(
             sorted(self.call("postgres_volume").stdout.split()),
-            sorted([f"{PROJECT}_postgres_data", f"{OTHER}_postgres_data", f"{OTHER}-2_postgres_data"]),
+            sorted([f"{PROJECT}_postgres19_data", f"{OTHER}_postgres19_data", f"{OTHER}-2_postgres19_data"]),
         )
 
 

@@ -43,7 +43,7 @@ class InfrastructureContractTests(ConsoleDataTestCase):
         make_docker_host(web, now=self.now)
         make_container(web, "app", now=self.now, health="healthy", container_id="a" * 64, started_ago=60)
         make_container(web, "job", now=self.now, state="exited", image="busybox:1", container_id="b" * 64, started_ago=None)
-        make_container(web, "db", now=self.now, health="unhealthy", image="postgres:16", container_id="c" * 64, started_ago=60)
+        make_container(web, "db", now=self.now, health="unhealthy", image="postgres:19", container_id="c" * 64, started_ago=60)
         self.user = make_user("ops", all_customers=True)
 
     def test_the_server_list(self):

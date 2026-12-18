@@ -55,6 +55,7 @@ def fake_connection(row=LEGACY, *, admitted=..., provisioning=False, failure=Non
         return cursor
 
     connection = mock.MagicMock()
+    connection.info.server_version = 190000
     connection.__enter__.return_value = connection
     connection.execute.side_effect = execute
     return connection
@@ -417,6 +418,17 @@ class WaitTests(SimpleTestCase):
 
 class GuardTests(SimpleTestCase):
     """The check of every new connection (refusal, check)."""
+
+    def test_only_postgresql_19_is_admitted_before_any_query(self):
+        for version in (160000, 180007, 200000):
+            with self.subTest(version=version):
+                connection = fake_connection(ORDINARY)
+                connection.info.server_version = version
+                self.assertIn("requires PostgreSQL 19", database.refusal(connection))
+                connection.execute.assert_not_called()
+        connection = fake_connection(LEGACY)
+        connection.info.server_version = 190012
+        self.assertIsNone(database.refusal(connection))
 
     def test_a_login_that_cannot_act_as_a_superuser_is_never_refused(self):
         for row in (ORDINARY, (False, "sentinel_migrate", True, ROLES), (False, "someone", False, None)):

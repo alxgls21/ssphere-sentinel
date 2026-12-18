@@ -3,8 +3,7 @@
 The server runs as three main containers: `proxy` (nginx, non-root,
 read-only filesystem: the web console and, on the same address, everything
 `web` serves), `web` (Django on Gunicorn, non-root, read-only filesystem, not
-published on the host) and `db` (PostgreSQL, not published on the host: 18 for
-new installations, see [PostgreSQL versions](#postgresql-versions)).
+published on the host) and `db` (PostgreSQL 19 only, not published on the host, see [PostgreSQL versions](#postgresql-versions)).
 TLS is terminated in front of `proxy`: by Cloudflare Tunnel (no inbound ports)
 or by a reverse proxy on the host. Replace `<tag>` with the release you deploy.
 
@@ -116,7 +115,7 @@ secret:
 umask 077
 printf '%s\n' \
     'SENTINEL_URL=https://sentinel.example.com' \
-    'SENTINEL_POSTGRES=18' \
+    'SENTINEL_POSTGRES=19' \
     'SENTINEL_HTTP_BIND=127.0.0.1' > .env
 ```
 
@@ -175,7 +174,7 @@ SENTINEL_HTTP_BIND=127.0.0.1
 SENTINEL_POSTGRES_INITIALIZE=true
 ```
 
-PostgreSQL 18 creates its empty database only when `SENTINEL_POSTGRES_INITIALIZE=true`
+PostgreSQL 19 creates its empty database only when `SENTINEL_POSTGRES_INITIALIZE=true`
 authorizes it (see [PostgreSQL versions](#postgresql-versions)).
 
 The server refuses to start with the example `DJANGO_SECRET_KEY` while
@@ -577,6 +576,11 @@ Once verified, a domain retains that status.
 
 ### Upgrades
 
+**Check the running database before changing releases.** This release requires
+PostgreSQL 19. If your installation uses an older major version, follow
+[Moving to PostgreSQL 19](#moving-to-postgresql-19) first. The installer does
+not convert a database or switch volumes during an update.
+
 1. Back up the database (see [Backups](#backups)).
 2. Review what changed, in particular new settings:
 
@@ -624,13 +628,6 @@ docker compose up -d --build
 Avoid `--remove-orphans` for this: without the same `-f` files the stack was
 started with, it also removes the `cloudflared` container of
 `compose.tunnel.yml`.
-
-Updating the repository never changes the database version of an existing
-installation: the `db` service follows the `SENTINEL_POSTGRES` setting of your
-`.env`, and an `.env` made before PostgreSQL 18 became the default has none,
-so `db` stays on PostgreSQL 16 with its current volume. Do not copy that
-setting from `.env.example` into an existing installation; follow
-[Moving an existing installation to PostgreSQL 18](#moving-an-existing-installation-to-postgresql-18).
 
 **After upgrading to the release that adds the `maintenance` service**: the
 retention cleanups run by themselves (remove any cron entries that ran the
@@ -879,8 +876,7 @@ The tables of an existing installation belong to the bootstrap superuser;
 `apply` hands them to `sentinel_owner` in the same transaction that creates
 the logins. Plan a short maintenance window: the application (`web`,
 `alert-engine`, `notifier`, `domain-verifier` and `maintenance`) stays stopped from step 1 to step 4. Nothing here touches the database volume: never add `--volumes`
-to a Compose command, and leave `SENTINEL_POSTGRES` in `.env` as it is (an
-installation still on PostgreSQL 16 stays on it).
+to a Compose command. Keep `SENTINEL_POSTGRES=19` in the environment.
 
 If the secrets were created on the first start (`./secrets`), first put the
 database password in `.env` as `POSTGRES_PASSWORD`
@@ -1238,236 +1234,82 @@ The `init` service refuses to start a database whose secrets are missing
 or only some of them: restore the directory, never let new secrets be made
 for an existing database.
 
-The database volume (`postgres18_data`, or `postgres_data` on an installation
-that still runs PostgreSQL 16) must survive upgrades. `docker compose down`
-keeps it; `docker compose down --volumes` deletes the database.
+The database volume (`postgres19_data`) must survive upgrades. Running
+`docker compose down` keeps it. Adding `--volumes` deletes the database.
 
 ### PostgreSQL versions
 
-| | New installation | Existing installation |
-| --- | --- | --- |
-| Image | `postgres:18-alpine` | `postgres:16-alpine` |
-| Volume | `postgres18_data`, mounted at `/var/lib/postgresql` | `postgres_data`, mounted at `/var/lib/postgresql/data` |
-| Selected by | `SENTINEL_POSTGRES=18`, the line `.env.example` contains | no `SENTINEL_POSTGRES` line in `.env` (or `SENTINEL_POSTGRES=16`) |
-
-Both are supported. The image, the volume and the mount of each major version
-are defined together in `deploy/postgres/postgres-<version>.yml`, and
-`SENTINEL_POSTGRES` only chooses the file, so they cannot be combined wrongly.
-A value without a file (for example `17`) stops Compose with a "no such file"
-error before anything is started.
-
-PostgreSQL 18 stores its cluster in a directory named after the major version
-(`/var/lib/postgresql/18/docker`) below a single mount point, which is what lets
-a later major upgrade use `pg_upgrade`. A PostgreSQL 18 container started on a
-PostgreSQL 16 volume refuses to initialise it and exits with an error that
-names the old data; PostgreSQL 16 cannot read a PostgreSQL 18 cluster at all.
-The refused start may leave an empty `18/docker` directory in the volume. It is
-harmless and can be removed.
-
-To see which version an installation runs:
-
-```bash
-docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SHOW server_version"'
-```
+Only PostgreSQL 19 is supported. Set `SENTINEL_POSTGRES=19` in `.env`.
+The release ships `deploy/postgres/postgres-19.yml` with `postgres:19-alpine`
+and a dedicated volume mounted at `/var/lib/postgresql`. Its cluster lives
+under `/var/lib/postgresql/19/docker`. A missing version or an unsupported
+selection stops Compose configuration. Sentinel checks the server version
+when it opens a database connection.
 
 #### Initialization guard
 
-The PostgreSQL 18 service starts an existing cluster without any setting, but
-it creates an empty database only when `SENTINEL_POSTGRES_INITIALIZE=true` is
-set. A new installation sets it for its first start (the line is in
-`.env.example`, commented out on purpose: copying the version line into an
-existing installation must not carry the authorization along) and so does step
-2 of the migration below. Without it the container exits with a message and
-nothing is initialized. Remove the line once the database exists.
-
-A new installation whose secrets are created on its first start
-([Settings](#settings)) needs no such line: the `init` service authorizes the
-database when it creates the secrets, which it only does when there is neither
-a database nor a secret, and withdraws the authorization at the next start,
-once the database exists.
+The init service creates secrets and authorizes the first start for a new
+installation. If you supply your own passwords or restore existing secrets,
+set `SENTINEL_POSTGRES_INITIALIZE=true` only for an intentional first start on
+an empty volume. Remove the setting afterwards. An existing cluster starts
+without it. A missing database on a previously used installation calls for
+checking the project, mounts and backups before authorizing any initialization.
 
 #### Preflight check
 
-`scripts/postgres-preflight.sh` compares the version `SENTINEL_POSTGRES`
-selects with the database volumes Docker has for the project, using only
-`docker compose config`, `docker volume ls` and `docker volume inspect`. It
-never creates, changes or removes a volume and does not read database files.
-Run it from the project directory, in the environment you run `docker compose`
-in, before starting the stack:
+Run `scripts/postgres-preflight.sh` from the installation directory with
+the same environment as Compose. It reads the resolved project and volume
+names. It refuses to proceed if the project still owns an older volume
+(`postgres_data` or `postgres18_data`), even if the new volume also exists.
+It never deletes or renames data. A successful result cannot verify the
+contents of a volume or find a database under a different project name.
+Direct Compose commands bypass this check.
 
-| Volumes that exist | Selected | Result |
-| --- | --- | --- |
-| none | 16 or 18 | OK: a new installation |
-| PostgreSQL 16 only | 16 | OK: existing installation |
-| PostgreSQL 16 only | 18 | **Refused**: it would create an empty database next to your data. `--migrate` authorizes it for step 2 of the migration only |
-| PostgreSQL 18 only | 18 | OK: existing installation |
-| PostgreSQL 18 only | 16 | **Refused**: it would create an empty PostgreSQL 16 database |
-| both | 16 or 18 | **Ambiguous** (exit status 2): one volume is a copy kept for rollback. `--confirm <version>`, equal to the selected one, says which database you mean to start |
+### Moving to PostgreSQL 19
 
-Exit status: 0 safe, 1 refused, 2 ambiguous, 3 the state could not be
-determined (Docker not reachable, configuration that does not resolve).
-Switching versions is only possible through the migration or the rollback
-below, which call it with `--migrate` and `--confirm`.
+Keep the original release, settings and volumes together for rollback.
+Use a different directory and a **different Compose project name** for the
+destination. Never attach an old database volume to the new image. Changing
+the version setting alone does not move data.
 
-#### What these checks cannot guarantee
-
-Compose has no hook that could make `docker compose up` run the preflight, so
-**starting the stack directly with `docker compose up` is not guaranteed safe
-against every wrong version switch.** In particular:
-
-- With both volumes present, nothing stops `docker compose up` from starting
-  PostgreSQL 16 on the old volume after a completed migration: it would serve
-  the data as it was before the migration. Only the preflight and
-  `SENTINEL_POSTGRES` staying in `.env` prevent it.
-- With only the PostgreSQL 18 volume present, selecting 16 creates an empty
-  PostgreSQL 16 database.
-- Authorization given in `.env` is honoured: if `SENTINEL_POSTGRES=18` and
-  `SENTINEL_POSTGRES_INITIALIZE=true` are both added to an existing
-  PostgreSQL 16 installation, an empty PostgreSQL 18 database is created next
-  to the old one (your data stays in the old volume, `SENTINEL_POSTGRES` back
-  out of `.env` returns to it).
-- A volume that exists is taken to hold a database, whatever it contains. A
-  refused first start leaves an empty volume behind (Compose creates it before
-  the container refuses); the preflight then reports it as an installation.
-  Check that it is empty before removing it (`docker run --rm -v <volume>:/v:ro
-  postgres:18-alpine ls -A /v`), and only then `docker volume rm <volume>`.
-- The preflight does not look inside volumes, so it cannot tell a healthy
-  database from a damaged one. Restore tests and the checks in the migration
-  procedure do.
-
-### Moving an existing installation to PostgreSQL 18
-
-Dump the database, restore it into a new PostgreSQL 18 volume and keep the
-PostgreSQL 16 volume untouched until the new database has proved itself. Plan
-a maintenance window: monitoring data is not collected while the application
-is stopped (agents keep queueing network measurements, see
-[operations.md](operations.md)), and the length of the window is the time to
-dump and restore the database, which you can measure on a copy. Check that the
-host has room for the dump plus a second copy of the database.
-
-The CI pipeline rehearses this procedure on every change
-(`.github/scripts/postgres-upgrade-e2e.sh`); still, run it on a copy of your
-data first if you can.
-
-**1. Stop the application, back up and record what to compare**
+1. Before switching releases, schedule downtime, stop all application writers
+   and use the original release to take a final [backup](#backups). Keep a
+   protected copy of the settings and secrets, especially the agent token
+   pepper. Verify that `pg_restore --list` can read the dump. Record the row
+   counts of critical tables. Stop the source stack without deleting volumes.
+2. Prepare a clean checkout or unpack the new bundle in a fresh directory.
+   Keep the destination isolated from live traffic. Set a unique
+   `COMPOSE_PROJECT_NAME`, set `SENTINEL_POSTGRES=19`, and transfer the
+   original database name, user and credentials, Django key and agent token
+   pepper. Preserve file permissions. Confirm the preflight reports a **new**
+   installation. For [separate database logins](#recover-the-data-of-an-installation-into-a-new-cluster),
+   follow that recovery procedure instead of the single-login restore below.
+3. For a single login, set `SENTINEL_POSTGRES_INITIALIZE=true` for the first
+   start. Run each command from the new directory, stopping on any error.
 
 ```bash
-cd /opt/ssphere-sentinel
-git checkout <tag>                 # a release that includes PostgreSQL 18 support
-docker compose build
-scripts/postgres-preflight.sh      # expected: existing PostgreSQL 16 installation
-docker compose stop web alert-engine notifier domain-verifier maintenance
-
-docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' \
-    > sentinel-pg16.dump
-docker compose exec -T db sh -c 'pg_restore --list' < sentinel-pg16.dump > /dev/null && echo "dump is readable"
-
-docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At' > counts-pg16.txt <<'SQL'
-SELECT table_name || ' ' || (xpath('/row/c/text()',
-    query_to_xml(format('SELECT count(*) AS c FROM %I', table_name), false, true, '')))[1]::text
-FROM information_schema.tables
-WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
-ORDER BY 1;
-SQL
-
-cp .env env.pg16.backup
-```
-
-Copy `sentinel-pg16.dump`, `counts-pg16.txt` and `env.pg16.backup` somewhere
-safe (the dump contains password hashes and agent token hashes, see
-[Backups](#backups)). Do not continue until the dump is readable and the count
-file is not empty.
-
-**2. Start an empty PostgreSQL 18 database on a new volume**
-
-Stop the stack without `--volumes`, select PostgreSQL 18 and authorize it to
-create the empty database it will be restored into:
-
-```bash
-docker compose down                # never add --volumes here
-cat >> .env <<'EOF'
-SENTINEL_POSTGRES=18
-SENTINEL_POSTGRES_INITIALIZE=true
-EOF
-
-scripts/postgres-preflight.sh --migrate    # expected: migration authorised
-docker compose up -d --wait db     # only the database, not the application
-docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SHOW data_directory"'
-# expected: /var/lib/postgresql/18/docker
-```
-
-Do not start `web` yet: it would create the tables the restore is about to
-create.
-
-**3. Restore and verify**
-
-```bash
-docker compose exec -T db sh -c \
-    'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --single-transaction --exit-on-error' \
-    < sentinel-pg16.dump
+scripts/postgres-preflight.sh
+docker compose up -d --wait db
+docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --single-transaction --exit-on-error' < /secure/path/sentinel.dump
 docker compose exec -T db sh -c 'vacuumdb -U "$POSTGRES_USER" -d "$POSTGRES_DB" --analyze-only'
-
-docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At' > counts-pg18.txt <<'SQL'
-SELECT table_name || ' ' || (xpath('/row/c/text()',
-    query_to_xml(format('SELECT count(*) AS c FROM %I', table_name), false, true, '')))[1]::text
-FROM information_schema.tables
-WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
-ORDER BY 1;
-SQL
-diff counts-pg16.txt counts-pg18.txt && echo "row counts are identical"
 ```
 
-The restore runs in one transaction and stops at the first error, so a failure
-leaves the new database empty. Statistics are not part of a dump, hence the
-`vacuumdb --analyze-only`.
-
-**4. Start the application and check it**
-
-The database exists now, so take the authorization back (the `db` container is
-recreated once) and confirm the database to start; both volumes exist, so the
-preflight asks for the confirmation:
+4. Verify the row counts before starting the application. Remove the
+   initialization setting and save the working settings securely outside the
+   project. Keep any local backup out of source control.
 
 ```bash
-sed -i.bak '/^SENTINEL_POSTGRES_INITIALIZE=/d' .env && rm .env.bak
-scripts/postgres-preflight.sh --confirm 18
+cp .env env.pg19.backup
+scripts/postgres-preflight.sh
 docker compose up -d --wait
-docker compose exec web python manage.py migrate --check
-curl -fsS http://127.0.0.1:8000/health/ready/
+docker compose exec -T web python manage.py migrate --check
 ```
 
-Sign in to the console, and confirm that servers, their history
-and the network targets are there and that agents report again.
-
-**Rollback**
-
-While the PostgreSQL 16 volume (`<project>_postgres_data`, see
-`docker volume ls`) exists, the previous state is one step away:
-
-```bash
-docker compose down
-cp env.pg16.backup .env            # without the SENTINEL_POSTGRES line
-scripts/postgres-preflight.sh --confirm 16
-docker compose up -d
-```
-
-This starts PostgreSQL 16 on its original volume, exactly as it was when the
-application was stopped in step 1. Anything the PostgreSQL 18 database
-accepted after that point is not in it: a PostgreSQL 18 dump cannot be
-reliably restored into PostgreSQL 16, so decide within the verification
-period. If the restore itself failed, the same rollback applies and nothing
-has been lost.
-
-**Afterwards**
-
-Keep the PostgreSQL 16 volume and the dump for as long as you want a way back,
-for example until backups of the new database have been taken and restored
-successfully on a test host. Remove the old volume only then, by hand
-(`docker volume rm <project>_postgres_data`); nothing in this repository
-deletes it. Until it is gone both volumes exist and the preflight needs
-`--confirm 18` on every run; afterwards it recognises the installation by
-itself. From now on keep `SENTINEL_POSTGRES=18` in `.env`: removing it points
-the service back at the PostgreSQL 16 volume, and with both volumes present
-nothing but the preflight would stop `docker compose up` from starting it.
+5. Check readiness, sign-in, inventory, history and agent authentication before
+   routing traffic to the new stack. Keep the source offline. To roll back
+   before accepting writes, stop the destination and restart the original
+   release in its original project. Once writes resume, the old copy is stale.
+   Reconcile the new data before considering a rollback.
 
 ### Retention
 

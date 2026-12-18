@@ -1,7 +1,7 @@
 # SSphere Sentinel server: the console (React, served by nginx) and Django
 # (Gunicorn) + PostgreSQL.
 #
-#   printf 'SENTINEL_URL=https://sentinel.example.com\nSENTINEL_POSTGRES=18\n' > .env
+#   printf 'SENTINEL_URL=https://sentinel.example.com\nSENTINEL_POSTGRES=19\n' > .env
 #   docker compose up -d --build
 #
 # (or scripts/install.sh, from a release). The secrets are created in ./secrets
@@ -15,15 +15,8 @@
 # in front of it (reverse proxy or Cloudflare Tunnel, see compose.tunnel.yml) and
 # set SENTINEL_HTTP_BIND=127.0.0.1.
 #
-# The database service comes from deploy/postgres/postgres-<SENTINEL_POSTGRES>.yml.
-# Each file defines the image, the volume and the mount of one PostgreSQL major
-# version together, so they cannot be combined wrongly. New installations get
-# PostgreSQL 18 from .env.example. Without SENTINEL_POSTGRES this file keeps the
-# PostgreSQL 16 service (and its postgres_data volume) an existing installation
-# already runs, so updating the repository never changes its database. Moving to
-# PostgreSQL 18 is a dump and restore into a new volume, see
-# docs/server-deployment.md. Keep the service and volume names: renaming them
-# would start a new, empty database volume.
+# Require an explicit selection so old installations cannot start a fresh database.
+# Only deploy/postgres/postgres-19.yml is shipped. See docs/server-deployment.md.
 #
 # The one-shot migrate service runs before web on every `docker compose up` and
 # exits. With the default SENTINEL_DB_ROLES (legacy) it has nothing to do: web
@@ -49,7 +42,7 @@
 # The SMTP password reaches the notifier only (docs/server-deployment.md).
 
 include:
-  - path: deploy/postgres/postgres-${SENTINEL_POSTGRES:-16}.yml
+  - path: deploy/postgres/postgres-${SENTINEL_POSTGRES:?Set SENTINEL_POSTGRES=19 after checking existing data}.yml
     project_directory: .
     # The values the database file is resolved with: never an env_file of a service.
     env_file:

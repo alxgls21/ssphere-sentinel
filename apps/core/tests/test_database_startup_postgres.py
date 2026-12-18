@@ -132,7 +132,7 @@ class StartupTests(ApplicationTestCase):
     def privileges(self, table):
         """The privileges sentinel_app holds on ``table``, on the table or on any column."""
         held = set()
-        maintain = ("MAINTAIN",) if self.value("SELECT pg_catalog.current_setting('server_version_num')::integer") >= 170000 else ()
+        maintain = ("MAINTAIN",)
         for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER", *maintain):
             function = "has_any_column_privilege" if privilege in ("SELECT", "INSERT", "UPDATE", "REFERENCES") \
                 else "has_table_privilege"
@@ -714,27 +714,19 @@ class UnexpectedAccessTests(RoleCheckTestCase):
         self.assertAccepted()
 
     def test_maintain_on_a_table_of_the_application_where_the_server_has_it(self):
-        # MAINTAIN (PostgreSQL 17) would let the runtime login vacuum, reindex, cluster and lock
-        # the tables it may otherwise only read and write. PostgreSQL 16 has no such privilege:
-        # nothing to grant, and the checks must not ask about it.
-        if self.value("SELECT pg_catalog.current_setting('server_version_num')::integer") < 170000:
-            with self.assertRaisesRegex(psycopg.errors.SyntaxError, 'unrecognized privilege type "maintain"'):
-                self.execute("GRANT MAINTAIN ON auth_group TO sentinel_app")
-            self.assertAccepted()
-        else:
-            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
-                self.as_runtime("REINDEX TABLE auth_group")
-            self.execute("GRANT MAINTAIN ON auth_group TO sentinel_app")
-            self.addCleanup(self.execute, "REVOKE MAINTAIN ON auth_group FROM sentinel_app")
-            # PostgreSQL lets the runtime login do it.
-            self.assertEqual(self.as_runtime("REINDEX TABLE auth_group"), [])
-            self.assertRefusedEverywhere("the runtime role has MAINTAIN on auth_group")
-            status, stderr, finished, block = self.apply()
-            self.assertEqual((status, finished, block), (3, False, "sentinel_reapply"), stderr)
-            self.assertIn("the runtime role has MAINTAIN on auth_group", stderr)
-            self.execute("REVOKE MAINTAIN ON auth_group FROM sentinel_app")
-            self.assertAccepted()
-            self.assertSucceeds(self.apply)
+        with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+            self.as_runtime("REINDEX TABLE auth_group")
+        self.execute("GRANT MAINTAIN ON auth_group TO sentinel_app")
+        self.addCleanup(self.execute, "REVOKE MAINTAIN ON auth_group FROM sentinel_app")
+        # PostgreSQL lets the runtime login do it.
+        self.assertEqual(self.as_runtime("REINDEX TABLE auth_group"), [])
+        self.assertRefusedEverywhere("the runtime role has MAINTAIN on auth_group")
+        status, stderr, finished, block = self.apply()
+        self.assertEqual((status, finished, block), (3, False, "sentinel_reapply"), stderr)
+        self.assertIn("the runtime role has MAINTAIN on auth_group", stderr)
+        self.execute("REVOKE MAINTAIN ON auth_group FROM sentinel_app")
+        self.assertAccepted()
+        self.assertSucceeds(self.apply)
 
 
 class DriftTests(RoleCheckTestCase):
@@ -1655,7 +1647,7 @@ class LargeObjectTests(RoleCheckTestCase):
         self.assertIsNone(self.large_object_check())
 
     def test_a_large_object_function_it_does_not_know_is_refused(self):
-        # This server's large-object functions are the ones classified (CI runs it on PostgreSQL 16 and 18).
+        # This server's large-object functions are the ones classified (CI runs it on PostgreSQL 19).
         self.assertEqual(
             {name for (name,) in self.execute("SELECT p.prosrc FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_language g"
                                               " ON g.oid = p.prolang WHERE g.lanname = 'internal' AND p.prosrc LIKE 'be\\_lo%'")},

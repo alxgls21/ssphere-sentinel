@@ -4,7 +4,7 @@
 !.env.example
 # The secrets the init service creates for a new Compose installation (sentinel/secrets.py)
 /secrets/
-# Copies of .env the deployment guide has you keep (env.legacy.backup, env.pg16.backup):
+# Copies of .env the deployment guide has you keep (env.legacy.backup, env.pg19.backup):
 # they hold every secret .env does
 *.backup
 # The backups scripts/install.sh takes before an update: the database dump and a tarball of
@@ -61,4 +61,5 @@ htmlcov/
 
 # Docker / local data
 postgres_data/
+postgres19_data/
 *.dump

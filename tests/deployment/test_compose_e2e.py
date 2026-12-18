@@ -51,7 +51,7 @@ def environments(**changes):
                 "SENTINEL_DB_MIGRATE_PASSWORD": "", "SENTINEL_DB_ACCESS": "runtime", "PATH": "/usr/bin"},
         "migrate": {"DJANGO_SECRET_KEY": DJANGO, "AGENT_TOKEN_PEPPER": PEPPER, "SENTINEL_DB_MIGRATE_PASSWORD": MIGRATION,
                     "SENTINEL_DB_PASSWORD": "", "SENTINEL_DB_ACCESS": "migrate", "GPG_KEY": "7169605F62C751356D054A26"},
-        "db": {"POSTGRES_PASSWORD": BOOTSTRAP, "POSTGRES_USER": "sentinel", "PG_MAJOR": "18"},
+        "db": {"POSTGRES_PASSWORD": BOOTSTRAP, "POSTGRES_USER": "sentinel", "PG_MAJOR": "19"},
         "alert-engine": {"DJANGO_SECRET_KEY": DJANGO, "AGENT_TOKEN_PEPPER": PEPPER, "SENTINEL_DB_PASSWORD": RUNTIME,
                          "SENTINEL_DB_MIGRATE_PASSWORD": "", "SENTINEL_SMTP_PASSWORD": "", "SENTINEL_DB_ACCESS": "runtime",
                          "SENTINEL_PROCESS": "worker"},
@@ -78,13 +78,13 @@ def write_evidence(directory, env=None, **files):
     for service, variables in env.items():
         (base / f"{service}.env").write_text("".join(f"{name}={value}\n" for name, value in variables.items()))
         (base / f"{service}.mounts").write_text("[]" if service != "db" else json.dumps(
-            [{"Type": "volume", "Name": "x_postgres18_data", "Source": "/var/lib/docker/volumes/x_postgres18_data/_data"}]))
-    exec_shell = block(91, "sh -c for p in /proc/[0-9]*", "SENTINEL_DB_ACCESS=runtime\nPG_MAJOR=18")  # what collects the dump
+            [{"Type": "volume", "Name": "x_postgres19_data", "Source": "/var/lib/docker/volumes/x_postgres19_data/_data"}]))
+    exec_shell = block(91, "sh -c for p in /proc/[0-9]*", "SENTINEL_DB_ACCESS=runtime\nPG_MAJOR=19")  # what collects the dump
     contents = {
         "web.processes": block(1, "/sbin/docker-init -- ./entrypoint.sh gunicorn", "PATH=/usr/bin")
         + block(7, "/opt/venv/bin/python /opt/venv/bin/gunicorn --bind 0.0.0.0:8000 sentinel.wsgi:application",
                 f"SENTINEL_DB_ACCESS=runtime\nSENTINEL_DB_PASSWORD={RUNTIME}\nDJANGO_SECRET_KEY={DJANGO}") + exec_shell,
-        "db.processes": block(1, "postgres", f"PG_MAJOR=18\nPOSTGRES_PASSWORD={BOOTSTRAP}")
+        "db.processes": block(1, "postgres", f"PG_MAJOR=19\nPOSTGRES_PASSWORD={BOOTSTRAP}")
         + block(40, "postgres: checkpointer") + exec_shell,
         "logs": "web-1  | listening\nmigrate-1  | entrypoint: verifying the privileges of the runtime login\n",
         "web.files": "",
@@ -155,13 +155,13 @@ class IsolationTests(unittest.TestCase):
                 dict(**{"web.processes": block(7, "python gunicorn", f"SENTINEL_DB_ACCESS=runtime\nPGPASSWORD={BOOTSTRAP}")}),
                 "web.processes: the environment of process 7 holds the bootstrap secret"),
             "the database server holds the runtime password": (
-                dict(**{"db.processes": block(1, "postgres", f"PG_MAJOR=18\nX={RUNTIME}")}),
+                dict(**{"db.processes": block(1, "postgres", f"PG_MAJOR=19\nX={RUNTIME}")}),
                 "db.processes: the environment of process 1 holds the runtime secret"),
             "a password is on a command line": (
                 dict(**{"web.processes": block(7, f"python gunicorn --password {RUNTIME}", "SENTINEL_DB_ACCESS=runtime")}),
                 "web.processes: the command line of process 7 holds the runtime secret"),
             "even the database's own password is on no command line": (
-                dict(**{"db.processes": block(1, f"postgres --password={BOOTSTRAP}", "PG_MAJOR=18")}),
+                dict(**{"db.processes": block(1, f"postgres --password={BOOTSTRAP}", "PG_MAJOR=19")}),
                 "db.processes: the command line of process 1 holds the bootstrap secret"),
             "a password is in the logs": (dict(logs=f"x {RUNTIME} y"), "logs: holds the runtime secret"),
             "an old password is in the logs": (dict(logs=f"x {OLD} y"), "logs: holds the retired secret"),
@@ -179,7 +179,7 @@ class IsolationTests(unittest.TestCase):
         self.assertEqual(self.judge(env=environments(web={"GPG_KEY": "7169605F62C751356D054A26A821E680E5FA6305"})), [])
 
     def test_evidence_that_does_not_show_what_it_should_is_not_a_pass(self):
-        shell_only = block(91, "sh -c for p in /proc/[0-9]*", "SENTINEL_DB_ACCESS=runtime\nPG_MAJOR=18")  # what collects it
+        shell_only = block(91, "sh -c for p in /proc/[0-9]*", "SENTINEL_DB_ACCESS=runtime\nPG_MAJOR=19")  # what collects it
         for name, program, text in (
             ("web.processes", "gunicorn", ""),
             # The environment the collecting shell has is the container's configuration, not gunicorn's.
@@ -197,7 +197,7 @@ class IsolationTests(unittest.TestCase):
         helpers = (block(1, "/sbin/docker-init -- gunicorn", "SENTINEL_DB_ACCESS=runtime")
                    + block(9, "python /opt/venv/bin/gunicorn", "SENTINEL_DB_ACCESS=runtime"))
         self.assertEqual(self.judge(**{"web.processes": helpers}), [])
-        self.assertEqual(self.judge(**{"db.processes": block(1, "postgres: checkpointer", "PG_MAJOR=18")}), [])
+        self.assertEqual(self.judge(**{"db.processes": block(1, "postgres: checkpointer", "PG_MAJOR=19")}), [])
 
     def test_tmpfs_is_the_scratch_space_it_is_meant_to_be(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -373,7 +373,7 @@ class OrderTests(unittest.TestCase):
 class ReportTests(unittest.TestCase):
     NAMES = ["first-one", "second-one", "third-one"]
 
-    def log(self, names=None, passed=None, server="16.4", compose="2.20.0", postgres="16", result=True, extra=""):
+    def log(self, names=None, passed=None, server="19.0", compose="2.20.0", postgres="19", result=True, extra=""):
         names = self.NAMES if names is None else names
         passed = names if passed is None else passed
         lines = [f"E2E compose={compose} postgres={postgres}", f"E2E server {server} (postgres:{postgres}-alpine)",
@@ -385,15 +385,15 @@ class ReportTests(unittest.TestCase):
         return "\n".join(lines) + extra
 
     def test_a_complete_run_passes(self):
-        problems, summary = e2e.report(self.log(), "16", "v2.20.0")
+        problems, summary = e2e.report(self.log(), "19", "v2.20.0")
         self.assertEqual(problems, [])
-        self.assertIn("### Compose v2.20.0, PostgreSQL 16.4: 3 of 3 scenarios, passed", summary)
+        self.assertIn("### Compose v2.20.0, PostgreSQL 19.0: 3 of 3 scenarios, passed", summary)
 
     def test_whatever_makes_the_run_less_than_what_it_announced_fails_it(self):
         cases = {
             "a scenario that did not pass": self.log(passed=["first-one", "second-one"], result=False),
             "a scenario passed out of order": "\n".join([
-                "E2E compose=2.20.0 postgres=16", "E2E server 16.4 (postgres:16-alpine)",
+                "E2E compose=2.20.0 postgres=19", "E2E server 19.0 (postgres:19-alpine)",
                 "E2E scenarios: first-one second-one third-one", "SCENARIO PASS second-one", "SCENARIO PASS first-one",
                 "SCENARIO PASS third-one", "E2E RESULT: passed 3 of 3"]),
             "no result": self.log(result=False),
@@ -401,17 +401,17 @@ class ReportTests(unittest.TestCase):
             "another PostgreSQL announced": self.log(postgres="18", server="18.1"),
             "another Compose": self.log(compose="2.23.3"),
             "a failure": self.log(extra="\nFAIL: something"),
-            "no scenarios": "E2E compose=2.20.0 postgres=16\nE2E server 16.4 (x)\n",
+            "no scenarios": "E2E compose=2.20.0 postgres=19\nE2E server 19.0 (x)\n",
             "nothing at all": "",
         }
         for name, log in cases.items():
             with self.subTest(name):
-                problems, summary = e2e.report(log, "16", "2.20.0")
+                problems, summary = e2e.report(log, "19", "2.20.0")
                 self.assertTrue(problems, name)
                 self.assertIn("FAILED", summary)
 
     def test_the_summary_names_what_was_not_passed(self):
-        problems, summary = e2e.report(self.log(passed=["first-one"], result=False), "16", "2.20.0")
+        problems, summary = e2e.report(self.log(passed=["first-one"], result=False), "19", "2.20.0")
         self.assertIn("- NOT PASSED: second-one", summary)
         self.assertIn("- passed: first-one", summary)
         self.assertIn("scenarios not passed: second-one, third-one", problems)
@@ -426,7 +426,7 @@ class ReportTests(unittest.TestCase):
             for text, status in ((self.log(), 0), (self.log(result=False), 1)):
                 log.write_text(text)
                 with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(summary)}), redirect_stdout(io.StringIO()):
-                    self.assertEqual(e2e.main(["report", "--log", str(log), "--postgres", "16", "--compose", "2.20.0"]), status)
+                    self.assertEqual(e2e.main(["report", "--log", str(log), "--postgres", "19", "--compose", "2.20.0"]), status)
             written = summary.read_text()
         self.assertIn("3 of 3 scenarios, passed", written)
         self.assertIn("scenarios, FAILED", written)
@@ -493,7 +493,7 @@ class RehearsalScriptTests(unittest.TestCase):
 
     def test_it_runs_only_on_what_it_was_asked_for_and_owns_its_project(self):
         main = self.script[self.script.index("main() {"):]
-        self.assertIn('case "$postgres" in 16 | 18) ;; *) fail', main)
+        self.assertIn('case "$postgres" in 19) ;; *) fail', main)
         self.assertIn(': "${COMPOSE_PROJECT_NAME:?', main)
         self.assertIn('[ -z "$(docker compose ps --all --quiet)" ] || fail', main)
         self.assertIn('docker volume ls --quiet --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME"', main)
@@ -851,11 +851,9 @@ class SeparateRolesJobTests(unittest.TestCase):
         self.runs = [step.get("run", "").strip() for step in self.steps]
 
     def test_each_compose_release_and_each_postgres_version_runs_once_and_no_cell_may_fail(self):
-        # The support policy (README): the oldest Compose with an existing installation's PostgreSQL 16,
-        # the current one with a new installation's PostgreSQL 18.
         oldest, current = self.workflow["jobs"]["compose-compatibility"]["strategy"]["matrix"]["compose"]
         self.assertEqual(self.job["strategy"]["matrix"], {"include": [
-            {"compose": oldest, "postgres": "16"}, {"compose": current, "postgres": "18"},
+            {"compose": oldest, "postgres": "19"}, {"compose": current, "postgres": "19"},
         ]})
         self.assertIs(self.job["strategy"]["fail-fast"], False)
         self.assertNotIn("continue-on-error", self.job)
@@ -901,49 +899,33 @@ class SeparateRolesJobTests(unittest.TestCase):
 
 
 class CiEnvironmentTests(unittest.TestCase):
-    """.github/scripts/ci-env.sh makes the .env of an existing installation (PostgreSQL 16) or of a new
-    one (18), with masked random secrets and nothing reachable from outside the host."""
+    """PostgreSQL 19 with random masked credentials, reachable only on the runner."""
 
     SCRIPT = SCRIPTS / "ci-env.sh"
 
     def make(self, *arguments):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
-            (base / "tests" / "deployment").mkdir(parents=True)
             shutil.copy(ROOT / ".env.example", base / ".env.example")
-            shutil.copy(ROOT / "tests" / "deployment" / "legacy.env.example", base / "tests" / "deployment" / "legacy.env.example")
             result = subprocess.run(["bash", str(self.SCRIPT), *arguments], cwd=base, capture_output=True, text=True, timeout=60,
                                     env={"PATH": os.environ["PATH"], "GITHUB_ACTIONS": "true"}, check=False)
             env = (base / ".env").read_text() if (base / ".env").exists() else ""
             return result, env
 
-    def setUp(self):
-        probe = subprocess.run(["sed", "--version"], capture_output=True, text=True, check=False)
-        if "GNU" not in probe.stdout:
-            self.skipTest("these scripts run on GNU sed (CI)")
-
     def settings(self, env):
         return dict(line.split("=", 1) for line in env.splitlines() if re.match(r"^[A-Z_]+=", line))
 
-    def test_a_new_installation_selects_postgresql_18_and_authorizes_its_first_start(self):
-        for arguments in ((), ("18",)):
+    def test_a_new_installation_selects_postgresql_19_and_authorizes_its_first_start(self):
+        for arguments in ((), ("19",)):
             with self.subTest(arguments=arguments):
                 result, env = self.make(*arguments)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 settings = self.settings(env)
-                self.assertEqual((settings["SENTINEL_POSTGRES"], settings["SENTINEL_POSTGRES_INITIALIZE"]), ("18", "true"))
+                self.assertEqual((settings["SENTINEL_POSTGRES"], settings["SENTINEL_POSTGRES_INITIALIZE"]), ("19", "true"))
                 self.assertEqual(settings["SENTINEL_HTTP_BIND"], "127.0.0.1")
 
-    def test_an_existing_installation_stays_on_postgresql_16(self):
-        result, env = self.make("16")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        settings = self.settings(env)
-        self.assertNotIn("SENTINEL_POSTGRES", settings)
-        self.assertNotIn("SENTINEL_POSTGRES_INITIALIZE", settings)
-        self.assertEqual(settings["SENTINEL_HTTP_BIND"], "127.0.0.1")
-
     def test_each_secret_is_random_and_masked_and_never_printed_otherwise(self):
-        for arguments in ((), ("16",)):
+        for arguments in ((), ("19",)):
             result, env = self.make(*arguments)
             settings = self.settings(env)
             secrets = [settings[name] for name in ("DJANGO_SECRET_KEY", "AGENT_TOKEN_PEPPER", "POSTGRES_PASSWORD")]
@@ -955,9 +937,10 @@ class CiEnvironmentTests(unittest.TestCase):
                 self.assertNotIn(secret, rest + result.stderr)
 
     def test_another_version_is_refused(self):
-        result, env = self.make("17")
-        self.assertEqual((result.returncode, env), (2, ""))
-        self.assertIn("usage: ci-env.sh [16|18]", result.stderr)
+        for major in ("16", "18", "20"):
+            result, env = self.make(major)
+            self.assertEqual((result.returncode, env), (2, ""))
+            self.assertIn("usage: ci-env.sh [19]", result.stderr)
 
 
 if __name__ == "__main__":
