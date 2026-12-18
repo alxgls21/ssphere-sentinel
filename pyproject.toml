@@ -22,7 +22,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.14"
 authors = [{ name = "Alexandros Goulas" }]
 dependencies = [
-    "Django>=6.1,<6.2",
+    "Django>=6.1.4,<6.2",
     "gunicorn>=23.0",
     "psycopg[binary]>=3.2",
     # Domain verification: DNS questions to a domain's own name servers, IDNA2008/UTS #46

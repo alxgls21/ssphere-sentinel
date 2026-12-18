@@ -413,7 +413,7 @@ class SupportPolicyTests(unittest.TestCase):
         self.assertEqual(image, "3.14")
         pyproject = (ROOT / "pyproject.toml").read_text()
         self.assertIn('requires-python = ">=3.14"', pyproject)
-        self.assertIn('"Django>=6.1,<6.2"', pyproject)
+        self.assertIn('"Django>=6.1.4,<6.2"', pyproject)
 
     def test_each_compose_release_and_each_postgresql_version_meets_the_separate_logins_once(self):
         cells = self.cells("separate-roles")
