@@ -16,9 +16,7 @@ import re
 import unittest
 from pathlib import Path
 
-from tests.deployment.helpers import load_workflow
-
-ROOT = Path(__file__).resolve().parents[2]
+from tests.deployment.helpers import ROOT, load_workflow
 
 
 def server_tests_that_import_the_agent() -> list[str]:

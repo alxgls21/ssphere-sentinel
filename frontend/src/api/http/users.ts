@@ -9,7 +9,7 @@ import type {
   PasswordChanged,
   UserRole,
 } from '../types'
-import { parsePage } from './lists'
+import { parsePage, detailReader, updateWriter, actionWriter } from './lists'
 import { array, bad, flag, nullableTime, oneOf, record, text, time, whole } from './parse'
 import { body, notAll, pageText, searchText } from './records'
 import type { Transport } from './transport'
@@ -144,10 +144,7 @@ export const listUsers =
       await transport.get('users/', { signal: options.signal, query: listQuery(options) }),
     )
 
-export const getUser =
-  (transport: Transport): SentinelApi['getUser'] =>
-  async (id, options) =>
-    parseAccountDetail(await transport.get(userPath(id), { signal: options?.signal }))
+export const getUser = detailReader(userPath, parseAccountDetail)
 
 /** The one request that carries a new account's password, with the fields of the account. */
 export const createUser =
@@ -161,12 +158,7 @@ export const createUser =
       ),
     )
 
-export const updateUser =
-  (transport: Transport): SentinelApi['updateUser'] =>
-  async (id, patch, options) =>
-    parseAccountDetail(
-      await transport.patch(userPath(id), accountBody(patch), { signal: options?.signal }),
-    )
+export const updateUser = updateWriter(userPath, accountBody, parseAccountDetail)
 
 export const resetUserPassword =
   (transport: Transport): SentinelApi['resetUserPassword'] =>
@@ -175,12 +167,7 @@ export const resetUserPassword =
       await transport.post(`${userPath(id)}password/`, { password }, { signal: options?.signal }),
     )
 
-export const unlockUser =
-  (transport: Transport): SentinelApi['unlockUser'] =>
-  async (id, options) =>
-    parseAccountDetail(
-      await transport.post(`${userPath(id)}unlock/`, {}, { signal: options?.signal }),
-    )
+export const unlockUser = actionWriter(userPath, 'unlock', parseAccountDetail)
 
 export const changeOwnPassword =
   (transport: Transport): SentinelApi['changeOwnPassword'] =>

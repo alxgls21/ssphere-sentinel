@@ -4,6 +4,7 @@ import type { ChartColorName, ChartColors } from '@/charts/theme'
 import type { TooltipContent } from '@/charts/tooltip'
 import { EMPTY, formatPercent, formatHistoryTime, timezoneLabel, type Timezone } from '@/lib/format'
 import { RANGE_MS, RANGE_WORDS } from '@/lib/range'
+import { historyTableOf } from '@/charts/historyTable'
 
 /**
  * Everything the resource-history chart says in words and numbers, from one
@@ -108,21 +109,15 @@ export function historyTable(
   range: RangeKey,
   tz: Timezone,
 ): ChartTableModel {
-  return {
-    caption: `Resource history of ${name}, ${RANGE_WORDS[range]}, newest first`,
-    columns: [
-      { label: `Time (${timezoneLabel(tz)})` },
-      ...HISTORY_SERIES.map(({ label }) => ({ label, numeric: true })),
-    ],
-    rows: series.t
-      .map((time, index) => ({
-        key: String(time),
-        header: formatHistoryTime(time, tz),
-        cells: HISTORY_SERIES.map(({ id }) => {
-          const value = valuesOf(series, id)[index]
-          return value == null ? EMPTY : formatPercent(value, 1)
-        }),
-      }))
-      .reverse(),
-  }
+  return historyTableOf(
+    `Resource history of ${name}, ${RANGE_WORDS[range]}, newest first`,
+    tz,
+    series.t,
+    HISTORY_SERIES.map(({ label }) => label),
+    (index) =>
+      HISTORY_SERIES.map(({ id }) => {
+        const value = valuesOf(series, id)[index]
+        return value == null ? EMPTY : formatPercent(value, 1)
+      }),
+  )
 }

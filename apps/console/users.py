@@ -91,7 +91,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Exists, F, OuterRef, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.http import JsonResponse
 from django.utils import timezone
 
@@ -99,8 +99,8 @@ from apps.alerts.models import NotificationSubscription
 from apps.console import audit, throttle
 from apps.console.access import VIEW_ALL_CUSTOMERS
 from apps.console.fields import boolean, choice, model_errors, text, unknown_fields
-from apps.console.http import ApiError, console_api, json_object, storable_text, validation_error
-from apps.console.listing import apply_search, name_order
+from apps.console.http import ApiError, console_api, first_or_404, json_object, validation_error
+from apps.console.listing import apply_search, name_order, nulls_last
 from apps.console.models import CustomerAccess, LoginThrottle, SiteAccess
 from apps.console.params import PAGE_PARAMS, PageRequest, QueryParams, canonical_uuid
 from apps.console.permissions import (
@@ -115,6 +115,8 @@ from apps.console.permissions import (
     role_of,
 )
 from apps.console.serializers import iso, iso_or_none
+from apps.console.views import MAX_PASSWORD_LENGTH
+from apps.core.validation import storable_text
 from apps.inventory.models import Customer, Site
 
 logger = logging.getLogger("apps.console")
@@ -123,7 +125,6 @@ User = get_user_model()
 USERNAME_MAX_LENGTH = User._meta.get_field("username").max_length
 NAME_MAX_LENGTH = User._meta.get_field("first_name").max_length
 EMAIL_MAX_LENGTH = User._meta.get_field("email").max_length
-MAX_PASSWORD_LENGTH = 1024
 MAX_GRANTS = 500
 # The names, the email and up to MAX_GRANTS ids of each kind, each character escaped as JSON may.
 MAX_BODY_BYTES = 32 * 1024
@@ -132,7 +133,6 @@ NOT_PERMITTED = "This account may not manage users."
 USER_TAKEN = "A user with that username already exists."
 ACTIVE_FILTERS = ("all", "active", "inactive")
 SORT_KEYS = ("username", "joined", "lastLogin")
-DIRECTIONS = ("asc", "desc")
 DEFAULT_DIRECTION = {"username": "asc", "joined": "desc", "lastLogin": "desc"}
 LOCKED_FILTERS = ("all", "locked")
 NOTIFICATION_FILTERS = ("all", "on", "off")
@@ -233,9 +233,7 @@ def serialize_users(users: list, now, self_id: int) -> list[dict]:
 
 
 def detail_payload(request, user_id: int, now) -> dict:
-    user = User.objects.filter(pk=user_id).first()
-    if user is None:
-        raise ApiError(404, "not_found", "Not found.")
+    user = first_or_404(User.objects.filter(pk=user_id))
     (item,) = serialize_users([user], now, request.user.pk)
     return {"generatedAt": iso(now), "item": item}
 
@@ -245,8 +243,7 @@ def ordering(sort: str, direction: str) -> list:
     if sort == "username":
         return [name_order("username", descending=descending), "pk"]
     field = {"joined": "date_joined", "lastLogin": "last_login"}[sort]
-    column = F(field).desc(nulls_last=True) if descending else F(field).asc(nulls_last=True)
-    return [column, name_order("username"), "pk"]
+    return [nulls_last(field, direction), name_order("username"), "pk"]
 
 
 @console_api(methods=("GET", "POST"))
@@ -260,8 +257,7 @@ def user_collection(request):
     active = params.choice("active", ACTIVE_FILTERS, "all")
     locked = params.choice("locked", LOCKED_FILTERS, "all")
     notifications = params.choice("notifications", NOTIFICATION_FILTERS, "all")
-    sort = params.choice("sort", SORT_KEYS, "username")
-    direction = params.choice("dir", DIRECTIONS, DEFAULT_DIRECTION[sort])
+    sort, direction = params.sorting(SORT_KEYS, DEFAULT_DIRECTION, "username")
     page = PageRequest.from_params(params)
     every = User.objects.all()
     is_locked = Exists(LoginThrottle.objects.filter(user_id=OuterRef("pk"), locked_until__gt=now))
@@ -509,9 +505,7 @@ def create_user(request):
 
 def locked_user(user_id: int):
     """The account, its row held until the end of the transaction; 404 when unknown."""
-    user = User.objects.select_for_update().filter(pk=user_id).first()
-    if user is None:
-        raise ApiError(404, "not_found", "Not found.")
+    user = first_or_404(User.objects.select_for_update().filter(pk=user_id))
     return user
 
 

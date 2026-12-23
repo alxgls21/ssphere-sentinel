@@ -8,7 +8,8 @@ import type {
   TargetProtocol,
 } from '@/api/types'
 import type { FieldErrors } from '@/hooks/useSaveForm'
-import { isOneOf, nextListSort, setQueryParam, wholePage } from '@/lib/listQuery'
+import { sortedList, type SortedListQuery } from '@/lib/listQuery'
+import { checkName, checkAddress } from '@/lib/forms'
 import { adminListRequest, tooLong, wholeField } from './adminModel'
 
 /**
@@ -19,13 +20,7 @@ import { adminListRequest, tooLong, wholeField } from './adminModel'
 
 export type TargetsSortKey = 'name' | 'status'
 
-export interface TargetsQuery {
-  q: string
-  sort: TargetsSortKey
-  dir: SortDirection
-  /** 1-based. */
-  page: number
-}
+export type TargetsQuery = SortedListQuery<TargetsSortKey>
 
 const DEFAULT_TARGETS_QUERY: TargetsQuery = { q: '', sort: 'name', dir: 'asc', page: 1 }
 const TARGETS_SORT_KEYS: readonly TargetsSortKey[] = ['name', 'status']
@@ -35,31 +30,11 @@ const TARGETS_FIRST_DIR: Record<TargetsSortKey, SortDirection> = {
   status: 'desc',
 }
 
-export function parseTargetsQuery(params: URLSearchParams): TargetsQuery {
-  const sort = params.get('sort')
-  const dir = params.get('dir')
-  const key = isOneOf(TARGETS_SORT_KEYS, sort) ? sort : DEFAULT_TARGETS_QUERY.sort
-  return {
-    q: params.get('q') ?? '',
-    sort: key,
-    dir: dir === 'asc' || dir === 'desc' ? dir : TARGETS_FIRST_DIR[key],
-    page: wholePage(params.get('page')),
-  }
-}
-
-export function writeTargetsQuery(params: URLSearchParams, query: TargetsQuery): URLSearchParams {
-  const next = new URLSearchParams(params)
-  setQueryParam(next, 'q', query.q, query.q.trim() === '')
-  setQueryParam(next, 'sort', query.sort, query.sort === DEFAULT_TARGETS_QUERY.sort)
-  setQueryParam(next, 'dir', query.dir, query.dir === TARGETS_FIRST_DIR[query.sort])
-  setQueryParam(next, 'page', String(query.page), query.page === DEFAULT_TARGETS_QUERY.page)
-  return next
-}
-
-export const nextTargetsSort = (
-  query: TargetsQuery,
-  key: TargetsSortKey,
-): Pick<TargetsQuery, 'sort' | 'dir'> => nextListSort(query, key, TARGETS_FIRST_DIR)
+export const {
+  parseQuery: parseTargetsQuery,
+  writeQuery: writeTargetsQuery,
+  nextSort: nextTargetsSort,
+} = sortedList(TARGETS_SORT_KEYS, DEFAULT_TARGETS_QUERY, TARGETS_FIRST_DIR)
 
 export const targetsRequest: (query: TargetsQuery, q: string) => TargetListOptions =
   adminListRequest
@@ -155,12 +130,8 @@ function slaPercent(text: string): { value: number; error?: undefined } | { erro
 
 export function validateTarget(draft: TargetDraft): FieldErrors<TargetField> {
   const errors: FieldErrors<TargetField> = {}
-  if (draft.name.trim() === '') errors.name = ['Required.']
-  else if (draft.name.trim().length > TARGET_LIMITS.name)
-    errors.name = [tooLong(TARGET_LIMITS.name)]
-  if (draft.address.trim() === '') errors.address = ['Required.']
-  else if (/\s/.test(draft.address.trim()) || draft.address.trim().length > TARGET_LIMITS.address)
-    errors.address = ['Expected a host name or an IP address.']
+  checkName(errors, draft.name, TARGET_LIMITS.name)
+  checkAddress(errors, draft.address, TARGET_LIMITS.address)
   if (draft.protocol === 'tcp') {
     const port = wholeField(draft.port, TARGET_LIMITS.port[0], TARGET_LIMITS.port[1])
     if (port.error)

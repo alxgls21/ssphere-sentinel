@@ -4,6 +4,7 @@ import { cn } from '@/lib/cn'
 import { EMPTY, formatAge, formatClock, type Timezone } from '@/lib/format'
 import { Button, Tooltip } from '@/ui/controls'
 import { STATUS_EDGE, StatusTag } from '@/ui/status'
+import { HEAD } from '@/ui/tableClasses'
 import {
   detailLead,
   displayed,
@@ -38,9 +39,6 @@ const AGE_BASIS: Record<NonNullable<QueueItem['ageBasis']>, string> = {
  *   <  30rem  DETAIL keeps only its lead phrase
  *   <  28rem  two-line cards (the same table, reflowed: the rows stay rows)
  */
-
-const HEAD_CELL =
-  'type-label sticky top-0 z-10 h-6 border-b border-border bg-raised text-left whitespace-nowrap text-fg-faint'
 
 const CELL =
   'border-b border-border whitespace-nowrap @max-md:block @max-md:min-w-0 @max-md:border-0 @max-md:p-0'
@@ -90,21 +88,21 @@ export function QueueTable({
       >
         <thead className="@max-md:hidden">
           <tr>
-            <th scope="col" className={cn(HEAD_CELL, 'w-px pr-2 pl-5')}>
+            <th scope="col" className={cn(HEAD, 'w-px pr-2 pl-5')}>
               SEV
             </th>
-            <th scope="col" className={cn(HEAD_CELL, 'w-px px-1')}>
+            <th scope="col" className={cn(HEAD, 'w-px px-1')}>
               ENTITY
             </th>
-            <th scope="col" className={cn(HEAD_CELL, 'px-3')}>
+            <th scope="col" className={cn(HEAD, 'px-3')}>
               DETAIL
             </th>
             {showSite ? (
-              <th scope="col" className={cn(HEAD_CELL, 'px-3 @min-md:@max-[40rem]:hidden')}>
+              <th scope="col" className={cn(HEAD, 'px-3 @min-md:@max-[40rem]:hidden')}>
                 SITE
               </th>
             ) : null}
-            <th scope="col" className={cn(HEAD_CELL, 'px-3 text-right')}>
+            <th scope="col" className={cn(HEAD, 'px-3 text-right')}>
               AGE
             </th>
           </tr>

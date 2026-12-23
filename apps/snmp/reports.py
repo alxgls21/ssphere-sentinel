@@ -44,12 +44,11 @@ from django.utils import timezone
 
 from apps.agents.models import Agent
 from apps.core.ingest import IngestResult, Rejection, acceptance_window
-from apps.core.validation import parse_timestamp, parse_uuid, peek_uuid, require_integer, require_number
+from apps.core.validation import BIGINT_MAX, parse_timestamp, parse_uuid, peek_uuid, require_integer, require_number
 from apps.inventory.models import Device
 from apps.snmp.models import (
     COUNTER_FIELDS,
     DELTA_STATES_WITH_VALUES,
-    MAX_BIGINT,
     AdminStatus,
     DeltaState,
     DevicePoll,
@@ -460,7 +459,7 @@ def _validate_counters(raw: Any, label: str) -> ValidatedCounters:
         raise SnmpValidationError(f"{label}: delta_state is invalid")
 
     def limit(name: str) -> int:
-        return MAX_BIGINT if name in _OCTET_FIELDS and bits == 64 else MAX_COUNTER32
+        return BIGINT_MAX if name in _OCTET_FIELDS and bits == 64 else MAX_COUNTER32
 
     raw_counters = raw.get("raw")
     if not isinstance(raw_counters, dict):

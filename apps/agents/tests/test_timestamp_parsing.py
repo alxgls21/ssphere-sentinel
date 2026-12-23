@@ -1,14 +1,13 @@
 """Regression tests: naive and malformed timestamps must never cause HTTP 500."""
 
-import json
 from datetime import timedelta
 from datetime import timezone as dt_timezone
 
 from django.test import Client, TestCase
-from django.urls import reverse
 from django.utils import timezone
 
 from apps.agents.services import create_agent
+from apps.agents.tests.helpers import post_heartbeat
 from apps.agents.tests.test_docker_api import valid_container, valid_docker
 from apps.agents.tests.test_telemetry_api import valid_telemetry
 from apps.infrastructure.models import DockerContainer, DockerHostState, Server, ServerTelemetry
@@ -35,7 +34,6 @@ def naive_utc_timestamp(minutes_ago: int = 1) -> str:
 class TimestampParsingTests(TestCase):
     def setUp(self):
         self.client = Client()
-        self.url = reverse("agent-heartbeat")
         self.server = Server.objects.create(name="ts-host", hostname="ts.local")
         self.agent, self.token = create_agent(server=self.server, name="ts-agent")
         self.target = NetworkTarget.objects.create(
@@ -47,12 +45,7 @@ class TimestampParsingTests(TestCase):
         )
 
     def _post(self, body):
-        return self.client.post(
-            self.url,
-            data=json.dumps(body),
-            content_type="application/json",
-            HTTP_AUTHORIZATION=f"Bearer {self.token}",
-        )
+        return post_heartbeat(self.client, self.token, body)
 
     def test_naive_telemetry_timestamp_is_accepted_as_utc(self):
         naive = naive_utc_timestamp()

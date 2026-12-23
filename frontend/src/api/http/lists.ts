@@ -95,13 +95,55 @@ export function listSeriesReader<Options extends ListOptions & { range: RangeKey
       )
 }
 
-export function detailReader<Result>(
-  path: (id: string) => string,
+export function detailReader<Id, Result>(
+  path: (id: Id) => string,
   parse: (raw: unknown) => Result,
 ) {
   return (transport: Transport) =>
-    async (id: string, options: { signal?: AbortSignal } = {}) =>
+    async (id: Id, options: { signal?: AbortSignal } = {}) =>
       parse(await transport.get(path(id), { signal: options.signal }))
+}
+
+/** A new record: `toBody` names the fields as the console API does. */
+export function createWriter<Input, Result>(
+  path: string,
+  toBody: (input: Input) => unknown,
+  parse: (raw: unknown) => Result,
+) {
+  return (transport: Transport) =>
+    async (input: Input, options: { signal?: AbortSignal } = {}) =>
+      parse(await transport.post(path, toBody(input), { signal: options.signal }))
+}
+
+/** A change to the record at `path(id)`. */
+export function updateWriter<Id, Patch, Result>(
+  path: (id: Id) => string,
+  toBody: (patch: Patch) => unknown,
+  parse: (raw: unknown) => Result,
+) {
+  return (transport: Transport) =>
+    async (id: Id, patch: Patch, options: { signal?: AbortSignal } = {}) =>
+      parse(await transport.patch(path(id), toBody(patch), { signal: options.signal }))
+}
+
+/** An action on a record, which takes nothing but the record: a POST to `action/` under it. */
+export function actionWriter<Id, Result>(
+  path: (id: Id) => string,
+  action: string,
+  parse: (raw: unknown) => Result,
+) {
+  return (transport: Transport) =>
+    async (id: Id, options: { signal?: AbortSignal } = {}) =>
+      parse(await transport.post(`${path(id)}${action}/`, {}, { signal: options.signal }))
+}
+
+export function deleteWriter<Id, Result>(
+  path: (id: Id) => string,
+  parse: (raw: unknown) => Result,
+) {
+  return (transport: Transport) =>
+    async (id: Id, options: { signal?: AbortSignal } = {}) =>
+      parse(await transport.delete(path(id), { signal: options.signal }))
 }
 
 export function seriesReader<Key extends string, Result>(

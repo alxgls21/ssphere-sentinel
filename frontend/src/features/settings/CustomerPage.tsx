@@ -1,6 +1,6 @@
 import { useRowOpen } from '@/hooks/useRowOpen'
 import { useContext, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
 import type { CustomerDetail, CustomerRecord, SiteRecord } from '@/api/types'
@@ -8,7 +8,12 @@ import { useAuth } from '@/app/auth/auth'
 import { ShellContext } from '@/app/shell'
 import { useViewSearch, useViewTo } from '@/app/viewSearch'
 import { useResource } from '@/hooks/useResource'
-import { createDraftEditor, useSaveForm } from '@/hooks/useSaveForm'
+import {
+  createDraftEditor,
+  useSaveForm,
+  invalidFields,
+  withFieldRefusal,
+} from '@/hooks/useSaveForm'
 import { cn } from '@/lib/cn'
 import { DeleteConfirm } from '@/ui/DeleteConfirm'
 import { FormNotice } from '@/ui/FormNotice'
@@ -16,9 +21,13 @@ import { Panel } from '@/ui/Panel'
 import { Button, FieldInput, FieldTextArea } from '@/ui/controls'
 import { buttonStyle } from '@/ui/controls/buttonStyle'
 import { EmptyState, Notice, Skeleton } from '@/ui/states'
-import { BackLink, CELL, HEAD, NAME_LINK, NotPermitted, ROW } from './AdminParts'
-import { useArrivalState, useListBack } from './adminHooks'
-import { customerHolds } from './adminModel'
+import { CELL, HEAD, NAME_LINK, ROW } from '@/ui/tableClasses'
+import { BackLink } from '@/ui/BackLink'
+import { useListBack } from '@/hooks/useListBack'
+import { SaveFormFrame } from '@/ui/SaveFormFrame'
+import { NotPermitted } from './AdminParts'
+import { useArrivalState, useDeleteRecord, useOpenCreated } from './adminHooks'
+import { customerHolds, REFUSAL } from './adminModel'
 import {
   CUSTOMER_FIELDS,
   EMPTY_CUSTOMER,
@@ -103,10 +112,7 @@ function Editor({ record, onSaved, onCreated }: EditorProps) {
   )
   const summary = useRef<HTMLDivElement>(null)
   const form = useSaveForm(CUSTOMER_FIELDS, shell?.announce, summary)
-  const taken =
-    form.failure?.code === 'customer_exists' && form.failure.message ? [form.failure.message] : null
-  const errors = { ...form.errors, ...(taken ? { name: taken } : {}) }
-  const lines = taken ? [] : form.lines
+  const { errors, lines } = withFieldRefusal(form, 'customer_exists', 'name')
   const patch = record ? customerPatch(draft, record) : null
   const changed = record ? patch !== null : true
 
@@ -130,22 +136,8 @@ function Editor({ record, onSaved, onCreated }: EditorProps) {
     )
 
   return (
-    <form
-      className="flex flex-col gap-4"
-      noValidate
-      aria-busy={form.saving}
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (!form.saving) void submit()
-      }}
-    >
-      <FormNotice
-        ref={summary}
-        invalid={Object.keys(errors).filter(
-          (name) => (errors[name as keyof typeof errors]?.length ?? 0) > 0,
-        )}
-        lines={lines}
-      />
+    <SaveFormFrame busy={form.saving} onSubmit={submit}>
+      <FormNotice ref={summary} invalid={invalidFields(errors)} lines={lines} />
       <div className="grid gap-4 md:grid-cols-2">
         <FieldInput
           label="Name"
@@ -177,7 +169,7 @@ function Editor({ record, onSaved, onCreated }: EditorProps) {
           <span className="type-body text-fg-muted">Nothing changed yet.</span>
         ) : null}
       </div>
-    </form>
+    </SaveFormFrame>
   )
 }
 
@@ -190,13 +182,12 @@ export default function CustomerPage() {
   const api = useApi()
   const { id } = useParams()
   const creating = id === undefined
-  const navigate = useNavigate()
   const viewTo = useViewTo()
   const view = useViewSearch()
-  const shell = useContext(ShellContext)
   const { capabilities } = useAuth()
   const may = capabilities.manageCustomers
   const back = useListBack('/settings/customers', view)
+  const openCreated = useOpenCreated(back)
   const arrival = useArrivalState<{ created?: boolean }>()
 
   const detail = useResource(`customer:${id ?? 'new'}:${may}`, async (signal) =>
@@ -210,16 +201,10 @@ export default function CustomerPage() {
   const record = current?.item
 
   const [confirm, setConfirm] = useState(false)
-  const [deleting, setDeleting] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
+  const { deleting, problem, run: runDelete } = useDeleteRecord('Customer', '/settings/customers')
 
   if (!may) {
-    return (
-      <NotPermitted
-        what="change customers and sites"
-        hint="The console offers this only to an account that may change alert rules and may change customers and sites, with access to every customer. The server checks it on every request."
-      />
-    )
+    return <NotPermitted {...REFUSAL.customers} />
   }
 
   const notFound =
@@ -229,25 +214,7 @@ export default function CustomerPage() {
 
   const remove = async () => {
     if (!record) return
-    setDeleting(true)
-    setProblem(null)
-    try {
-      const gone = await api.deleteCustomer(record.id)
-      shell?.announce(`Customer “${gone.deleted.name}” deleted.`)
-      void navigate(viewTo('/settings/customers'), {
-        replace: true,
-        state: { deleted: gone.deleted.name },
-      })
-    } catch (error) {
-      setProblem(
-        error instanceof ApiError
-          ? error.message
-          : 'The customer could not be deleted: the server could not be reached.',
-      )
-      shell?.announce('The customer was not deleted.')
-    } finally {
-      setDeleting(false)
-    }
+    await runDelete(() => api.deleteCustomer(record.id))
   }
 
   return (
@@ -298,11 +265,7 @@ export default function CustomerPage() {
               key={record ? `${record.id}:${record.updatedAt}` : 'new'}
               record={record}
               onSaved={(next) => setSaved({ at: id, detail: next })}
-              onCreated={(next) =>
-                void navigate(viewTo(customerPath(next.item.id)), {
-                  state: { created: true, list: back.search },
-                })
-              }
+              onCreated={(next) => openCreated(customerPath(next.item.id))}
             />
           ) : null}
         </Panel>

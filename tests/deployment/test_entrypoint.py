@@ -17,9 +17,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.deployment.helpers import write_executable
+from tests.deployment.helpers import ROOT, write_executable
 
-ROOT = Path(__file__).resolve().parents[2]
 ENTRYPOINT = ROOT / "entrypoint.sh"
 
 WAIT = "-m sentinel.database wait"

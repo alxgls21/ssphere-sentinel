@@ -12,9 +12,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.deployment.helpers import write_executable
+from tests.deployment.helpers import ROOT, write_executable
 
-ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "postgres-preflight.sh"
 
 # What the script may ask Docker: nothing that creates or changes anything.

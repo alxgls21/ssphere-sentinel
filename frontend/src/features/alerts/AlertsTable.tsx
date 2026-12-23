@@ -19,12 +19,9 @@ import { TablePlace } from '@/ui/PlaceName'
 import { Tooltip } from '@/ui/controls'
 import { IncidentStatusTag, SeverityTag } from '@/ui/incidents'
 import { STATUS_EDGE } from '@/ui/status'
+import { CELL, HEAD, ROW, NAME_LINK } from '@/ui/tableClasses'
 import { AcknowledgeButton } from './AcknowledgeControls'
 import { SORT_LABEL, lastChange, nextSort, type AlertsQuery } from './alertsModel'
-
-const HEAD =
-  'type-label sticky top-0 z-10 h-6 border-b border-border bg-raised text-left whitespace-nowrap text-fg-faint'
-const CELL = 'border-b border-border whitespace-nowrap'
 
 const SortHead = createSortHead<IncidentSortKey, AlertsQuery>(SORT_LABEL, nextSort)
 
@@ -97,11 +94,7 @@ export function AlertsTable({
             const to = viewTo(incidentPath(item.id))
             const latest = lastChange(item, nowMs, tz)
             return (
-              <tr
-                key={item.id}
-                className="relative h-(--row-h) cursor-pointer transition-colors duration-(--dur-fast) hover:bg-hover"
-                onClick={open(to)}
-              >
+              <tr key={item.id} className={ROW} onClick={open(to)}>
                 <td className={cn(CELL, 'relative pr-2 pl-4')}>
                   <span
                     aria-hidden="true"
@@ -114,11 +107,7 @@ export function AlertsTable({
                 </td>
                 {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- the link inside carries the text */}
                 <td className={cn(CELL, 'min-w-40 px-1')}>
-                  <Link
-                    to={to}
-                    state={{ list: location.search }}
-                    className="type-data-strong flex min-w-0 items-baseline gap-1.5 rounded-sm -outline-offset-2 hover:underline"
-                  >
+                  <Link to={to} state={{ list: location.search }} className={NAME_LINK}>
                     <span
                       title={KIND_LABEL[item.entity.kind]}
                       className="type-data shrink-0 text-fg-faint"

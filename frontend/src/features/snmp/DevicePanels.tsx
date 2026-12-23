@@ -2,10 +2,8 @@ import { Fact } from '@/ui/Fact'
 /* oxlint-disable jsx-a11y/no-noninteractive-tabindex --
    A value that is not a present reading carries its reason in a tooltip. It takes a tab stop so a
    keyboard user can open it, and names the same sentence for a screen reader. */
-import { Link } from 'react-router'
 import type { DeviceDetail, DeviceInterface, DeviceListItem } from '@/api/types'
 import { usePrefs } from '@/app/prefs'
-import { useViewTo } from '@/app/viewSearch'
 import { cn } from '@/lib/cn'
 import {
   DEVICE_TYPE_LABEL,
@@ -27,11 +25,11 @@ import {
 } from '@/lib/devices'
 import { EMPTY, formatAge, formatClock, formatDuration, formatLatency, withAgo } from '@/lib/format'
 import { Tooltip } from '@/ui/controls'
-import { PlaceName } from '@/ui/PlaceName'
 import { Panel, type PanelProps } from '@/ui/Panel'
 import { EmptyState, SkeletonRows } from '@/ui/states'
 import { STATUS_EDGE, StatusTag } from '@/ui/status'
-import { agentServerPath } from './snmpModel'
+import { CELL, HEAD } from '@/ui/tableClasses'
+import { SiteAgentFacts } from '@/ui/SiteAgentFacts'
 
 type DataProps = Pick<PanelProps, 'status' | 'error' | 'onRetry' | 'updatedAt'>
 
@@ -49,7 +47,6 @@ interface SummaryPanelProps extends DataProps {
  */
 export function DeviceSummaryPanel({ item, nowMs, className, ...data }: SummaryPanelProps) {
   const { tz } = usePrefs()
-  const viewTo = useViewTo()
   const device = item?.device
   const agent = device?.agent ?? null
   const state = item?.state ?? null
@@ -76,32 +73,12 @@ export function DeviceSummaryPanel({ item, nowMs, className, ...data }: SummaryP
             <Fact label="Type">{DEVICE_TYPE_LABEL[device.type]}</Fact>
             <Fact label="SNMP">{snmpText(item)}</Fact>
             <Fact label="Polling">{device.enabled ? pollScheduleText(item) : 'switched off'}</Fact>
-            <Fact label="Site">
-              {item.siteName && item.customerName ? (
-                <PlaceName
-                  customer={item.customerName}
-                  site={item.siteName}
-                  className="type-body"
-                />
-              ) : (
-                EMPTY
-              )}
-            </Fact>
-            <Fact label="Agent">
-              {agent ? (
-                <Link
-                  to={viewTo(agentServerPath(agent.serverId))}
-                  className="rounded-sm underline underline-offset-2 hover:text-primary"
-                  title={`Open ${agent.serverName}`}
-                >
-                  {agent.name}
-                </Link>
-              ) : device.agentAssigned ? (
-                'assigned'
-              ) : (
-                'none assigned'
-              )}
-            </Fact>
+            <SiteAgentFacts
+              customerName={item.customerName}
+              siteName={item.siteName}
+              agent={agent}
+              agentAssigned={device.agentAssigned}
+            />
             <Fact label="Agent status">{agent ? agent.status : EMPTY}</Fact>
             <Fact label="Agent last seen">
               {agent?.lastSeenAt ? (
@@ -180,10 +157,6 @@ export function DeviceSummaryPanel({ item, nowMs, className, ...data }: SummaryP
     </Panel>
   )
 }
-
-const HEAD =
-  'type-label sticky top-0 z-10 h-6 border-b border-border bg-raised text-left whitespace-nowrap text-fg-faint'
-const CELL = 'border-b border-border whitespace-nowrap'
 
 interface PollsPanelProps extends DataProps {
   detail: DeviceDetail | undefined

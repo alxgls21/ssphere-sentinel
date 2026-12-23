@@ -11,7 +11,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+from tests.deployment.helpers import ROOT, load_yaml
+
 SPEC = importlib.util.spec_from_file_location("release_bundle", ROOT / ".github" / "scripts" / "release_bundle.py")
 release = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(release)
@@ -20,14 +21,6 @@ VERSION = release.declared_versions()["pyproject.toml"]
 SERVER = "ghcr.io/alxgls21/ssphere-sentinel@sha256:" + "a" * 64
 PROXY = "ghcr.io/alxgls21/ssphere-sentinel-proxy@sha256:" + "b" * 64
 PINNED = re.compile(r"^[\w.-]+/[\w.-]+@[0-9a-f]{40}$")
-
-
-def load_yaml(test: unittest.TestCase, text: str):
-    try:
-        import yaml
-    except ImportError:  # pragma: no cover - CI installs PyYAML
-        test.skipTest("PyYAML is not installed")
-    return yaml.safe_load(text)
 
 
 class VersionTests(unittest.TestCase):

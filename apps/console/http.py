@@ -65,6 +65,14 @@ def validation_error(fields: dict[str, list[str]]) -> ApiError:
     return ApiError(400, "validation_error", "Some values are not valid.", fields=fields)
 
 
+def first_or_404(queryset):
+    """The first row of ``queryset``, or the 404 that an unknown and a hidden id both get."""
+    row = queryset.first()
+    if row is None:
+        raise ApiError(404, "not_found", "Not found.")
+    return row
+
+
 def error_response(
     status: int, code: str, message: str, headers: dict[str, str] | None = None, fields: dict | None = None
 ) -> JsonResponse:
@@ -197,17 +205,6 @@ def json_object(request: HttpRequest, *, max_bytes: int = 8192, empty: bool = Fa
     if not isinstance(data, dict):
         raise ApiError(400, "invalid_request", "The body must be a JSON object.")
     return data
-
-
-def storable_text(value) -> bool:
-    """A string PostgreSQL and the password hashers can handle (no NUL, no lone surrogates)."""
-    if not isinstance(value, str) or "\x00" in value:
-        return False
-    try:
-        value.encode("utf-8")
-    except UnicodeEncodeError:
-        return False
-    return True
 
 
 def not_found(request: HttpRequest, *args, **kwargs) -> JsonResponse:

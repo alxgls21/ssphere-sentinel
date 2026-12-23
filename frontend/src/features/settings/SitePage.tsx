@@ -7,15 +7,24 @@ import { useAuth } from '@/app/auth/auth'
 import { ShellContext } from '@/app/shell'
 import { useViewSearch, useViewTo } from '@/app/viewSearch'
 import { useResource } from '@/hooks/useResource'
-import { createDraftEditor, useSaveForm } from '@/hooks/useSaveForm'
+import {
+  createDraftEditor,
+  useSaveForm,
+  invalidFields,
+  withFieldRefusal,
+} from '@/hooks/useSaveForm'
 import { DeleteConfirm } from '@/ui/DeleteConfirm'
 import { FormNotice } from '@/ui/FormNotice'
 import { Panel } from '@/ui/Panel'
 import { Button, FieldInput, FieldSelect, FieldTextArea } from '@/ui/controls'
 import { EmptyState, Notice, Skeleton } from '@/ui/states'
-import { BackLink, NotPermitted } from './AdminParts'
-import { useArrivalState, useListBack } from './adminHooks'
-import { customerChoices, siteHolds } from './adminModel'
+import { BackLink } from '@/ui/BackLink'
+import { useListBack } from '@/hooks/useListBack'
+import { SaveFormFrame } from '@/ui/SaveFormFrame'
+import { pendingPanelProps } from '@/ui/panelProps'
+import { NotPermitted } from './AdminParts'
+import { useArrivalState } from './adminHooks'
+import { customerChoices, siteHolds, REFUSAL } from './adminModel'
 import {
   LIMITS,
   SITE_FIELDS,
@@ -46,10 +55,7 @@ function Editor({ record, openedFor, scope, onSaved, onCreated }: EditorProps) {
   )
   const summary = useRef<HTMLDivElement>(null)
   const form = useSaveForm(SITE_FIELDS, shell?.announce, summary)
-  const taken =
-    form.failure?.code === 'site_exists' && form.failure.message ? [form.failure.message] : null
-  const errors = { ...form.errors, ...(taken ? { name: taken } : {}) }
-  const lines = taken ? [] : form.lines
+  const { errors, lines } = withFieldRefusal(form, 'site_exists', 'name')
   const changed = record ? sitePatch(draft, record) !== null : true
   const moving = record !== undefined && draft.customerId !== record.customerId
 
@@ -73,22 +79,8 @@ function Editor({ record, openedFor, scope, onSaved, onCreated }: EditorProps) {
     )
 
   return (
-    <form
-      className="flex flex-col gap-4"
-      noValidate
-      aria-busy={form.saving}
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (!form.saving) void submit()
-      }}
-    >
-      <FormNotice
-        ref={summary}
-        invalid={Object.keys(errors).filter(
-          (name) => (errors[name as keyof typeof errors]?.length ?? 0) > 0,
-        )}
-        lines={lines}
-      />
+    <SaveFormFrame busy={form.saving} onSubmit={submit}>
+      <FormNotice ref={summary} invalid={invalidFields(errors)} lines={lines} />
       <div className="grid gap-4 md:grid-cols-2">
         <FieldSelect
           label="Customer"
@@ -140,7 +132,7 @@ function Editor({ record, openedFor, scope, onSaved, onCreated }: EditorProps) {
           <span className="type-body text-fg-muted">Nothing changed yet.</span>
         ) : null}
       </div>
-    </form>
+    </SaveFormFrame>
   )
 }
 
@@ -180,12 +172,7 @@ export default function SitePage() {
   const [problem, setProblem] = useState<string | null>(null)
 
   if (!may) {
-    return (
-      <NotPermitted
-        what="change customers and sites"
-        hint="The console offers this only to an account that may change alert rules and may change customers and sites, with access to every customer. The server checks it on every request."
-      />
-    )
+    return <NotPermitted {...REFUSAL.customers} />
   }
 
   const notFound =
@@ -251,8 +238,7 @@ export default function SitePage() {
           title="Site"
           features="settings"
           scope="NOW"
-          status={loading ? (failed ? 'error' : 'loading') : 'success'}
-          error={loading ? failed : null}
+          {...pendingPanelProps(loading, failed)}
           onRetry={() => {
             scope.refetch()
             detail.refetch()

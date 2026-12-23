@@ -14,7 +14,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+from tests.deployment.helpers import ROOT, yaml_module
+
 SYSTEMD = ROOT / "deploy" / "systemd"
 
 
@@ -221,11 +222,7 @@ WORKERS = {
 
 class ComposeTests(unittest.TestCase):
     def setUp(self):
-        try:
-            import yaml
-        except ImportError:  # pragma: no cover - CI installs PyYAML
-            self.skipTest("PyYAML is not installed")
-        self.yaml = yaml
+        self.yaml = yaml = yaml_module(self)
         self.compose = yaml.safe_load((ROOT / "compose.yml").read_text())
         self.tunnel = yaml.safe_load((ROOT / "compose.tunnel.yml").read_text())
 
@@ -594,10 +591,7 @@ class ProxyTests(unittest.TestCase):
     """The proxy service: the console's build and the one way in to Django, alone on the edge network."""
 
     def setUp(self):
-        try:
-            import yaml
-        except ImportError:  # pragma: no cover - CI installs PyYAML
-            self.skipTest("PyYAML is not installed")
+        yaml = yaml_module(self)
         self.compose = yaml.safe_load((ROOT / "compose.yml").read_text())
         self.tunnel = yaml.safe_load((ROOT / "compose.tunnel.yml").read_text())
         self.services = self.compose["services"]
@@ -785,10 +779,7 @@ class InitializationGuardTests(unittest.TestCase):
     stand-in for the image's docker-entrypoint.sh."""
 
     def setUp(self):
-        try:
-            import yaml
-        except ImportError:  # pragma: no cover - CI installs PyYAML
-            self.skipTest("PyYAML is not installed")
+        yaml = yaml_module(self)
         self.db = yaml.safe_load((POSTGRES_DIR / "postgres-19.yml").read_text())["services"]["db"]
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)

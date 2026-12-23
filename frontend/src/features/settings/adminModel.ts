@@ -8,7 +8,7 @@ import type {
   SortDirection,
 } from '@/api/types'
 import type { FieldSelectOption } from '@/ui/controls'
-import { isOneOf, nextListSort, setQueryParam, wholePage } from '@/lib/listQuery'
+import { sortedList, type SortedListQuery } from '@/lib/listQuery'
 
 /**
  * What the administration lists and forms share: the query of a list of records (search, sort,
@@ -19,13 +19,31 @@ import { isOneOf, nextListSort, setQueryParam, wholePage } from '@/lib/listQuery
 
 export const ADMIN_PAGE_SIZE = 50
 
-export interface RecordsQuery {
-  q: string
-  sort: RecordSortKey
-  dir: SortDirection
-  /** 1-based. */
-  page: number
-}
+/** Why a page offers nothing to this account: the list and the pages of its records say the same. */
+export const REFUSAL = {
+  customers: {
+    what: 'change customers and sites',
+    hint: 'The console offers this only to an account that may change alert rules and may change customers and sites, with access to every customer. The server checks it on every request.',
+  },
+  targets: {
+    what: 'change network targets',
+    hint: 'The console offers this only to an account that may change alert rules and may change network targets, with access to every customer. The server checks it on every request.',
+  },
+  devices: {
+    what: 'change devices',
+    hint: 'The console offers this only to an account that may change alert rules and may change devices and their SNMP configuration, with access to every customer. The server checks it on every request.',
+  },
+  domains: {
+    what: 'see monitored domains',
+    hint: 'The console offers this only to an account that holds the permissions on monitored domains and sees every customer. The server checks it on every request.',
+  },
+  users: {
+    what: 'manage accounts',
+    hint: 'Accounts, roles, grants, passwords and lockouts are offered to administrators only. The server checks it on every request.',
+  },
+} as const
+
+export type RecordsQuery = SortedListQuery<RecordSortKey>
 
 const DEFAULT_RECORDS_QUERY: RecordsQuery = { q: '', sort: 'name', dir: 'asc', page: 1 }
 const RECORD_SORT_KEYS: readonly RecordSortKey[] = ['name', 'created']
@@ -36,32 +54,11 @@ const RECORD_FIRST_DIR: Record<RecordSortKey, SortDirection> = {
   created: 'desc',
 }
 
-export function parseRecordsQuery(params: URLSearchParams): RecordsQuery {
-  const sort = params.get('sort')
-  const dir = params.get('dir')
-  const key = isOneOf(RECORD_SORT_KEYS, sort) ? sort : DEFAULT_RECORDS_QUERY.sort
-  return {
-    q: params.get('q') ?? '',
-    sort: key,
-    dir: dir === 'asc' || dir === 'desc' ? dir : RECORD_FIRST_DIR[key],
-    page: wholePage(params.get('page')),
-  }
-}
-
-/** Writes a query into URL params, omitting defaults to keep links short. Other params are kept. */
-export function writeRecordsQuery(params: URLSearchParams, query: RecordsQuery): URLSearchParams {
-  const next = new URLSearchParams(params)
-  setQueryParam(next, 'q', query.q, query.q.trim() === '')
-  setQueryParam(next, 'sort', query.sort, query.sort === DEFAULT_RECORDS_QUERY.sort)
-  setQueryParam(next, 'dir', query.dir, query.dir === RECORD_FIRST_DIR[query.sort])
-  setQueryParam(next, 'page', String(query.page), query.page === DEFAULT_RECORDS_QUERY.page)
-  return next
-}
-
-export const nextRecordsSort = (
-  query: RecordsQuery,
-  key: RecordSortKey,
-): Pick<RecordsQuery, 'sort' | 'dir'> => nextListSort(query, key, RECORD_FIRST_DIR)
+export const {
+  parseQuery: parseRecordsQuery,
+  writeQuery: writeRecordsQuery,
+  nextSort: nextRecordsSort,
+} = sortedList(RECORD_SORT_KEYS, DEFAULT_RECORDS_QUERY, RECORD_FIRST_DIR)
 
 export const adminListRequest = <Key extends string>(
   query: { sort: Key; dir: SortDirection; page: number },

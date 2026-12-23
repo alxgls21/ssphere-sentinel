@@ -1,7 +1,7 @@
 import type { SentinelApi } from '../client'
 import type { ContainerList, ContainerListItem, ContainerListOptions } from '../types'
 import { listQuery, parseStandardList } from './lists'
-import { record, text } from './parse'
+import { record, text, placeNames } from './parse'
 import { parseContainer } from './servers'
 import type { Transport } from './transport'
 
@@ -16,8 +16,7 @@ function parseItem(raw: unknown): ContainerListItem {
   return {
     ...parseContainer(raw),
     serverName: text(row.serverName),
-    ...(row.customerName === undefined ? {} : { customerName: text(row.customerName) }),
-    ...(row.siteName === undefined ? {} : { siteName: text(row.siteName) }),
+    ...placeNames(row),
   }
 }
 

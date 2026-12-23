@@ -1,4 +1,4 @@
-import { where } from '@/test/queries'
+import { summaryFocused, where } from '@/test/queries'
 import { RoutePathAndState as Where } from '@/test/routes'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -93,6 +93,7 @@ describe('a new device', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('snmp.credentialProfile')
     expect(field('Credential profile')).toHaveAccessibleDescription(/Required/)
     expect(createInventoryDevice).not.toHaveBeenCalled()
+    await summaryFocused()
     await user.type(field('Credential profile'), 'lab')
     await user.selectOptions(field('Agent'), 'a1')
     await user.click(screen.getByRole('button', { name: 'Create device' }))

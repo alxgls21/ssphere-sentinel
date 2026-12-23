@@ -58,7 +58,6 @@ STATUSES = tuple(Notification.Status.values)
 STATUS_FILTERS = ("all", *STATUSES)
 KIND_FILTERS = ("all", *NotificationKind.values)
 SORT_KEYS = ("created", "status", "recipient")
-DIRECTIONS = ("asc", "desc")
 DEFAULT_DIRECTION = {"created": "desc", "status": "asc", "recipient": "asc"}
 LIST_PARAMS = ("q", "status", "kind", "incident", "recipient", "sort", "dir", *PAGE_PARAMS)
 SEARCH_FIELDS = ("recipient_name", "incident__rule__name", "incident__entity_label")
@@ -125,8 +124,7 @@ def notification_log(request):
     kind = params.choice("kind", KIND_FILTERS, "all")
     incident = params.uuid("incident")
     recipient = params.integer("recipient", minimum=1, maximum=2**31 - 1, default=0)
-    sort = params.choice("sort", SORT_KEYS, "created")
-    direction = params.choice("dir", DIRECTIONS, DEFAULT_DIRECTION[sort])
+    sort, direction = params.sorting(SORT_KEYS, DEFAULT_DIRECTION, "created")
     page = PageRequest.from_params(params)
 
     every = Notification.objects.all()

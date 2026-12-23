@@ -1,11 +1,10 @@
-import json
 from datetime import timedelta
 
 from django.test import Client, TestCase
-from django.urls import reverse
 from django.utils import timezone
 
 from apps.agents.services import create_agent
+from apps.agents.tests.helpers import post_heartbeat
 from apps.infrastructure.models import Server, ServerTelemetry
 
 
@@ -29,7 +28,6 @@ def valid_telemetry(**overrides):
 class AgentTelemetryAPITests(TestCase):
     def setUp(self):
         self.client = Client()
-        self.url = reverse("agent-heartbeat")
         self.server = Server.objects.create(
             name="telemetry-host",
             hostname="telemetry.local",
@@ -40,15 +38,7 @@ class AgentTelemetryAPITests(TestCase):
         )
 
     def _post(self, body=None, token=None):
-        headers = {"HTTP_AUTHORIZATION": f"Bearer {token or self.raw_token}"}
-        if body is None:
-            return self.client.post(self.url, **headers)
-        return self.client.post(
-            self.url,
-            data=json.dumps(body),
-            content_type="application/json",
-            **headers,
-        )
+        return post_heartbeat(self.client, token or self.raw_token, body)
 
     def test_heartbeat_without_telemetry_still_works(self):
         response = self._post()

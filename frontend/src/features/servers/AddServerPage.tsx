@@ -1,5 +1,5 @@
+import { BackLink } from '@/ui/BackLink'
 import { ServerFields } from './ServerFields'
-import { ArrowLeft } from 'lucide-react'
 import { useContext, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useApi } from '@/api/context'
@@ -146,13 +146,7 @@ export default function AddServerPage() {
   return (
     <div className="flex flex-col gap-3">
       <header className="flex flex-col gap-1">
-        <Link
-          to={backLink}
-          className="type-data inline-flex w-fit items-center gap-1 rounded-sm text-fg-muted hover:text-fg"
-        >
-          <ArrowLeft aria-hidden="true" className="size-3.5" strokeWidth={1.5} />
-          Servers
-        </Link>
+        <BackLink to={backLink}>Servers</BackLink>
         <h1 className="type-title">Add server</h1>
       </header>
 

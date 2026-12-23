@@ -2,12 +2,13 @@ import { useCallback, useMemo } from 'react'
 import type { IncidentItem, RangeKey, ServerSeries } from '@/api/types'
 import { usePrefs } from '@/app/prefs'
 import { ChartFrame, type ChartNavigation } from '@/charts/ChartFrame'
-import { incidentSentence, incidentSpans } from '@/charts/incidentSpans'
+import { incidentSentence } from '@/charts/incidentSpans'
 import type { LegendEntry } from '@/charts/ChartLegend'
 import { cssColor } from '@/charts/theme'
 import type { ChartEnv } from '@/charts/useECharts'
 import { useSeriesVisibility } from '@/charts/useSeriesVisibility'
 import { useResourceLimits } from '@/ui/meters'
+import { useIncidentSpans } from '@/charts/useIncidentSpans'
 import {
   HISTORY_IDS,
   HISTORY_SERIES,
@@ -51,18 +52,7 @@ export default function ServerHistoryChart({
   const visibility = useSeriesVisibility(HISTORY_IDS)
   const { hidden } = visibility
   const { warn, crit, origin } = useResourceLimits()
-  const spans = useMemo(() => {
-    const first = series.t[0]
-    const last = series.t[series.t.length - 1]
-    if (first === undefined || last === undefined) return []
-    return incidentSpans(
-      incidents,
-      serverId,
-      first - series.bucketMs / 2,
-      last + series.bucketMs / 2,
-      incidentsAtMs || last,
-    )
-  }, [incidents, serverId, series, incidentsAtMs])
+  const spans = useIncidentSpans(series, serverId, incidents, incidentsAtMs)
 
   const build = useCallback(
     ({ tokens, height }: ChartEnv) =>

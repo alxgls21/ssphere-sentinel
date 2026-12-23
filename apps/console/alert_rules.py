@@ -99,7 +99,7 @@ from apps.alerts.conditions import MATCHES, EntityKind, HealthCondition, Severit
 from apps.console import audit as trail
 from apps.alerts.models import MAX_DURATION_SECONDS, AlertRule, CloseReason, ConfigurationSource, Incident
 from apps.console.fields import boolean, bounded_text, reference, unknown_fields
-from apps.console.http import ApiError, console_api, json_object, validation_error
+from apps.console.http import ApiError, console_api, first_or_404, json_object, validation_error
 from apps.console.listing import apply_search, name_order, page_envelope
 from apps.console.params import PAGE_PARAMS, PageRequest, QueryParams
 from apps.console.permissions import may_add_rules, may_change_rules, may_view_rules, require
@@ -127,7 +127,6 @@ KIND_FILTERS = ("all", *EntityKind.values)
 SEVERITY_FILTERS = ("all", *Severity.values)
 SCOPE_FILTERS = ("all", "global", "customer", "site")
 SORT_KEYS = ("name", "kind", "severity", "updated")
-DIRECTIONS = ("asc", "desc")
 DEFAULT_DIRECTION = {"name": "asc", "kind": "asc", "severity": "asc", "updated": "desc"}
 LIST_PARAMS = ("q", "enabled", "kind", "severity", "scope", "sort", "dir", *PAGE_PARAMS)
 SEARCH_FIELDS = ("name", "description", "customer__name", "site__name", "site__customer__name")
@@ -268,8 +267,7 @@ def rule_list(request):
     kind = params.choice("kind", KIND_FILTERS, "all")
     severity = params.choice("severity", SEVERITY_FILTERS, "all")
     scope = params.choice("scope", SCOPE_FILTERS, "all")
-    sort = params.choice("sort", SORT_KEYS, "name")
-    direction = params.choice("dir", DIRECTIONS, DEFAULT_DIRECTION[sort])
+    sort, direction = params.sorting(SORT_KEYS, DEFAULT_DIRECTION, "name")
     page = PageRequest.from_params(params)
 
     every = AlertRule.objects.all()
@@ -301,9 +299,7 @@ def rule_list(request):
 
 
 def detail_item(request, rule_id) -> dict:
-    row = with_columns(AlertRule.objects.filter(pk=rule_id)).values(*FIELDS).first()
-    if row is None:
-        raise ApiError(404, "not_found", "Not found.")
+    row = first_or_404(with_columns(AlertRule.objects.filter(pk=rule_id)).values(*FIELDS))
     return serialize(row, may_change=may_change_rules(request.user, request.visibility))
 
 
@@ -440,9 +436,7 @@ def change_rule(request, rule_id: UUID):
         errors["version"] = ["Required: the version of the rule you read."]
     with transaction.atomic():
         # The row is held until the end: no other change slips in between the check and the save.
-        rule = AlertRule.objects.select_for_update().filter(pk=rule_id).first()
-        if rule is None:
-            raise ApiError(404, "not_found", "Not found.")
+        rule = first_or_404(AlertRule.objects.select_for_update().filter(pk=rule_id))
         if "entity_kind" in values and values.pop("entity_kind") != rule.entity_kind:
             errors["kind"] = ["The kind of a rule cannot be changed. Disable it and add a new rule."]
         if errors:
@@ -482,9 +476,7 @@ def delete_rule(request, rule_id: UUID):
     with transaction.atomic():
         # Held until the end: the engine cannot open an incident of the rule in between (its insert waits, then
         # finds no rule).
-        rule = AlertRule.objects.select_for_update().filter(pk=rule_id).first()
-        if rule is None:
-            raise ApiError(404, "not_found", "Not found.")
+        rule = first_or_404(AlertRule.objects.select_for_update().filter(pk=rule_id))
         if Incident.objects.filter(rule=rule).exists():
             raise ApiError(
                 409, "rule_has_history", "This rule has opened incidents, which keep it: disable it instead."

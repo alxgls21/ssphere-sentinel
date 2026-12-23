@@ -33,9 +33,10 @@ from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 
 from apps.console import throttle
-from apps.console.http import ApiError, begin_console_session, console_api, json_object, storable_text, validation_error
+from apps.console.http import ApiError, begin_console_session, console_api, json_object, validation_error
 from apps.console.models import SetupCode
 from apps.console.serializers import session_payload
+from apps.core.validation import storable_text
 
 logger = logging.getLogger("apps.console")
 

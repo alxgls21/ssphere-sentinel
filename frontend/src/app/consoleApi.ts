@@ -87,6 +87,10 @@ export function createConsoleApi(http: ConsoleHttp): SentinelApi {
     return promise
   }
 
+  /** The four lists the Overview is built from, for a request that can be given up. */
+  const fleet = (options: { scope?: Scope; signal?: AbortSignal } | undefined): Promise<Worst> =>
+    abortable(worstFirst(options?.scope), options?.signal)
+
   const worstFirst = (scope: Scope | undefined): Promise<Worst> => {
     const key = JSON.stringify(scope ?? null)
     const now = Date.now()
@@ -200,27 +204,18 @@ export function createConsoleApi(http: ConsoleHttp): SentinelApi {
       return incidentOverviewOf(open, critical)
     },
     getOverviewSummary: async (options) => {
-      const { servers, containers, targets, devices } = await abortable(
-        worstFirst(options?.scope),
-        options?.signal,
-      )
+      const { servers, containers, targets, devices } = await fleet(options)
       return summaryOf(servers, containers, targets, devices)
     },
     listAttention: async (options) => {
-      const { servers, containers, targets, devices } = await abortable(
-        worstFirst(options?.scope),
-        options?.signal,
-      )
+      const { servers, containers, targets, devices } = await fleet(options)
       return attentionOf(servers, containers, targets, devices, {
         includeIdle: options?.includeIdle,
         now: Date.parse(servers.generatedAt),
       })
     },
     getHealthBreakdown: async (options) => {
-      const { servers, containers, targets, devices } = await abortable(
-        worstFirst(options?.scope),
-        options?.signal,
-      )
+      const { servers, containers, targets, devices } = await fleet(options)
       return healthOf(servers, containers, targets, devices)
     },
     // Search across every entity is not built on the console API yet: the palette lists screens and actions only.

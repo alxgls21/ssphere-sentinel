@@ -19,10 +19,8 @@ import threading
 import time
 from contextlib import contextmanager
 from datetime import timedelta
-from io import StringIO
 from unittest.mock import patch
 
-from django.core.management import call_command
 from django.db import OperationalError, connection
 from django.db.models.query import QuerySet
 from django.test import TransactionTestCase, override_settings
@@ -33,6 +31,7 @@ from apps.console.tests.helpers import PINNED, make_user, signed_in_client
 from apps.infrastructure.docker_reports import apply_docker_report
 from apps.infrastructure.management.commands import purge_absent_docker_containers as purge_command
 from apps.infrastructure.models import DockerContainer, DockerHostState, Server
+from apps.infrastructure.tests.docker import purge_absent_containers
 from apps.infrastructure.tests.test_docker_ordering import container, docker_report
 from apps.inventory.models import Customer, Site
 
@@ -148,10 +147,7 @@ class RetentionRaceBase(TransactionTestCase):
             defaults={"available": True, "status": "available", "collected_at": self.now, "received_at": self.now, "last_discovered_at": self.now},
         )[0]
 
-    def purge(self, **options):
-        output = StringIO()
-        call_command("purge_absent_docker_containers", stdout=output, stderr=output, **options)
-        return output.getvalue()
+    purge = staticmethod(purge_absent_containers)
 
     def row(self, index, server=None):
         return DockerContainer.objects.filter(server=server or self.server, container_id=f"{index:064x}").first()

@@ -9,7 +9,18 @@ import type {
 } from '../types'
 import { parseEngineBody } from './incidents'
 import { NOTIFIER_STATE } from './notifications'
-import { bad, flag, nullableText, nullableTime, number, oneOf, record, time, whole } from './parse'
+import {
+  bad,
+  flag,
+  nullableText,
+  nullableTime,
+  number,
+  oneOf,
+  record,
+  time,
+  whole,
+  parseLoop,
+} from './parse'
 import type { Transport } from './transport'
 
 /**
@@ -51,15 +62,9 @@ function parseNotifier(raw: unknown): NotifierStatus {
   const optionalFlag = (value: unknown) => (value === null ? null : flag(value))
   return {
     state: oneOf(NOTIFIER_STATE, row.state),
-    stale: flag(row.stale),
-    staleAfterSeconds: whole(row.staleAfterSeconds),
-    intervalSeconds: row.intervalSeconds === null ? null : whole(row.intervalSeconds, 1),
-    startedAt: nullableTime(row.startedAt),
-    lastSuccessAt: nullableTime(row.lastSuccessAt),
-    lastAttemptAt: nullableTime(row.lastAttemptAt),
+    ...parseLoop(row),
     lastActiveAt: nullableTime(row.lastActiveAt),
     lastSmtpSuccessAt: nullableTime(row.lastSmtpSuccessAt),
-    lastCycleMs: row.lastCycleMs === null ? null : whole(row.lastCycleMs),
     lastError,
     lastSmtpError,
     smtpConfigured: optionalFlag(row.smtpConfigured),

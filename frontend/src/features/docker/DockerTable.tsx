@@ -9,6 +9,7 @@ import { TablePlace } from '@/ui/PlaceName'
 import { Tooltip } from '@/ui/controls'
 import { ContainerStateTag } from '@/ui/ContainerStateTag'
 import { STATUS_EDGE } from '@/ui/status'
+import { CELL, HEAD } from '@/ui/tableClasses'
 import {
   NO_CURRENT_STATE,
   SORT_LABEL,
@@ -20,10 +21,6 @@ import {
   type DockerQuery,
   type SortKey,
 } from './dockerModel'
-
-const HEAD =
-  'type-label sticky top-0 z-10 h-6 border-b border-border bg-raised text-left whitespace-nowrap text-fg-faint'
-const CELL = 'border-b border-border whitespace-nowrap'
 
 const SortHead = createSortHead<SortKey, DockerQuery>(SORT_LABEL, nextSort)
 

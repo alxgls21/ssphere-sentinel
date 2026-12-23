@@ -36,6 +36,26 @@ export function createDraftEditor<Draft>(
   }
 }
 
+/** The names of the fields that are wrong, for the summary on top. */
+export const invalidFields = <Field extends string>(errors: FieldErrors<Field>): Field[] =>
+  (Object.keys(errors) as Field[]).filter((name) => (errors[name]?.length ?? 0) > 0)
+
+/**
+ * A refusal that belongs to one field (a name already taken) is shown under that field and left
+ * out of the summary on top.
+ */
+export function withFieldRefusal<Field extends string>(
+  form: Pick<SaveForm<Field>, 'errors' | 'lines' | 'failure'>,
+  code: string,
+  field: NoInfer<Field>,
+) {
+  const taken = form.failure?.code === code && form.failure.message ? [form.failure.message] : null
+  return {
+    errors: { ...form.errors, ...(taken ? { [field]: taken } : {}) } as FieldErrors<Field>,
+    lines: taken ? [] : form.lines,
+  }
+}
+
 const hasAny = <Field extends string>(errors: FieldErrors<Field>): boolean =>
   Object.values(errors).some(
     (messages) => ((messages as readonly string[] | undefined)?.length ?? 0) > 0,
@@ -62,13 +82,10 @@ export function useSaveForm<Field extends string>(
     ...clientErrors,
     ...((failure?.fields ?? {}) as FieldErrors<Field>),
   }
-  const invalid = (Object.entries(errors) as [Field, readonly string[] | undefined][])
-    .filter(([, messages]) => (messages?.length ?? 0) > 0)
-    .map(([name]) => name)
 
   return {
     errors,
-    invalid,
+    invalid: invalidFields(errors),
     lines: summaryOf(failure),
     failure,
     saving,

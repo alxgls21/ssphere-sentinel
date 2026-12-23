@@ -12,29 +12,21 @@ import { useViewTo } from '@/app/viewSearch'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useResource } from '@/hooks/useResource'
-import { createDraftEditor, useSaveForm } from '@/hooks/useSaveForm'
+import { createDraftEditor, useSaveForm, invalidFields } from '@/hooks/useSaveForm'
 import { cn } from '@/lib/cn'
-import { formatInteger } from '@/lib/format'
 import { FormNotice } from '@/ui/FormNotice'
 import { Button, FieldInput, FieldSelect, SearchField, Select } from '@/ui/controls'
-import { ListSkeleton, ListActions, NoMatches } from '@/ui/ListParts'
+import { ListSkeleton, ListActions, NoMatches, ShownCount } from '@/ui/ListParts'
 import { Panel } from '@/ui/Panel'
 import { createSortHead } from '@/ui/SortHead'
 import { EmptyState } from '@/ui/states'
 import { StatusTag } from '@/ui/status'
-import {
-  AgeCell,
-  CELL,
-  FlashNotice,
-  HEAD,
-  NAME_LINK,
-  NotPermitted,
-  ROW,
-  SEARCH_SETTLE_MS,
-  type Flash,
-} from './AdminParts'
+import { CELL, HEAD, NAME_LINK, ROW } from '@/ui/tableClasses'
+import { SEARCH_SETTLE_MS } from '@/lib/listQuery'
+import { listOutcome, listPanelProps } from '@/ui/panelProps'
+import { AgeCell, FlashNotice, NotPermitted, type Flash } from './AdminParts'
 import { useArrivalState } from './adminHooks'
-import { customerChoices } from './adminModel'
+import { customerChoices, REFUSAL } from './adminModel'
 import {
   DOMAIN_FIELDS,
   DOMAIN_NAME_MAX,
@@ -199,13 +191,7 @@ function AddDomain() {
       }}
     >
       <h2 className="type-label text-fg-muted">Add a domain</h2>
-      <FormNotice
-        ref={summary}
-        invalid={Object.keys(errors).filter(
-          (name) => (errors[name as keyof typeof errors]?.length ?? 0) > 0,
-        )}
-        lines={lines}
-      />
+      <FormNotice ref={summary} invalid={invalidFields(errors)} lines={lines} />
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] md:items-start">
         <FieldSelect
           label="Customer"
@@ -273,25 +259,16 @@ export default function DomainsPage() {
 
   const forbidden = resource.error instanceof ApiError && resource.error.status === 403
   if (!may || forbidden) {
-    return (
-      <NotPermitted
-        what="see monitored domains"
-        hint="The console offers this only to an account that holds the permissions on monitored domains and sees every customer. The server checks it on every request."
-      />
-    )
+    return <NotPermitted {...REFUSAL.domains} />
   }
 
-  const matching = list?.page.total ?? 0
-  const nothingThere = resource.status === 'success' && list !== undefined && list.scopeTotal === 0
-  const noMatch = list !== undefined && list.scopeTotal > 0 && matching === 0
+  const { nothingThere } = listOutcome(resource.status, list)
 
   return (
     <div className="flex min-h-full flex-col gap-3">
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="type-title">Domains</h2>
-        <p className="type-data text-fg-muted" aria-live="polite">
-          {list ? `${formatInteger(matching)} of ${formatInteger(list.scopeTotal)} shown` : null}
-        </p>
+        <ShownCount list={list} />
       </header>
 
       <FlashNotice flash={flash} onDismiss={() => setFlash(null)} />
@@ -324,13 +301,7 @@ export default function DomainsPage() {
         title="Domains"
         features="settings"
         scope="NOW"
-        count={list ? matching : undefined}
-        status={resource.status}
-        refreshing={resource.isRefreshing && list !== undefined}
-        error={resource.error}
-        updatedAt={resource.updatedAt}
-        onRetry={resource.refetch}
-        isEmpty={nothingThere || noMatch}
+        {...listPanelProps(resource, list)}
         empty={
           nothingThere ? (
             <EmptyState

@@ -9,9 +9,11 @@ import {
   timeAxis,
   timeExtent,
   valueAxis,
+  historyLineStyle,
 } from '@/charts/timeSeries'
 import type { TooltipContent } from '@/charts/tooltip'
 import { formatBitsPerSecond, formatTime, timezoneLabel, type Timezone } from '@/lib/format'
+import { historyTableOf } from '@/charts/historyTable'
 import { SAMPLE_TIME } from './data'
 
 /**
@@ -126,14 +128,7 @@ export function buildBandwidthOption({
       type: 'line',
       z: 3,
       data: series.t.map((time, index) => [time, valuesOf(series, id)[index] ?? null]),
-      smooth: false,
-      connectNulls: false,
-      showSymbol: false,
-      symbol: 'circle',
-      symbolSize: px(8),
-      lineStyle: { width: 2, color: stroke, join: 'round', cap: 'round' },
-      itemStyle: { color: stroke, borderColor: colors.panel, borderWidth: 2 },
-      emphasis: { scale: false, lineStyle: { width: 2 } },
+      ...historyLineStyle(stroke, colors.panel, scale),
     }
   })
 
@@ -187,22 +182,14 @@ export function describeBandwidth(series: BandwidthSeries, index: number, tz: Ti
 
 /** The table twin: newest first, like every chart table. */
 export function bandwidthTable(series: BandwidthSeries, tz: Timezone): ChartTableModel {
-  return {
-    caption: `Bandwidth in and out, last ${series.t.length} minutes (sample data), newest first`,
-    columns: [
-      { label: `Time (${timezoneLabel(tz)})` },
-      { label: 'In', numeric: true },
-      { label: 'Out', numeric: true },
+  return historyTableOf(
+    `Bandwidth in and out, last ${series.t.length} minutes (sample data), newest first`,
+    tz,
+    series.t,
+    ['In', 'Out'],
+    (index) => [
+      formatBitsPerSecond(series.inBps[index]),
+      formatBitsPerSecond(series.outBps[index]),
     ],
-    rows: series.t
-      .map((time, index) => ({
-        key: String(time),
-        header: formatTime(time, tz, false),
-        cells: [
-          formatBitsPerSecond(series.inBps[index]),
-          formatBitsPerSecond(series.outBps[index]),
-        ],
-      }))
-      .reverse(),
-  }
+  )
 }

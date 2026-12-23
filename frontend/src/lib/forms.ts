@@ -68,6 +68,23 @@ export function summaryOf(failure: FormFailure | null): string[] {
 
 export const tooLong = (limit: number) => `At most ${limit} characters.`
 
+/** A name is required, and bounded. */
+export function checkName(errors: { name?: readonly string[] }, name: string, limit: number): void {
+  if (name.trim() === '') errors.name = ['Required.']
+  else if (name.trim().length > limit) errors.name = [tooLong(limit)]
+}
+
+/** An address is required: one host name or IP address, with no space in it. */
+export function checkAddress(
+  errors: { address?: readonly string[] },
+  address: string,
+  limit: number,
+): void {
+  if (address.trim() === '') errors.address = ['Required.']
+  else if (/\s/.test(address.trim()) || address.trim().length > limit)
+    errors.address = ['Expected a host name or an IP address.']
+}
+
 /** The site choices: none first, then every site the account may see, named with its customer. */
 export function siteChoices(
   scope: ScopeOptions,

@@ -1,4 +1,4 @@
-import type { OverviewSummary, StatusCounts } from '@/api/types'
+import type { StatusCounts } from '@/api/types'
 import type { FeatureId } from '@/config/features'
 import type { NavItem } from '@/config/nav'
 import { formatInteger } from '@/lib/format'
@@ -25,7 +25,8 @@ interface DomainTileConfig {
   route: NavItem['id']
   /** What the headline counts: the healthy ones, "ok". */
   word: string
-  pick: (summary: OverviewSummary) => DomainFigures
+  /** Which part of the shared summary the tile shows. */
+  domain: 'servers' | 'containers' | 'targets' | 'devices'
 }
 
 /**
@@ -55,7 +56,7 @@ function DomainTile({
   features,
   route,
   word,
-  pick,
+  domain,
   className,
 }: DomainTileConfig & TileProps) {
   const { summary, stale } = useSummaryState()
@@ -63,7 +64,8 @@ function DomainTile({
 
   let content: TileContent | undefined
   if (data) {
-    const figures = pick(data)
+    const { total, counts } = data[domain]
+    const figures: DomainFigures = { value: counts.healthy, total, counts }
     content = {
       summary: describeDomain(figures, word),
       value: figures.value,
@@ -94,11 +96,7 @@ export function ServersTile({ className }: TileProps) {
       features={['servers', 'overview']}
       route="servers"
       word="ok"
-      pick={({ servers }) => ({
-        value: servers.counts.healthy,
-        total: servers.total,
-        counts: servers.counts,
-      })}
+      domain="servers"
       className={className}
     />
   )
@@ -111,11 +109,7 @@ export function TargetsTile({ className }: TileProps) {
       features={['network', 'overview']}
       route="network"
       word="ok"
-      pick={({ targets }) => ({
-        value: targets.counts.healthy,
-        total: targets.total,
-        counts: targets.counts,
-      })}
+      domain="targets"
       className={className}
     />
   )
@@ -128,11 +122,7 @@ export function DevicesTile({ className }: TileProps) {
       features={['snmp', 'overview']}
       route="snmp"
       word="ok"
-      pick={({ devices }) => ({
-        value: devices.counts.healthy,
-        total: devices.total,
-        counts: devices.counts,
-      })}
+      domain="devices"
       className={className}
     />
   )
@@ -145,11 +135,7 @@ export function ContainersTile({ className }: TileProps) {
       features="overview"
       route="docker"
       word="ok"
-      pick={({ containers }) => ({
-        value: containers.counts.healthy,
-        total: containers.total,
-        counts: containers.counts,
-      })}
+      domain="containers"
       className={className}
     />
   )

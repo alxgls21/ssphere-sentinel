@@ -12,8 +12,8 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.console import throttle
-from apps.console.http import storable_text
 from apps.console.models import LoginThrottle
+from apps.core.validation import storable_text
 
 
 class Command(BaseCommand):

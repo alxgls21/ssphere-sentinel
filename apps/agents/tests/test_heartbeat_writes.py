@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from apps.agents.models import Agent
 from apps.agents.services import create_agent
+from apps.agents.tests.helpers import post_heartbeat
 from apps.agents.tests.test_telemetry_api import valid_telemetry
 from apps.infrastructure.models import Server, ServerTelemetry
 
@@ -26,18 +27,10 @@ class HeartbeatWriteTests(TestCase):
     def setUp(self):
         self.server = Server.objects.create(name="hb", hostname="hb.local")
         self.agent, self.token = create_agent(server=self.server, name="hb-agent")
-        self.url = reverse("agent-heartbeat")
 
     def _post(self, body=None):
-        headers = {"HTTP_AUTHORIZATION": f"Bearer {self.token}"}
         with CaptureQueriesContext(connection) as ctx:
-            if body is None:
-                response = self.client.post(self.url, **headers)
-            else:
-                response = self.client.post(
-                    self.url, data=json.dumps(body), content_type="application/json",
-                    **headers,
-                )
+            response = post_heartbeat(self.client, self.token, body)
         self.assertEqual(response.status_code, 200)
         return ctx.captured_queries
 

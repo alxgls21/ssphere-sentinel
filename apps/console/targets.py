@@ -84,7 +84,6 @@ agent's token hash is never read.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from typing import NamedTuple
 from uuid import UUID
 
 from django.db.models import Avg, Case, Count, F, FloatField, Q, Value, When
@@ -104,16 +103,23 @@ from apps.console.history import (
     window,
 )
 from apps.console.http import console_api
-from apps.console.listing import filter_list, name_order, page_envelope
-from apps.console.params import MAX_PAGE_SIZE, PAGE_PARAMS, SCOPE_PARAMS, PageRequest, QueryParams
+from apps.console.listing import (
+    LIST_PARAMS,
+    HealthList,
+    age_order,
+    list_page,
+    list_response,
+    name_order,
+    nulls_last,
+    severity_order,
+)
+from apps.console.params import QueryParams
 from apps.console.serializers import agent_server_names, assigned_agent_payload, iso
 from apps.network.models import NetworkMeasurement, NetworkTarget
 
 STATUS_FILTERS = ("all", "critical", "warning", "unknown", "idle", "healthy")
 SORT_KEYS = ("status", "name", "latency", "loss", "measured")
-DIRECTIONS = ("asc", "desc")
 DEFAULT_DIRECTION = {"status": "desc", "name": "asc", "latency": "desc", "loss": "desc", "measured": "desc"}
-LIST_PARAMS = ("q", "status", "sort", "dir", *SCOPE_PARAMS, *PAGE_PARAMS)
 SEARCH_FIELDS = ("name", "hostname_or_ip", "circuit_identifier", "site__name", "site__customer__name")
 # The only columns ever read for a target (see the module docstring).
 FIELDS = (
@@ -183,22 +189,15 @@ def ordering(sort: str, direction: str, now: datetime):
     if sort == "name":
         return {}, [name_order("name", descending=not ascending), "pk"]
     if sort == "status":
-        return {}, [F("severity").desc() if ascending else F("severity").asc(), *tie]
+        return {}, [severity_order(direction), *tie]
     if sort == "measured":
-        # By age: the oldest measurement is the largest.
-        oldest = F("latest_measured_at").asc(nulls_last=True)
-        newest = F("latest_measured_at").desc(nulls_last=True)
-        return {}, [newest if ascending else oldest, *tie]
+        return {}, [age_order("latest_measured_at", direction), *tie]
     current = current_reading(now)
     if sort == "latency":
         value = Case(When(current & Q(latest_success=True), then=F("latest_latency_ms")), default=None, output_field=FloatField())
     else:
         value = Case(When(current, then=F("latest_loss")), default=None, output_field=FloatField())
-    column = F("_sort_value")
-    return (
-        {"_sort_value": value},
-        [column.asc(nulls_last=True) if ascending else column.desc(nulls_last=True), *tie],
-    )
+    return {"_sort_value": value}, [nulls_last("_sort_value", direction), *tie]
 
 
 def serialize_measurement(row: dict) -> dict:
@@ -259,43 +258,13 @@ def serialize_rows(visibility: Visibility, rows: list[dict], now: datetime, scop
     return [serialize(row, latest.get(row["latest_id"]), servers, now) for row in rows]
 
 
-class ListPage(NamedTuple):
-    """The rows of one page of ``GET /targets/`` for a request's parameters, in the list's order."""
-
-    rows: list[dict]
-    page: PageRequest
-    total: int
-    counts: dict[str, int]
-    scope_total: int
-    scope: Scope | None
-
-
-def list_page(params: QueryParams, visibility: Visibility, now: datetime, *, max_page_size: int = MAX_PAGE_SIZE) -> ListPage:
-    """What the list shows for ``params``: also the rows of ``GET /targets/series/``, which must be the same."""
-    scope = params.scope(visibility)
-    words = params.search()
-    status = params.choice("status", STATUS_FILTERS, "all")
-    sort = params.choice("sort", SORT_KEYS, "status")
-    direction = params.choice("dir", DIRECTIONS, DEFAULT_DIRECTION[sort])
-    page = PageRequest.from_params(params, maximum=max_page_size)
-
-    in_scope = visible_targets(visibility, now, scope)
-    rows, counts, total, scope_total = filter_list(in_scope, words=words, fields=SEARCH_FIELDS, status=status)
-    page_rows: list[dict] = []
-    if page.offset < total:
-        annotations, order = ordering(sort, direction, now)
-        page_rows = list(rows.annotate(**annotations).order_by(*order).values(*FIELDS)[page.offset : page.offset + page.size])
-    return ListPage(page_rows, page, total, counts, scope_total, scope)
+# ``GET /targets/`` and the rows of ``GET /targets/series/``.
+LIST = HealthList(visible_targets, ordering, STATUS_FILTERS, SORT_KEYS, DEFAULT_DIRECTION, SEARCH_FIELDS, FIELDS, serialize_rows)
 
 
 def target_list(request):
     """``GET /targets/``: the body of ``apps.console.target_config.target_collection`` (which also takes the POST)."""
-    now = timezone.now()
-    listed = list_page(QueryParams(request, LIST_PARAMS), request.visibility, now)
-    items = serialize_rows(request.visibility, listed.rows, now, listed.scope) if listed.rows else []
-    return JsonResponse(
-        page_envelope(now, items, listed.page, total=listed.total, counts=listed.counts, scope_total=listed.scope_total)
-    )
+    return list_response(LIST, request)
 
 
 def availability(visibility: Visibility, target_id: UUID, interval_seconds: int, now: datetime) -> dict:
@@ -431,7 +400,7 @@ def fleet_series(request):
     params = QueryParams(request, ("range", *LIST_PARAMS))
     range_key = params.choice("range", RANGES, DEFAULT_RANGE)
     visibility = request.visibility
-    listed = list_page(params, visibility, now, max_page_size=MAX_SPARK_ROWS)
+    listed = list_page(LIST, params, visibility, now, max_page_size=MAX_SPARK_ROWS)
     step, count, first = spark_window(range_key, SPARK_GRID_SECONDS, now)
     ids = [row["id"] for row in listed.rows]
     series = {target_id: {"latencyMs": [None] * count, "lossPercent": [None] * count} for target_id in ids}

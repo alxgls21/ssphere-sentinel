@@ -10,11 +10,9 @@ from __future__ import annotations
 
 import re
 import unittest
-from pathlib import Path
 
-from tests.deployment.helpers import logical_lines
+from tests.deployment.helpers import ROOT, logical_lines
 
-ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / ".github" / "scripts"
 REHEARSAL = SCRIPTS / "postgres-restore-e2e.sh"
 

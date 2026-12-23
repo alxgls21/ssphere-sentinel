@@ -1,11 +1,6 @@
 import { useLastPage, useListQuery } from '@/hooks/useListQuery'
 import { useApi } from '@/api/context'
-import type {
-  IncidentKindFilter,
-  IncidentSeverityFilter,
-  IncidentSortKey,
-  IncidentStatusFilter,
-} from '@/api/types'
+import type { IncidentSeverityFilter, IncidentStatusFilter } from '@/api/types'
 import { useAlerts } from '@/app/alerts'
 import { useLive } from '@/app/live'
 import { usePrefs } from '@/app/prefs'
@@ -13,13 +8,14 @@ import { scopeKey, useScope } from '@/app/viewState'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useLiveResource } from '@/hooks/useLiveResource'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
-import { formatInteger } from '@/lib/format'
-import { Button, Chip, SearchField, Select, type SelectOption } from '@/ui/controls'
+import { Button, Chip, SearchField, Select, selectOptions } from '@/ui/controls'
 import { EngineStatusBanner } from '@/ui/incidents'
-import { ListSkeleton, ListActions, NoMatches } from '@/ui/ListParts'
+import { ListSkeleton, ListActions, NoMatches, ShownCount, SortMenu } from '@/ui/ListParts'
 import { Panel } from '@/ui/Panel'
 import { EmptyState } from '@/ui/states'
 import { StatusGlyph } from '@/ui/status'
+import { SEARCH_SETTLE_MS } from '@/lib/listQuery'
+import { listOutcome, listPanelProps } from '@/ui/panelProps'
 import { AckNoticeLine } from './AcknowledgeControls'
 import { useAcknowledge } from './acknowledge'
 import { AlertsCards } from './AlertsCards'
@@ -42,18 +38,9 @@ import {
   writeQuery,
 } from './alertsModel'
 
-const SORT_OPTIONS: readonly SelectOption<IncidentSortKey>[] = SORT_KEYS.map((key) => ({
-  value: key,
-  label: SORT_LABEL[key],
-}))
+const SORT_OPTIONS = selectOptions(SORT_KEYS, SORT_LABEL)
 
-const KIND_OPTIONS: readonly SelectOption<IncidentKindFilter>[] = KIND_FILTERS.map((kind) => ({
-  value: kind,
-  label: KIND_FILTER_LABEL[kind],
-}))
-
-/** How long the search must hold still before it is asked for: a request per keystroke is noise. */
-const SEARCH_SETTLE_MS = 250
+const KIND_OPTIONS = selectOptions(KIND_FILTERS, KIND_FILTER_LABEL)
 
 const SEVERITY_GLYPH = { critical: 'critical', warning: 'warning' } as const
 
@@ -97,9 +84,7 @@ export default function AlertsPage() {
   // A page past the last (matches went away while the list was open, or a stale link): go to the last one.
   useLastPage(list?.page, query.page, update)
 
-  const matching = list?.page.total ?? 0
-  const nothingThere = resource.status === 'success' && list !== undefined && list.scopeTotal === 0
-  const noMatch = list !== undefined && list.scopeTotal > 0 && matching === 0
+  const { nothingThere } = listOutcome(resource.status, list)
   const clear = () => update({ q: '', status: 'open', severity: 'all', kind: 'all' })
   const engineWord = alerts?.engine.data?.state
   const engineNotRunning = engineWord !== undefined && engineWord !== 'running'
@@ -109,9 +94,7 @@ export default function AlertsPage() {
     <div className="flex min-h-full flex-col gap-3">
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 className="type-title">Alerts</h1>
-        <p className="type-data text-fg-muted" aria-live="polite">
-          {list ? `${formatInteger(matching)} of ${formatInteger(list.scopeTotal)} shown` : null}
-        </p>
+        <ShownCount list={list} />
       </header>
 
       {alerts ? <EngineStatusBanner resource={alerts.engine} /> : null}
@@ -148,14 +131,12 @@ export default function AlertsPage() {
               )
             })}
           </fieldset>
-          {/* A table sorts from its headers; a card list has none, so it gets a menu. */}
           {wide ? null : (
-            <Select
-              label="Sort by"
-              value={query.sort}
-              onChange={(sort) => update({ sort, dir: FIRST_DIR[sort] })}
+            <SortMenu
+              sort={query.sort}
               options={SORT_OPTIONS}
-              className="ml-auto"
+              firstDir={FIRST_DIR}
+              update={update}
             />
           )}
         </div>
@@ -183,13 +164,7 @@ export default function AlertsPage() {
         features="alerts"
         scope="NOW"
         refreshMs={pollMs}
-        count={list ? matching : undefined}
-        status={resource.status}
-        refreshing={resource.isRefreshing && list !== undefined}
-        error={resource.error}
-        updatedAt={resource.updatedAt}
-        onRetry={resource.refetch}
-        isEmpty={nothingThere || noMatch}
+        {...listPanelProps(resource, list)}
         empty={
           nothingThere ? (
             <EmptyState

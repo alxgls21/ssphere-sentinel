@@ -8,6 +8,7 @@ import type { Resource } from '@/hooks/useResource'
 import { interfaceTitle } from '@/lib/devices'
 import { Panel } from '@/ui/Panel'
 import { EmptyState, Skeleton } from '@/ui/states'
+import { reloadingPanelProps } from '@/ui/panelProps'
 import { hasDeviceHistory, hasInterfaceHistory, hasInterfaceValues } from './historyModel'
 
 // The chart runtime is its own chunk: the page paints before any chart code arrives.
@@ -45,11 +46,7 @@ export function DeviceHistoryPanel({ resource, name, className }: DeviceHistoryP
       scope={range}
       className={className}
       refreshMs={pollMs}
-      status={resource.status}
-      refreshing={resource.isRefreshing && series !== undefined}
-      error={resource.error}
-      updatedAt={resource.updatedAt}
-      onRetry={resource.refetch}
+      {...reloadingPanelProps(resource)}
       isEmpty={series !== undefined && !hasDeviceHistory(series)}
       empty={
         <EmptyState title="No history" hint="This device has not been polled in this range." />
@@ -107,11 +104,7 @@ export function InterfaceHistoryPanel({ deviceId, iface, className }: InterfaceH
       scope={range}
       className={className}
       refreshMs={pollMs}
-      status={resource.status}
-      refreshing={resource.isRefreshing && series !== undefined}
-      error={resource.error}
-      updatedAt={resource.updatedAt}
-      onRetry={resource.refetch}
+      {...reloadingPanelProps(resource)}
       isEmpty={series !== undefined && !hasInterfaceHistory(series)}
       empty={
         <EmptyState

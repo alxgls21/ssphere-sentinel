@@ -22,9 +22,8 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from tests.deployment.helpers import load_workflow, logical_lines, write_executable
+from tests.deployment.helpers import ROOT, load_workflow, logical_lines, write_executable
 
-ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / ".github" / "scripts"
 SCRIPT = SCRIPTS / "separate-roles-e2e.sh"
 

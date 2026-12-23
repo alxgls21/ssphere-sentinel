@@ -14,6 +14,7 @@ import type {
 import { array, bad, nullableTime, number, oneOf, record, text, time } from './parse'
 import { body, notAll, pageText, parseRecordList, searchText } from './records'
 import type { Transport } from './transport'
+import { detailReader, deleteWriter, actionWriter } from './lists'
 
 /**
  * The console API's monitored domains: the list (`domains/`), one domain with the DNS record to add
@@ -147,10 +148,7 @@ export const listDomains =
       }),
     )
 
-export const getDomain =
-  (transport: Transport): SentinelApi['getDomain'] =>
-  async (id, options) =>
-    parseDomainDetail(await transport.get(domainPath(id), { signal: options?.signal }))
+export const getDomain = detailReader(domainPath, parseDomainDetail)
 
 export const createDomain =
   (transport: Transport): SentinelApi['createDomain'] =>
@@ -161,12 +159,7 @@ export const createDomain =
       }),
     )
 
-export const verifyDomain =
-  (transport: Transport): SentinelApi['verifyDomain'] =>
-  async (id, options) =>
-    parseVerificationAnswer(
-      await transport.post(`${domainPath(id)}verify/`, {}, { signal: options?.signal }),
-    )
+export const verifyDomain = actionWriter(domainPath, 'verify', parseVerificationAnswer)
 
 export const getDomainVerification =
   (transport: Transport): SentinelApi['getDomainVerification'] =>
@@ -195,7 +188,4 @@ function parseDomainDeleted(raw: unknown): DomainDeleted {
   }
 }
 
-export const deleteDomain =
-  (transport: Transport): SentinelApi['deleteDomain'] =>
-  async (id, options) =>
-    parseDomainDeleted(await transport.delete(domainPath(id), { signal: options?.signal }))
+export const deleteDomain = deleteWriter(domainPath, parseDomainDeleted)

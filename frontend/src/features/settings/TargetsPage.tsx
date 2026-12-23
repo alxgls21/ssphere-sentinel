@@ -13,24 +13,18 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useResource } from '@/hooks/useResource'
 import { cn } from '@/lib/cn'
 import { describeWriteFailure } from '@/lib/forms'
-import { EMPTY, formatInteger } from '@/lib/format'
+import { EMPTY } from '@/lib/format'
 import { Button, SearchField } from '@/ui/controls'
 import { buttonStyle } from '@/ui/controls/buttonStyle'
-import { ListSkeleton, ListActions, NoMatches } from '@/ui/ListParts'
+import { ListSkeleton, ListActions, NoMatches, ShownCount } from '@/ui/ListParts'
 import { Panel } from '@/ui/Panel'
 import { createSortHead } from '@/ui/SortHead'
 import { EmptyState } from '@/ui/states'
 import { StatusTag } from '@/ui/status'
-import {
-  CELL,
-  FlashNotice,
-  HEAD,
-  NAME_LINK,
-  NotPermitted,
-  ROW,
-  SEARCH_SETTLE_MS,
-  type Flash,
-} from './AdminParts'
+import { CELL, HEAD, NAME_LINK, ROW } from '@/ui/tableClasses'
+import { SEARCH_SETTLE_MS } from '@/lib/listQuery'
+import { listOutcome, listPanelProps } from '@/ui/panelProps'
+import { FlashNotice, NotPermitted, type Flash } from './AdminParts'
 import { useArrivalState } from './adminHooks'
 import { NEW_TARGET_PATH, targetEditorPath } from './sections'
 import {
@@ -43,6 +37,7 @@ import {
   type TargetsQuery,
   type TargetsSortKey,
 } from './targetsModel'
+import { REFUSAL } from './adminModel'
 
 const SortHead = createSortHead<TargetsSortKey, TargetsQuery>(TARGETS_SORT_LABEL, nextTargetsSort)
 
@@ -261,25 +256,16 @@ export default function TargetsPage() {
 
   const forbidden = resource.error instanceof ApiError && resource.error.status === 403
   if (!may || forbidden) {
-    return (
-      <NotPermitted
-        what="change network targets"
-        hint="The console offers this only to an account that may change alert rules and may change network targets, with access to every customer. The server checks it on every request."
-      />
-    )
+    return <NotPermitted {...REFUSAL.targets} />
   }
 
-  const matching = list?.page.total ?? 0
-  const nothingThere = resource.status === 'success' && list !== undefined && list.scopeTotal === 0
-  const noMatch = list !== undefined && list.scopeTotal > 0 && matching === 0
+  const { nothingThere } = listOutcome(resource.status, list)
 
   return (
     <div className="flex min-h-full flex-col gap-3">
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="type-title">Network targets</h2>
-        <p className="type-data text-fg-muted" aria-live="polite">
-          {list ? `${formatInteger(matching)} of ${formatInteger(list.scopeTotal)} shown` : null}
-        </p>
+        <ShownCount list={list} />
         <Link to={viewTo(NEW_TARGET_PATH)} className={`${buttonStyle('primary')} ml-auto`}>
           New target
         </Link>
@@ -301,13 +287,7 @@ export default function TargetsPage() {
         title="Targets"
         features="settings"
         scope="NOW"
-        count={list ? matching : undefined}
-        status={resource.status}
-        refreshing={resource.isRefreshing && list !== undefined}
-        error={resource.error}
-        updatedAt={resource.updatedAt}
-        onRetry={resource.refetch}
-        isEmpty={nothingThere || noMatch}
+        {...listPanelProps(resource, list)}
         empty={
           nothingThere ? (
             <EmptyState

@@ -7,6 +7,7 @@ import type {
   SiteRecord,
 } from '@/api/types'
 import type { FieldErrors } from '@/hooks/useSaveForm'
+import { checkName } from '@/lib/forms'
 import { tooLong } from './adminModel'
 
 /**
@@ -33,8 +34,7 @@ export const customerDraft = (record: CustomerRecord): CustomerDraft => ({
 
 export function validateCustomer(draft: CustomerDraft): FieldErrors<CustomerField> {
   const errors: FieldErrors<CustomerField> = {}
-  if (draft.name.trim() === '') errors.name = ['Required.']
-  else if (draft.name.trim().length > LIMITS.name) errors.name = [tooLong(LIMITS.name)]
+  checkName(errors, draft.name, LIMITS.name)
   if (draft.notes.length > LIMITS.notes) errors.notes = [tooLong(LIMITS.notes)]
   return errors
 }
@@ -78,8 +78,7 @@ export const siteDraft = (record: SiteRecord): SiteDraft => ({
 export function validateSite(draft: SiteDraft): FieldErrors<SiteField> {
   const errors: FieldErrors<SiteField> = {}
   if (draft.customerId === '') errors.customerId = ['Choose the customer the site belongs to.']
-  if (draft.name.trim() === '') errors.name = ['Required.']
-  else if (draft.name.trim().length > LIMITS.name) errors.name = [tooLong(LIMITS.name)]
+  checkName(errors, draft.name, LIMITS.name)
   if (draft.description.length > LIMITS.description)
     errors.description = [tooLong(LIMITS.description)]
   return errors

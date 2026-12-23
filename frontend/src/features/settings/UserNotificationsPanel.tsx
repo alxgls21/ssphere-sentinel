@@ -1,4 +1,4 @@
-import { PreferenceActions } from './NotificationForm'
+import { NotSaved, PreferenceActions } from './NotificationForm'
 import {
   SEVERITY_CHOICES,
   changedByText,
@@ -115,13 +115,7 @@ function Form({
         onChange={(sendRecovery) => change({ sendRecovery })}
         error={failure?.fields.sendRecovery}
       />
-      {lines.length > 0 ? (
-        <Notice status="critical" word="NOT SAVED" live="alert">
-          {lines.map((line) => (
-            <p key={line}>{line}</p>
-          ))}
-        </Notice>
-      ) : null}
+      <NotSaved lines={lines} />
       <PreferenceActions
         dirty={dirty}
         saving={saving}

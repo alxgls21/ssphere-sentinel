@@ -27,9 +27,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.deployment.helpers import logical_lines, write_executable
+from tests.deployment.helpers import ROOT, logical_lines, write_executable
 
-ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / ".github" / "scripts" / "compose-upgrade-e2e.sh"
 BEGIN = "# --- project-scoped lookups"
 END = "# --- end of project-scoped lookups"

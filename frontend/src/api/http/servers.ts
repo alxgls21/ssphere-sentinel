@@ -14,7 +14,6 @@ import type {
   ServerContainer,
   ServerDeleted,
   ServerDetail,
-  ServerInput,
   ServerList,
   ServerListItem,
   ServerListOptions,
@@ -32,6 +31,10 @@ import {
   listSeriesReader,
   parseCounts,
   parseStandardList,
+  deleteWriter,
+  updateWriter,
+  createWriter,
+  actionWriter,
 } from './lists'
 import {
   HEALTH,
@@ -48,6 +51,8 @@ import {
   text,
   time,
   whole,
+  seriesFrame,
+  placeNames,
 } from './parse'
 import type { Transport } from './transport'
 
@@ -119,8 +124,7 @@ function parseItem(raw: unknown): ServerListItem {
   return {
     server: parseServer(row.server),
     health: oneOf(HEALTH, row.health),
-    ...(row.customerName === undefined ? {} : { customerName: text(row.customerName) }),
-    ...(row.siteName === undefined ? {} : { siteName: text(row.siteName) }),
+    ...placeNames(row),
     containers: { total: whole(containers.total), counts: parseCounts(containers.counts) },
   }
 }
@@ -191,13 +195,9 @@ function parseAgentChange(raw: unknown): AgentChange {
 }
 
 function parseServerSeries(raw: unknown): ServerSeries {
-  const row = record(raw)
-  const t = array(row.t).map(number)
-  const column = parallel(t)
+  const { row, column, head } = seriesFrame(raw)
   return {
-    generatedAt: time(row.generatedAt),
-    bucketMs: number(row.bucketMs),
-    t,
+    ...head,
     cpu: column(row.cpu, nullableNumber),
     memory: column(row.memory, nullableNumber),
     disk: column(row.disk, nullableNumber),
@@ -271,24 +271,11 @@ function parseServerDeleted(raw: unknown): ServerDeleted {
   }
 }
 
-export const createServer =
-  (transport: Transport): SentinelApi['createServer'] =>
-  async (input: ServerInput, options) =>
-    parseServerDetail(
-      await transport.post('servers/', serverBody(input), { signal: options?.signal }),
-    )
+export const createServer = createWriter('servers/', serverBody, parseServerDetail)
 
-export const updateServer =
-  (transport: Transport): SentinelApi['updateServer'] =>
-  async (id, patch, options) =>
-    parseServerDetail(
-      await transport.patch(serverPath(id), serverBody(patch), { signal: options?.signal }),
-    )
+export const updateServer = updateWriter(serverPath, serverBody, parseServerDetail)
 
-export const deleteServer =
-  (transport: Transport): SentinelApi['deleteServer'] =>
-  async (id, options) =>
-    parseServerDeleted(await transport.delete(serverPath(id), { signal: options?.signal }))
+export const deleteServer = deleteWriter(serverPath, parseServerDeleted)
 
 /** An agent's name, and nothing else: the token is the server's to make. */
 export const createAgent =
@@ -302,12 +289,7 @@ export const createAgent =
       ),
     )
 
-export const rotateAgentToken =
-  (transport: Transport): SentinelApi['rotateAgentToken'] =>
-  async (agentId, options) =>
-    parseAgentEnrollment(
-      await transport.post(`${agentPath(agentId)}rotate-token/`, {}, { signal: options?.signal }),
-    )
+export const rotateAgentToken = actionWriter(agentPath, 'rotate-token', parseAgentEnrollment)
 
 export const setAgentEnabled =
   (transport: Transport): SentinelApi['setAgentEnabled'] =>

@@ -1,14 +1,12 @@
 import { useId } from 'react'
 import { useDelayedFlag } from '@/hooks/useDelayedFlag'
-import { PROVENANCE_SPOKEN } from '@/config/features'
 import { useProvenance } from '@/hooks/useProvenance'
 import { cn } from '@/lib/cn'
 import { Skeleton } from '@/ui/states'
-import { STATUS_FRAME, STATUS_TEXT, StatusGlyph, StatusTag } from '@/ui/status'
-import { focusAttentionPanel } from './focusAttention'
+import { STATUS_TEXT, StatusGlyph, StatusTag } from '@/ui/status'
 import { useFleetStatus } from './fleetStatus'
-import { VERDICT_FRAME, VerdictDecor } from './verdictFrame'
-import { VERDICT_FEATURES, describeVerdict } from './verdictText'
+import { VerdictButton, VerdictLoading } from './verdictFrame'
+import { VERDICT_FEATURES, describeVerdict, verdictName } from './verdictText'
 
 const SURFACE =
   'flex h-10 w-full min-w-0 items-center gap-2 pr-3 pl-4 text-left pointer-coarse:h-11'
@@ -33,32 +31,23 @@ export function VerdictBar({ className }: VerdictBarProps) {
 
   if (loading) {
     return (
-      <div aria-busy="true" className={cn(VERDICT_FRAME, SURFACE, 'border-border', className)}>
-        <span className="sr-only">Loading fleet status</span>
+      <VerdictLoading surface={SURFACE} className={className}>
         {showSkeleton ? <Skeleton className="h-5 w-48" /> : null}
-      </div>
+      </VerdictLoading>
     )
   }
 
   const text = describeVerdict(verdict, { hasData: summary.data !== undefined, freshness })
-  const name = `Fleet status: ${text.summary}${PROVENANCE_SPOKEN[provenance] ? `, ${PROVENANCE_SPOKEN[provenance]}` : ''}`
+  const name = verdictName(text.summary, provenance)
 
   return (
-    <button
-      type="button"
-      onClick={focusAttentionPanel}
+    <VerdictButton
+      verdict={verdict}
+      surface={SURFACE}
+      className={className}
       aria-label={name}
       aria-describedby={descriptionId}
-      data-verdict={verdict.state}
-      className={cn(
-        VERDICT_FRAME,
-        SURFACE,
-        STATUS_FRAME[verdict.status],
-        'focus-visible:-outline-offset-2',
-        className,
-      )}
     >
-      <VerdictDecor status={verdict.status} />
       <span className={cn('relative flex min-w-0 items-center gap-2')}>
         <StatusGlyph status={verdict.status} size={16} />
         <span
@@ -75,6 +64,6 @@ export function VerdictBar({ className }: VerdictBarProps) {
       <span id={descriptionId} className="sr-only">
         {text.scope} Opens Needs attention.
       </span>
-    </button>
+    </VerdictButton>
   )
 }

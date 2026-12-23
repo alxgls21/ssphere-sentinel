@@ -100,8 +100,8 @@ from sentinel import database, db_roles
 from sentinel.db_roles import _ident as quote_ident, _literal as literal
 
 FORMAT = 1
-SCHEMA = "public"
-RECORD = "django_migrations"
+SCHEMA = db_roles.SCHEMA
+RECORD = database.MIGRATIONS_TABLE
 RECORD_SEQUENCE = "django_migrations_id_seq"
 # What the migrations of a new installation put in the tables besides django_migrations: the
 # default alert rules, the groups of the console, and the content types and permissions of every
@@ -110,7 +110,6 @@ RECORD_SEQUENCE = "django_migrations_id_seq"
 # an earlier attempt.
 SEEDED = ("alerts_alertrule", "auth_group_permissions", "auth_group", "auth_permission", "django_content_type")
 ALWAYS_SEEDED = ("django_content_type", "auth_permission")
-READ_ONLY = "-c default_transaction_read_only=on"
 # What a command of the db container runs with: the login and the database of the container,
 # unless the caller names another login (PGUSER).
 CONTAINER_SHELL = 'PGUSER="${PGUSER:-$POSTGRES_USER}" PGDATABASE="${PGDATABASE:-$POSTGRES_DB}" exec "$@"'
@@ -177,7 +176,7 @@ class Endpoint:
             settings["PGUSER"] = self.user
         options = [settings.get("PGOPTIONS") or os.environ.get("PGOPTIONS", "")]
         if self.read_only:
-            options.append(READ_ONLY)
+            options.append(database.READ_ONLY)
         if self.role:
             options.append(f"-c role={self.role}")
         if self.read_only or self.role:

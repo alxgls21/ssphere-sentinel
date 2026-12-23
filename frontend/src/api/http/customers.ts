@@ -1,12 +1,10 @@
 import type { SentinelApi } from '../client'
 import type {
   CustomerDetail,
-  CustomerInput,
   CustomerPatch,
   CustomerRecord,
   RecordListOptions,
   SiteDetail,
-  SiteInput,
   SiteListOptions,
   SitePatch,
   SiteRecord,
@@ -14,6 +12,7 @@ import type {
 import { array, record, text, time, whole } from './parse'
 import { body, pageText, parseDeleted, parseRecordList, searchText } from './records'
 import type { Transport } from './transport'
+import { detailReader, deleteWriter, updateWriter, createWriter } from './lists'
 
 /**
  * The console API's customers and sites: the lists (`customers/`, `sites/`), one of each with what
@@ -94,29 +93,13 @@ export const listCustomers =
       parseCustomer,
     )
 
-export const getCustomer =
-  (transport: Transport): SentinelApi['getCustomer'] =>
-  async (id, options) =>
-    parseCustomerDetail(await transport.get(customerPath(id), { signal: options?.signal }))
+export const getCustomer = detailReader(customerPath, parseCustomerDetail)
 
-export const createCustomer =
-  (transport: Transport): SentinelApi['createCustomer'] =>
-  async (input: CustomerInput, options) =>
-    parseCustomerDetail(
-      await transport.post('customers/', customerBody(input), { signal: options?.signal }),
-    )
+export const createCustomer = createWriter('customers/', customerBody, parseCustomerDetail)
 
-export const updateCustomer =
-  (transport: Transport): SentinelApi['updateCustomer'] =>
-  async (id, patch, options) =>
-    parseCustomerDetail(
-      await transport.patch(customerPath(id), customerBody(patch), { signal: options?.signal }),
-    )
+export const updateCustomer = updateWriter(customerPath, customerBody, parseCustomerDetail)
 
-export const deleteCustomer =
-  (transport: Transport): SentinelApi['deleteCustomer'] =>
-  async (id, options) =>
-    parseDeleted(await transport.delete(customerPath(id), { signal: options?.signal }))
+export const deleteCustomer = deleteWriter(customerPath, parseDeleted)
 
 export const listSites =
   (transport: Transport): SentinelApi['listSites'] =>
@@ -129,24 +112,10 @@ export const listSites =
       parseSite,
     )
 
-export const getSite =
-  (transport: Transport): SentinelApi['getSite'] =>
-  async (id, options) =>
-    parseSiteDetail(await transport.get(sitePath(id), { signal: options?.signal }))
+export const getSite = detailReader(sitePath, parseSiteDetail)
 
-export const createSite =
-  (transport: Transport): SentinelApi['createSite'] =>
-  async (input: SiteInput, options) =>
-    parseSiteDetail(await transport.post('sites/', siteBody(input), { signal: options?.signal }))
+export const createSite = createWriter('sites/', siteBody, parseSiteDetail)
 
-export const updateSite =
-  (transport: Transport): SentinelApi['updateSite'] =>
-  async (id, patch, options) =>
-    parseSiteDetail(
-      await transport.patch(sitePath(id), siteBody(patch), { signal: options?.signal }),
-    )
+export const updateSite = updateWriter(sitePath, siteBody, parseSiteDetail)
 
-export const deleteSite =
-  (transport: Transport): SentinelApi['deleteSite'] =>
-  async (id, options) =>
-    parseDeleted(await transport.delete(sitePath(id), { signal: options?.signal }))
+export const deleteSite = deleteWriter(sitePath, parseDeleted)

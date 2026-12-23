@@ -1,4 +1,4 @@
-import { tooLong } from '@/lib/forms'
+import { tooLong, checkName } from '@/lib/forms'
 export { siteChoices } from '@/lib/forms'
 import type { Server, ServerInput, ServerPatch } from '@/api/types'
 
@@ -48,8 +48,7 @@ const ADDRESS_SHAPE = /^[0-9a-fA-F.:]{2,45}$/
 
 export function validate(draft: ServerDraft): ServerErrors {
   const errors: ServerErrors = {}
-  if (draft.name.trim() === '') errors.name = ['Required.']
-  else if (draft.name.trim().length > LIMITS.name) errors.name = [tooLong(LIMITS.name)]
+  checkName(errors, draft.name, LIMITS.name)
   if (draft.hostname.trim().length > LIMITS.hostname) errors.hostname = [tooLong(LIMITS.hostname)]
   if (draft.operatingSystem.trim().length > LIMITS.operatingSystem)
     errors.operatingSystem = [tooLong(LIMITS.operatingSystem)]

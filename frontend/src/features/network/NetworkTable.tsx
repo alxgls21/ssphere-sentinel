@@ -23,6 +23,7 @@ import { TablePlace } from '@/ui/PlaceName'
 import { Tooltip } from '@/ui/controls'
 import { Sparkline } from '@/ui/meters'
 import { STATUS_EDGE, StatusTag } from '@/ui/status'
+import { CELL, HEAD, ROW } from '@/ui/tableClasses'
 import {
   SORT_LABEL,
   agentText,
@@ -32,11 +33,8 @@ import {
   targetPath,
   type NetworkQuery,
   type SortKey,
+  latencyTrend,
 } from './networkModel'
-
-const HEAD =
-  'type-label sticky top-0 z-10 h-6 border-b border-border bg-raised text-left whitespace-nowrap text-fg-faint'
-const CELL = 'border-b border-border whitespace-nowrap'
 
 const SortHead = createSortHead<SortKey, NetworkQuery>(SORT_LABEL, nextSort)
 
@@ -118,15 +116,10 @@ export function NetworkTable({
             const to = viewTo(targetPath(target.id))
             const latency = latencyCell(item, nowMs, limits)
             const loss = lossCell(item, nowMs, limits)
-            const trend = trends?.items.find((entry) => entry.targetId === target.id)
-            const peak = Math.max(1, ...(trend?.latencyMs ?? []).map((value) => value ?? 0))
+            const { trend, peak } = latencyTrend(trends, target.id)
             const lossPeak = Math.max(5, ...(trend?.lossPercent ?? []).map((value) => value ?? 0))
             return (
-              <tr
-                key={target.id}
-                className="relative h-(--row-h) cursor-pointer transition-colors duration-(--dur-fast) hover:bg-hover"
-                onClick={open(to)}
-              >
+              <tr key={target.id} className={ROW} onClick={open(to)}>
                 {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- the status word inside is the text */}
                 <td className={cn(CELL, 'relative pr-2 pl-4')}>
                   <span

@@ -34,7 +34,6 @@ COUNTER_FIELDS = (
     "in_discards",
     "out_discards",
 )
-MAX_BIGINT = 2**63 - 1
 
 CREDENTIAL_PROFILE_RE = r"^[A-Za-z0-9][A-Za-z0-9_.-]*$"
 

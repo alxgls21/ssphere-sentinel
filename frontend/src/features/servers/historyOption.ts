@@ -2,7 +2,7 @@ import type { ServerSeries } from '@/api/types'
 import type { ChartOption, LineSeriesOption } from '@/charts/echarts'
 import { incidentSeries, type IncidentSpan } from '@/charts/incidentSpans'
 import type { ChartTokens } from '@/charts/theme'
-import { sharedCrosshair, timeExtent, historyLayout } from '@/charts/timeSeries'
+import { sharedCrosshair, timeExtent, historyLayout, historyLineStyle } from '@/charts/timeSeries'
 import type { Timezone } from '@/lib/format'
 import { RESOURCE_WARN_PERCENT } from '@/lib/thresholds'
 import { HISTORY_SERIES, tooltipContent, valuesOf } from './historyModel'
@@ -70,14 +70,7 @@ export function buildHistoryOption({
         z: 3,
         data: series.t.map((t, index) => [t, values[index] ?? null]),
         // A missed sample is a gap, never an interpolated line: an offline host's line simply stops.
-        smooth: false,
-        connectNulls: false,
-        showSymbol: false,
-        symbol: 'circle',
-        symbolSize: px(8),
-        lineStyle: { width: 2, color: stroke, join: 'round', cap: 'round' },
-        itemStyle: { color: stroke, borderColor: colors.panel, borderWidth: 2 },
-        emphasis: { scale: false, lineStyle: { width: 2 } },
+        ...historyLineStyle(stroke, colors.panel, scale),
         markPoint:
           time === undefined || value == null
             ? undefined

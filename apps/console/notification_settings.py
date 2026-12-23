@@ -98,7 +98,7 @@ from apps.alerts.notifications import (
 )
 from apps.console import audit as console_audit
 from apps.console.access import USE_CONSOLE
-from apps.console.http import ApiError, console_api, json_object, validation_error
+from apps.console.http import ApiError, console_api, first_or_404, json_object, validation_error
 from apps.console.params import QueryParams
 from apps.console.permissions import may_manage_users, require
 from apps.console.serializers import iso, iso_or_none
@@ -222,9 +222,7 @@ def user_preferences(request, user_id: int):
         raise ApiError(404, "not_found", "Not found.")
     if request.method == "PUT":
         save_preferences(request.user, user_id, parse_preferences(json_object(request)), administrator=True)
-    user = get_user_model().objects.filter(pk=user_id).first()
-    if user is None:  # deleted meanwhile
-        raise ApiError(404, "not_found", "Not found.")
+    user = first_or_404(get_user_model().objects.filter(pk=user_id))  # deleted meanwhile
     payload = account_preferences(user, now)
     return JsonResponse(
         {
@@ -262,9 +260,7 @@ def save_preferences(actor, user_id: int, values: dict, *, administrator: bool =
     try:
         with transaction.atomic():
             # The account as it is now, held while its preferences change (as a change of the account holds it).
-            user = get_user_model().objects.select_for_update().filter(pk=user_id).first()
-            if user is None:
-                raise ApiError(404, "not_found", "Not found.")
+            user = first_or_404(get_user_model().objects.select_for_update().filter(pk=user_id))
             subscription = NotificationSubscription.objects.select_for_update().filter(user=user).first()
             blocked = blocked_by(user)
             if values["enabled"] and blocked is not None:
@@ -359,9 +355,7 @@ def test_email_status(request, request_id: UUID):
     now = timezone.now()
     QueryParams(request, ())
     expire_test_emails(now, user_id=request.user.pk)
-    row = TestEmailRequest.objects.filter(pk=request_id, requested_by=request.user).first()
-    if row is None:
-        raise ApiError(404, "not_found", "Not found.")
+    row = first_or_404(TestEmailRequest.objects.filter(pk=request_id, requested_by=request.user))
     return JsonResponse(
         {
             "generatedAt": iso(now),

@@ -1,5 +1,4 @@
 import { Fact } from '@/ui/Fact'
-import { Link } from 'react-router'
 import type {
   TargetAvailability,
   TargetDetail,
@@ -7,7 +6,6 @@ import type {
   TargetMeasurement,
 } from '@/api/types'
 import { usePrefs } from '@/app/prefs'
-import { useViewTo } from '@/app/viewSearch'
 import { cn } from '@/lib/cn'
 import { EMPTY, formatAge, formatClock, formatLatency, withAgo } from '@/lib/format'
 import {
@@ -26,11 +24,11 @@ import {
   successRateText,
   type TargetLimits,
 } from '@/lib/targets'
-import { PlaceName } from '@/ui/PlaceName'
 import { Panel, type PanelProps } from '@/ui/Panel'
 import { EmptyState, SkeletonRows } from '@/ui/states'
 import { STATUS_EDGE, StatusTag } from '@/ui/status'
-import { agentServerPath } from './networkModel'
+import { CELL, HEAD } from '@/ui/tableClasses'
+import { SiteAgentFacts } from '@/ui/SiteAgentFacts'
 
 type DataProps = Pick<PanelProps, 'status' | 'error' | 'onRetry' | 'updatedAt'>
 
@@ -89,7 +87,6 @@ interface SummaryPanelProps extends DataProps {
  */
 export function TargetSummaryPanel({ item, nowMs, limits, className, ...data }: SummaryPanelProps) {
   const { tz } = usePrefs()
-  const viewTo = useViewTo()
   const target = item?.target
   const agent = target?.agent ?? null
   return (
@@ -117,32 +114,12 @@ export function TargetSummaryPanel({ item, nowMs, limits, className, ...data }: 
             <Fact label="Protocol">{protocolText(item)}</Fact>
             <Fact label="Monitoring">{target.enabled ? scheduleText(item) : 'switched off'}</Fact>
             <Fact label="Circuit">{target.circuitId ?? EMPTY}</Fact>
-            <Fact label="Site">
-              {item.siteName && item.customerName ? (
-                <PlaceName
-                  customer={item.customerName}
-                  site={item.siteName}
-                  className="type-body"
-                />
-              ) : (
-                EMPTY
-              )}
-            </Fact>
-            <Fact label="Agent">
-              {agent ? (
-                <Link
-                  to={viewTo(agentServerPath(agent.serverId))}
-                  className="rounded-sm underline underline-offset-2 hover:text-primary"
-                  title={`Open ${agent.serverName}`}
-                >
-                  {agent.name}
-                </Link>
-              ) : target.agentAssigned ? (
-                'assigned'
-              ) : (
-                'none assigned'
-              )}
-            </Fact>
+            <SiteAgentFacts
+              customerName={item.customerName}
+              siteName={item.siteName}
+              agent={agent}
+              agentAssigned={target.agentAssigned}
+            />
             <Fact label="Agent status">{agent ? agent.status : EMPTY}</Fact>
             <Fact label="Agent last seen">
               {agent?.lastSeenAt ? (
@@ -205,10 +182,6 @@ export function AvailabilityPanel({ availability, className, ...data }: Availabi
     </Panel>
   )
 }
-
-const HEAD =
-  'type-label sticky top-0 z-10 h-6 border-b border-border bg-raised text-left whitespace-nowrap text-fg-faint'
-const CELL = 'border-b border-border whitespace-nowrap'
 
 interface MeasurementsPanelProps extends DataProps {
   detail: TargetDetail | undefined

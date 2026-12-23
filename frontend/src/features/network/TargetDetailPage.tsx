@@ -1,5 +1,4 @@
-import { ArrowLeft } from 'lucide-react'
-import { Link, useLocation, useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
 import type { TargetDetail, TargetListItem } from '@/api/types'
@@ -19,41 +18,17 @@ import {
 } from '@/lib/targets'
 import { CodeBlock } from '@/ui/CodeBlock'
 import { Panel } from '@/ui/Panel'
-import { PlaceName } from '@/ui/PlaceName'
 import { PanelBoundary } from '@/ui/PanelBoundary'
-import { EmptyState, Skeleton } from '@/ui/states'
+import { StateLine } from '@/ui/states'
 import { StatusTag } from '@/ui/status'
+import { BackLink } from '@/ui/BackLink'
+import { useListBack } from '@/hooks/useListBack'
+import { NotMonitored } from '@/ui/NotMonitored'
+import { resourcePanelProps } from '@/ui/panelProps'
+import { DetailLine, DetailTitle } from '@/ui/DetailHeader'
 import { AvailabilityPanel, MeasurementsPanel, TargetSummaryPanel } from './TargetPanels'
 import { TargetHistoryPanel } from './TargetHistoryPanel'
 import { useTargetLimits } from './useTargetLimits'
-
-function useBackTo() {
-  const view = useViewSearch()
-  const location = useLocation()
-  // Back to the list as it was left (search, filter, sort), not as it would be by default.
-  const list = (location.state as { list?: string } | null)?.list
-  return { pathname: '/network', search: list ?? view }
-}
-
-function NotFound({ id }: { id: string }) {
-  const back = useBackTo()
-  return (
-    <div className="rounded-sm border border-border bg-panel">
-      <EmptyState
-        title="Target not found"
-        hint={
-          <>
-            Nothing is monitored under <code className="type-data text-fg">{id}</code>. It may have
-            been removed, or it is outside the current scope.{' '}
-            <Link to={back} className="text-primary underline underline-offset-2">
-              Back to Network
-            </Link>
-          </>
-        }
-      />
-    </div>
-  )
-}
 
 /**
  * The one thing to know before reading any number below, for a target with no current reading:
@@ -71,10 +46,9 @@ function ReadingNotice({
 }) {
   if (isCurrent(item)) return null
   return (
-    <output className="type-body flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm border border-border bg-raised px-3 py-2">
-      <StatusTag status={item.health} word={reasonWord(item.reason, item.target.protocol)} />
-      <span>{reasonSentence(item, nowMs, limits)}</span>
-    </output>
+    <StateLine status={item.health} word={reasonWord(item.reason, item.target.protocol)}>
+      {reasonSentence(item, nowMs, limits)}
+    </StateLine>
   )
 }
 
@@ -105,12 +79,7 @@ function TargetPanels({
   const detail = resource.data
   const item = detail?.item
   const nowMs = detail ? Date.parse(detail.generatedAt) : 0
-  const data = {
-    status: resource.status,
-    error: resource.error,
-    updatedAt: resource.updatedAt,
-    onRetry: resource.refetch,
-  }
+  const data = resourcePanelProps(resource)
 
   return (
     <>
@@ -162,7 +131,7 @@ function TargetPanels({
 export default function TargetDetailPage() {
   const api = useApi()
   const { id = '' } = useParams()
-  const back = useBackTo()
+  const back = useListBack('/network', useViewSearch())
   const viewTo = useViewTo()
   const { capabilities } = useAuth()
   const limits = useTargetLimits()
@@ -177,29 +146,19 @@ export default function TargetDetailPage() {
   const nowMs = detail ? Date.parse(detail.generatedAt) : 0
 
   if (resource.error instanceof ApiError && resource.error.status === 404 && !detail) {
-    return <NotFound id={id} />
+    return <NotMonitored what="Target" id={id} back={back} list="Network" />
   }
 
   return (
     <div className="flex min-h-full flex-col gap-3 lg:h-full lg:min-h-[34rem]">
       <header className="flex flex-col gap-1">
-        <Link
-          to={back}
-          className="type-data inline-flex w-fit items-center gap-1 rounded-sm text-fg-muted hover:text-fg"
-        >
-          <ArrowLeft aria-hidden="true" className="size-3.5" strokeWidth={1.5} />
-          Network
-        </Link>
+        <BackLink to={back}>Network</BackLink>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="type-title">
-            {item ? (
-              item.target.name
-            ) : resource.error ? (
-              'Target'
-            ) : (
-              <Skeleton className="h-5 w-40" />
-            )}
-          </h1>
+          <DetailTitle
+            name={item?.target.name}
+            fallback="Target"
+            failed={resource.error !== null}
+          />
           {item ? (
             <StatusTag
               status={item.health}
@@ -217,13 +176,10 @@ export default function TargetDetailPage() {
           ) : null}
         </div>
         {item ? (
-          <p className="type-data flex flex-wrap items-center gap-x-3 gap-y-0.5 text-fg-muted">
+          <DetailLine place={item}>
             <span>{protocolText(item)}</span>
             <span>{endpointText(item)}</span>
-            {item.siteName && item.customerName ? (
-              <PlaceName customer={item.customerName} site={item.siteName} className="type-body" />
-            ) : null}
-          </p>
+          </DetailLine>
         ) : null}
       </header>
 

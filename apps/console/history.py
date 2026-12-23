@@ -49,6 +49,7 @@ from django.utils import timezone
 
 from apps.console import servers
 from apps.console.http import console_api
+from apps.console.listing import LIST_PARAMS, list_page
 from apps.console.params import QueryParams
 from apps.console.serializers import iso
 from apps.infrastructure.models import Server, ServerTelemetry, ServerTelemetrySample
@@ -167,10 +168,10 @@ def bucket_index(field: str, first: int, step: int):
 def fleet_series(request):
     """``GET /servers/series/``: the sparklines of a page of the server list (see the module docstring)."""
     now = timezone.now()
-    params = QueryParams(request, ("range", *servers.LIST_PARAMS))
+    params = QueryParams(request, ("range", *LIST_PARAMS))
     range_key = params.choice("range", RANGES, DEFAULT_RANGE)
     visibility = request.visibility
-    listed = servers.list_page(params, visibility, now, max_page_size=MAX_SPARK_ROWS)
+    listed = list_page(servers.LIST, params, visibility, now, max_page_size=MAX_SPARK_ROWS)
     step, count, first = spark_window(range_key, int(settings.SENTINEL_TELEMETRY_SAMPLE_SECONDS), now)
     ids = [row["id"] for row in listed.rows]
     series = {server_id: {name: [None] * count for name in METRICS} for server_id in ids}

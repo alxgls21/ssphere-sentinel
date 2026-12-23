@@ -15,8 +15,10 @@ import { Panel } from '@/ui/Panel'
 import { Button } from '@/ui/controls'
 import { EmptyState, Notice, Skeleton } from '@/ui/states'
 import { StatusTag } from '@/ui/status'
-import { BackLink, NotPermitted } from './AdminParts'
-import { useArrivalState, useListBack } from './adminHooks'
+import { BackLink } from '@/ui/BackLink'
+import { useListBack } from '@/hooks/useListBack'
+import { NotPermitted } from './AdminParts'
+import { useArrivalState } from './adminHooks'
 import {
   STATUS_DISPLAY,
   STATUS_MEANING,
@@ -24,6 +26,7 @@ import {
   verificationOver,
   verificationSentence,
 } from './domainsModel'
+import { REFUSAL } from './adminModel'
 
 /** How often a running verification is asked about again. */
 const POLL_MS = 3000
@@ -172,12 +175,7 @@ export default function DomainPage() {
   const notFound = detail.error instanceof ApiError && detail.error.status === 404
   const forbidden = detail.error instanceof ApiError && detail.error.status === 403
   if (!may || forbidden) {
-    return (
-      <NotPermitted
-        what="see monitored domains"
-        hint="The console offers this only to an account that holds the permissions on monitored domains and sees every customer. The server checks it on every request."
-      />
-    )
+    return <NotPermitted {...REFUSAL.domains} />
   }
   const nowMs = current ? Date.parse(current.generatedAt) : 0
   const loading = current === undefined

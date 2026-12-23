@@ -7,7 +7,7 @@ import { countUnseen } from '@/ui/events/eventModel'
 import { AXIS_BOX, IncidentLane, LANE_COLUMNS } from './IncidentLane'
 import { axisOf, buildIncidents, countIncidents, spanOf } from './incidentModel'
 import { dayClockOf, emptyText, spansDays, summaryText, timelineDescription } from './incidentText'
-import { lineTarget } from '@/ui/events/lineKeys'
+import { moveLineFocus } from '@/ui/events/lineKeys'
 import { Pill } from '@/ui/events/Pill'
 import { useReadHold } from '@/ui/events/useReadHold'
 
@@ -69,12 +69,8 @@ export function IncidentTimeline({
     if (scroller.current) scroller.current.scrollTop = 0
   }
 
-  const moveBetweenLanes = (event: KeyboardEvent<HTMLLIElement>, from: number) => {
-    const to = lineTarget(event.key, from, incidents.length - 1)
-    if (to === null) return
-    event.preventDefault()
-    lanes.current[to]?.focus()
-  }
+  const moveBetweenLanes = (event: KeyboardEvent<HTMLLIElement>, from: number) =>
+    moveLineFocus(event, from, lanes.current, incidents.length - 1)
 
   return (
     <div className="relative h-full min-h-30" {...handlers}>

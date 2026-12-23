@@ -49,6 +49,34 @@ export function parallel(t: readonly number[]) {
 }
 
 /** A whole number from `min`. */
+/** The start of every time series: its row, its time axis, and a reader for the columns along it. */
+export function seriesFrame(raw: unknown) {
+  const row = record(raw)
+  const t = array(row.t).map(number)
+  return {
+    row,
+    column: parallel(t),
+    head: { generatedAt: time(row.generatedAt), bucketMs: number(row.bucketMs), t },
+  }
+}
+
+/** The customer and site names of a row, which the console API leaves out where there is one customer. */
+export const placeNames = (row: Record<string, unknown>) => ({
+  ...(row.customerName === undefined ? {} : { customerName: text(row.customerName) }),
+  ...(row.siteName === undefined ? {} : { siteName: text(row.siteName) }),
+})
+
+/** What every background loop (the alert engine, the notifier) says of its own run. */
+export const parseLoop = (row: Record<string, unknown>) => ({
+  stale: flag(row.stale),
+  staleAfterSeconds: whole(row.staleAfterSeconds),
+  intervalSeconds: row.intervalSeconds === null ? null : whole(row.intervalSeconds, 1),
+  startedAt: nullableTime(row.startedAt),
+  lastSuccessAt: nullableTime(row.lastSuccessAt),
+  lastAttemptAt: nullableTime(row.lastAttemptAt),
+  lastCycleMs: row.lastCycleMs === null ? null : whole(row.lastCycleMs),
+})
+
 export function whole(value: unknown, min = 0): number {
   const n = number(value)
   if (!Number.isInteger(n) || n < min) throw bad()

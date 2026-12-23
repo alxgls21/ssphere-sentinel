@@ -16,7 +16,7 @@ import type {
   IncidentStatus,
   IncidentStep,
 } from '../types'
-import { listQuery, parsePage } from './lists'
+import { listQuery, parsePage, detailReader } from './lists'
 import {
   HEALTH,
   array,
@@ -28,6 +28,8 @@ import {
   text,
   time,
   whole,
+  placeNames,
+  parseLoop,
 } from './parse'
 import type { Transport } from './transport'
 
@@ -79,8 +81,7 @@ function parseIncidentItem(raw: unknown): IncidentItem {
     entity: { kind: oneOf(KIND, entity.kind), ref: text(entity.ref), label: text(entity.label) },
     rule: { id: text(rule.id), name: text(rule.name) },
     siteId: nullableText(row.siteId),
-    ...(row.customerName === undefined ? {} : { customerName: text(row.customerName) }),
-    ...(row.siteName === undefined ? {} : { siteName: text(row.siteName) }),
+    ...placeNames(row),
     startedAt: time(row.startedAt),
     openedAt: time(row.openedAt),
     acknowledgedAt: nullableTime(row.acknowledgedAt),
@@ -154,13 +155,7 @@ export function parseEngineBody(row: Record<string, unknown>): EngineBody {
   }
   return {
     state: oneOf(ENGINE, row.state),
-    stale: flag(row.stale),
-    staleAfterSeconds: whole(row.staleAfterSeconds),
-    intervalSeconds: row.intervalSeconds === null ? null : whole(row.intervalSeconds, 1),
-    startedAt: nullableTime(row.startedAt),
-    lastSuccessAt: nullableTime(row.lastSuccessAt),
-    lastAttemptAt: nullableTime(row.lastAttemptAt),
-    lastCycleMs: row.lastCycleMs === null ? null : whole(row.lastCycleMs),
+    ...parseLoop(row),
     lastError,
     monitoringSince: nullableTime(row.monitoringSince),
   }
@@ -190,10 +185,7 @@ export const listIncidents =
       await transport.get('incidents/', { signal: options.signal, query: incidentQuery(options) }),
     )
 
-export const getIncident =
-  (transport: Transport): SentinelApi['getIncident'] =>
-  async (id, options) =>
-    parseIncidentDetail(await transport.get(incidentPath(id), { signal: options?.signal }))
+export const getIncident = detailReader(incidentPath, parseIncidentDetail)
 
 /** A write: the transport sends the CSRF token and signs the request with the session. */
 export const acknowledgeIncident =

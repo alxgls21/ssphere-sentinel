@@ -25,32 +25,33 @@ export function formatLatency(ms: number | null | undefined): string {
   return `${(ms / 1000).toFixed(2)} s`
 }
 
-const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'] as const
-
-export function formatBytes(bytes: number | null | undefined, fractionDigits = 1): string {
-  if (bytes == null || !Number.isFinite(bytes) || bytes < 0) return EMPTY
-  let value = bytes
+/** A quantity in the largest unit that keeps it at 1 or more; the base unit shows no decimals. */
+function formatScaled(
+  amount: number | null | undefined,
+  step: number,
+  units: readonly string[],
+  fractionDigits: number,
+): string {
+  if (amount == null || !Number.isFinite(amount) || amount < 0) return EMPTY
+  let value = amount
   let unit = 0
-  while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
-    value /= 1024
+  while (value >= step && unit < units.length - 1) {
+    value /= step
     unit += 1
   }
-  return `${unit === 0 ? value.toFixed(0) : value.toFixed(fractionDigits)} ${BYTE_UNITS[unit]}`
+  return `${unit === 0 ? value.toFixed(0) : value.toFixed(fractionDigits)} ${units[unit]}`
 }
+
+const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'] as const
+
+export const formatBytes = (bytes: number | null | undefined, fractionDigits = 1): string =>
+  formatScaled(bytes, 1024, BYTE_UNITS, fractionDigits)
 
 const RATE_UNITS = ['bps', 'Kbps', 'Mbps', 'Gbps', 'Tbps'] as const
 
 /** Network rates use decimal (SI) multiples, as interface speeds do. */
-export function formatBitsPerSecond(bps: number | null | undefined, fractionDigits = 1): string {
-  if (bps == null || !Number.isFinite(bps) || bps < 0) return EMPTY
-  let value = bps
-  let unit = 0
-  while (value >= 1000 && unit < RATE_UNITS.length - 1) {
-    value /= 1000
-    unit += 1
-  }
-  return `${unit === 0 ? value.toFixed(0) : value.toFixed(fractionDigits)} ${RATE_UNITS[unit]}`
-}
+export const formatBitsPerSecond = (bps: number | null | undefined, fractionDigits = 1): string =>
+  formatScaled(bps, 1000, RATE_UNITS, fractionDigits)
 
 /** "14d 3h", "3h 12m", "12m 5s", "42s": the two most significant units. */
 export function formatDuration(totalSeconds: number | null | undefined): string {
@@ -66,17 +67,21 @@ export function formatDuration(totalSeconds: number | null | undefined): string 
   return `${rest}s`
 }
 
+/** "52s", "2m", "3h", "2d": one unit, as short as a chip or a cell can afford. */
+export function compactAge(seconds: number): string {
+  if (seconds < 60) return `${seconds}s`
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`
+  if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h`
+  return `${Math.floor(seconds / 86_400)}d`
+}
+
 /** Compact age: "now", "42s", "14m", "3h", "2d". Future timestamps read as "now". */
 export function formatAge(iso: string | null | undefined, nowMs: number): string {
   if (!iso) return EMPTY
   const then = Date.parse(iso)
   if (Number.isNaN(then)) return EMPTY
   const seconds = Math.max(0, Math.round((nowMs - then) / 1000))
-  if (seconds < 5) return 'now'
-  if (seconds < 60) return `${seconds}s`
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`
-  if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h`
-  return `${Math.floor(seconds / 86_400)}d`
+  return seconds < 5 ? 'now' : compactAge(seconds)
 }
 
 /** An age said with "ago", and a moment as "just now": never "now ago". */

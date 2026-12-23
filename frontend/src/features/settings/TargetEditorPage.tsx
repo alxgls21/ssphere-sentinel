@@ -1,5 +1,5 @@
 import { useContext, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
 import type {
@@ -21,9 +21,13 @@ import { Panel } from '@/ui/Panel'
 import { Button, Checkbox, FieldInput, FieldSelect, FieldTextArea } from '@/ui/controls'
 import { EmptyState, Notice, Skeleton } from '@/ui/states'
 import { StatusTag } from '@/ui/status'
-import { BackLink, NotPermitted } from './AdminParts'
-import { useArrivalState, useListBack } from './adminHooks'
-import { agentChoices, siteChoices } from './adminModel'
+import { BackLink } from '@/ui/BackLink'
+import { useListBack } from '@/hooks/useListBack'
+import { SaveFormFrame } from '@/ui/SaveFormFrame'
+import { pendingPanelProps } from '@/ui/panelProps'
+import { NotPermitted } from './AdminParts'
+import { useArrivalState, useDeleteRecord, useOpenCreated } from './adminHooks'
+import { agentChoices, siteChoices, REFUSAL } from './adminModel'
 import { networkTargetPath, targetEditorPath } from './sections'
 import {
   NEW_TARGET,
@@ -79,15 +83,7 @@ function Editor({ config, scope, agents, onSaved, onCreated }: EditorProps) {
     )
 
   return (
-    <form
-      className="flex flex-col gap-4"
-      noValidate
-      aria-busy={locked}
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (!locked) void submit()
-      }}
-    >
+    <SaveFormFrame busy={locked} onSubmit={submit}>
       <FormNotice ref={summary} invalid={form.invalid} lines={form.lines} />
       <div className="grid gap-4 md:grid-cols-2">
         <FieldInput
@@ -203,7 +199,7 @@ function Editor({ config, scope, agents, onSaved, onCreated }: EditorProps) {
           <span className="type-body text-fg-muted">Nothing changed yet.</span>
         ) : null}
       </div>
-    </form>
+    </SaveFormFrame>
   )
 }
 
@@ -216,13 +212,12 @@ export default function TargetEditorPage() {
   const api = useApi()
   const { id } = useParams()
   const creating = id === undefined
-  const navigate = useNavigate()
   const viewTo = useViewTo()
   const view = useViewSearch()
-  const shell = useContext(ShellContext)
   const { capabilities } = useAuth()
   const may = capabilities.manageTargets
   const back = useListBack('/settings/targets', view)
+  const openCreated = useOpenCreated(back)
   const arrival = useArrivalState<{ created?: boolean }>()
 
   const detail = useResource(`target-config:${id ?? 'new'}:${may}`, async (signal) =>
@@ -240,16 +235,10 @@ export default function TargetEditorPage() {
   const config = current?.item.target
 
   const [confirm, setConfirm] = useState(false)
-  const [deleting, setDeleting] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
+  const { deleting, problem, run: runDelete } = useDeleteRecord('Target', '/settings/targets')
 
   if (!may) {
-    return (
-      <NotPermitted
-        what="change network targets"
-        hint="The console offers this only to an account that may change alert rules and may change network targets, with access to every customer. The server checks it on every request."
-      />
-    )
+    return <NotPermitted {...REFUSAL.targets} />
   }
 
   const notFound =
@@ -264,25 +253,7 @@ export default function TargetEditorPage() {
 
   const remove = async () => {
     if (!config) return
-    setDeleting(true)
-    setProblem(null)
-    try {
-      const gone = await api.deleteTarget(config.id)
-      shell?.announce(`Target “${gone.deleted.name}” deleted.`)
-      void navigate(viewTo('/settings/targets'), {
-        replace: true,
-        state: { deleted: gone.deleted.name },
-      })
-    } catch (error) {
-      setProblem(
-        error instanceof ApiError
-          ? error.message
-          : 'The target could not be deleted: the server could not be reached.',
-      )
-      shell?.announce('The target was not deleted.')
-    } finally {
-      setDeleting(false)
-    }
+    await runDelete(() => api.deleteTarget(config.id))
   }
 
   return (
@@ -341,8 +312,7 @@ export default function TargetEditorPage() {
           title="Target"
           features="settings"
           scope="NOW"
-          status={loading ? (failed ? 'error' : 'loading') : 'success'}
-          error={loading ? failed : null}
+          {...pendingPanelProps(loading, failed)}
           onRetry={reload}
           skeleton={<div className="h-64" />}
           className="max-w-4xl"
@@ -354,11 +324,7 @@ export default function TargetEditorPage() {
               scope={scope.data}
               agents={agents.data.items}
               onSaved={(next) => setSaved({ at: id, detail: next })}
-              onCreated={(next) =>
-                void navigate(viewTo(targetEditorPath(next.item.target.id)), {
-                  state: { created: true, list: back.search },
-                })
-              }
+              onCreated={(next) => openCreated(targetEditorPath(next.item.target.id))}
             />
           ) : null}
         </Panel>

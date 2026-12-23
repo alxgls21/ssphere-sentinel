@@ -12,6 +12,7 @@ import { KIND_SHORT } from '@/lib/incidents'
 import { Button, Tooltip } from '@/ui/controls'
 import { SeverityTag } from '@/ui/incidents'
 import { STATUS_EDGE, StatusTag } from '@/ui/status'
+import { CELL, HEAD, ROW, NAME_LINK } from '@/ui/tableClasses'
 import {
   SORT_LABEL,
   TIMING_TITLE,
@@ -22,10 +23,6 @@ import {
   type RulesQuery,
 } from './rulesModel'
 import { rulePath } from './sections'
-
-const HEAD =
-  'type-label sticky top-0 z-10 h-6 border-b border-border bg-raised text-left whitespace-nowrap text-fg-faint'
-const CELL = 'border-b border-border whitespace-nowrap'
 
 const SortHead = createSortHead<RuleSortKey, RulesQuery>(SORT_LABEL, nextSort)
 
@@ -103,11 +100,7 @@ export function RulesTable({
             const to = viewTo(rulePath(rule.id))
             const may = mayEdit && rule.canEdit
             return (
-              <tr
-                key={rule.id}
-                className="relative h-(--row-h) cursor-pointer transition-colors duration-(--dur-fast) hover:bg-hover"
-                onClick={open(to)}
-              >
+              <tr key={rule.id} className={ROW} onClick={open(to)}>
                 <td className={cn(CELL, 'relative pr-2 pl-4')}>
                   <span
                     aria-hidden="true"
@@ -124,11 +117,7 @@ export function RulesTable({
                 </td>
                 {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- the link inside carries the text */}
                 <td className={cn(CELL, 'max-w-56 min-w-40 px-1')}>
-                  <Link
-                    to={to}
-                    state={{ list: location.search }}
-                    className="type-data-strong flex min-w-0 items-baseline gap-1.5 rounded-sm -outline-offset-2 hover:underline"
-                  >
+                  <Link to={to} state={{ list: location.search }} className={NAME_LINK}>
                     <span className="min-w-0 truncate">{rule.name}</span>
                     {rule.key ? (
                       <span

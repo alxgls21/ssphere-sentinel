@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import { expect } from 'vitest'
 
 export const summaryRegion = () => screen.findByRole('region', { name: 'Summary' })
 
@@ -31,3 +32,10 @@ export const where = () => screen.getByTestId('where').textContent
 
 export const cardIn = (cards: HTMLElement, name: string) =>
   within(cards).getByText(name).closest('li') as HTMLElement
+
+/**
+ * A refused save moves the focus to the summary on top of the form one frame later. A test that
+ * goes on typing waits for that first: a key pressed while the focus moves reaches no field.
+ */
+export const summaryFocused = () =>
+  waitFor(() => expect(screen.getByRole('alert').closest('[tabindex]')).toHaveFocus())

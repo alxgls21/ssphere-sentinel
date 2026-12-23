@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.agents.services import create_agent
+from apps.agents.tests.helpers import post_heartbeat
 from apps.agents.tests.test_telemetry_api import valid_telemetry
 from apps.infrastructure.models import Server, ServerTelemetry
 from apps.network.models import NetworkMeasurement, NetworkTarget
@@ -40,7 +41,6 @@ def valid_measurement(**overrides):
 class NetworkAPITests(TestCase):
     def setUp(self):
         self.client = Client()
-        self.url = reverse("agent-heartbeat")
         self.server = Server.objects.create(name="net-host", hostname="net.local")
         self.agent, self.token = create_agent(server=self.server, name="agent")
         self.target = NetworkTarget.objects.create(
@@ -53,15 +53,7 @@ class NetworkAPITests(TestCase):
         )
 
     def _post(self, body=None):
-        headers = {"HTTP_AUTHORIZATION": f"Bearer {self.token}"}
-        if body is None:
-            return self.client.post(self.url, **headers)
-        return self.client.post(
-            self.url,
-            data=json.dumps(body),
-            content_type="application/json",
-            **headers,
-        )
+        return post_heartbeat(self.client, self.token, body)
 
     def test_backwards_compatible_heartbeat_without_network(self):
         response = self._post()

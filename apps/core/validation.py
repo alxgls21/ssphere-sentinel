@@ -22,6 +22,17 @@ MAX_FUTURE_SKEW = timedelta(minutes=5)
 BIGINT_MAX = 2**63 - 1
 
 
+def storable_text(value: Any) -> bool:
+    """A string PostgreSQL and the password hashers can handle: no NUL and no lone surrogate (JSON carries both as escapes)."""
+    if not isinstance(value, str) or "\x00" in value:
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def parse_uuid(value: Any, *, field: str, error: type[Exception]) -> UUID:
     """A UUID string, normalized without exposing the rejected raw value."""
     if not isinstance(value, str) or not value.strip():

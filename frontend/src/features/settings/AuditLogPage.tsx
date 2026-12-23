@@ -7,12 +7,15 @@ import { usePrefs } from '@/app/prefs'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useResource } from '@/hooks/useResource'
 import { cn } from '@/lib/cn'
-import { formatClock, formatInteger } from '@/lib/format'
+import { formatClock } from '@/lib/format'
 import { SearchField, Select, type SelectOption } from '@/ui/controls'
-import { ListSkeleton, ListActions, NoMatches } from '@/ui/ListParts'
+import { ListSkeleton, ListActions, NoMatches, ShownCount } from '@/ui/ListParts'
 import { Panel } from '@/ui/Panel'
 import { EmptyState } from '@/ui/states'
-import { CELL, HEAD, NotPermitted, SEARCH_SETTLE_MS } from './AdminParts'
+import { CELL, HEAD } from '@/ui/tableClasses'
+import { SEARCH_SETTLE_MS } from '@/lib/listQuery'
+import { listOutcome, listPanelProps } from '@/ui/panelProps'
+import { NotPermitted } from './AdminParts'
 import {
   auditRequest,
   changeLines,
@@ -88,18 +91,14 @@ export default function AuditLogPage() {
     ...(log?.targetTypes ??
       (query.targetType ? [{ value: query.targetType, label: query.targetType }] : [])),
   ]
-  const matching = log?.page.total ?? 0
-  const nothingThere = resource.status === 'success' && log !== undefined && log.scopeTotal === 0
-  const noMatch = log !== undefined && log.scopeTotal > 0 && matching === 0
+  const { nothingThere } = listOutcome(resource.status, log)
   const clear = () => update({ q: '', action: '', targetType: '' })
 
   return (
     <div className="flex min-h-full flex-col gap-3">
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="type-title">Audit log</h2>
-        <p className="type-data text-fg-muted" aria-live="polite">
-          {log ? `${formatInteger(matching)} of ${formatInteger(log.scopeTotal)} shown` : null}
-        </p>
+        <ShownCount list={log} />
       </header>
 
       <search aria-label="Filter the audit log" className="flex flex-wrap items-center gap-2">
@@ -128,13 +127,7 @@ export default function AuditLogPage() {
         title="Entries"
         features="settings"
         scope="NOW"
-        count={log ? matching : undefined}
-        status={resource.status}
-        refreshing={resource.isRefreshing && log !== undefined}
-        error={resource.error}
-        updatedAt={resource.updatedAt}
-        onRetry={resource.refetch}
-        isEmpty={nothingThere || noMatch}
+        {...listPanelProps(resource, log)}
         empty={
           nothingThere ? (
             <EmptyState

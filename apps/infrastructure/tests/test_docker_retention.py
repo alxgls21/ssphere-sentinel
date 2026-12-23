@@ -1,12 +1,12 @@
 from datetime import timedelta
-from io import StringIO
 
-from django.core.management import CommandError, call_command
+from django.core.management import CommandError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from apps.infrastructure.docker_reports import apply_docker_report
 from apps.infrastructure.models import DockerContainer, DockerHostState, Server
+from apps.infrastructure.tests.docker import purge_absent_containers
 from apps.infrastructure.tests.test_docker_sync import container, report
 
 
@@ -30,10 +30,7 @@ class AbsentContainerCleanupTests(TestCase):
             last_seen_at=seen, received_at=seen,
         )
 
-    def _purge(self, **options):
-        out = StringIO()
-        call_command("purge_absent_docker_containers", stdout=out, stderr=out, **options)
-        return out.getvalue()
+    _purge = staticmethod(purge_absent_containers)
 
     def test_deletes_only_long_absent_containers(self):
         old_absent = self._container(1, present=False, age_days=31)

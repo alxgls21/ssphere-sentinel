@@ -17,7 +17,7 @@ import type {
   RuleEffects,
   RuleScopeType,
 } from '../types'
-import { parsePage } from './lists'
+import { parsePage, detailReader, deleteWriter, createWriter } from './lists'
 import { array, flag, nullableText, oneOf, record, text, time, whole } from './parse'
 import { body as writeBody, parseDeleted } from './records'
 import type { Transport } from './transport'
@@ -209,22 +209,14 @@ export const listAlertRules =
       await transport.get('alert-rules/', { signal: options.signal, query: listQuery(options) }),
     )
 
-export const getAlertRule =
-  (transport: Transport): SentinelApi['getAlertRule'] =>
-  async (id, options) =>
-    parseAlertRuleDetail(await transport.get(rulePath(id), { signal: options?.signal }))
+export const getAlertRule = detailReader(rulePath, parseAlertRuleDetail)
 
 export const getAlertRuleOptions =
   (transport: Transport): SentinelApi['getAlertRuleOptions'] =>
   async (options) =>
     parseAlertRuleOptions(await transport.get('alert-rules/options/', { signal: options?.signal }))
 
-export const createAlertRule =
-  (transport: Transport): SentinelApi['createAlertRule'] =>
-  async (input, options) =>
-    parseAlertRuleDetail(
-      await transport.post('alert-rules/', body(input), { signal: options?.signal }),
-    )
+export const createAlertRule = createWriter('alert-rules/', body, parseAlertRuleDetail)
 
 /** A change carries the version that was read, and never a kind: a rule's kind does not change. */
 export const updateAlertRule =
@@ -240,7 +232,4 @@ export const updateAlertRule =
     )
   }
 
-export const deleteAlertRule =
-  (transport: Transport): SentinelApi['deleteAlertRule'] =>
-  async (id, options) =>
-    parseDeleted(await transport.delete(rulePath(id), { signal: options?.signal }))
+export const deleteAlertRule = deleteWriter(rulePath, parseDeleted)

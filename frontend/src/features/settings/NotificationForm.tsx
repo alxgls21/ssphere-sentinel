@@ -162,13 +162,7 @@ export function NotificationForm({ settings, onSaved, className }: NotificationF
           error={failure?.fields.sendRecovery}
         />
 
-        {lines.length > 0 ? (
-          <Notice status="critical" word="NOT SAVED" live="alert">
-            {lines.map((line) => (
-              <p key={line}>{line}</p>
-            ))}
-          </Notice>
-        ) : null}
+        <NotSaved lines={lines} />
         {saved ? (
           <Notice status="healthy" word="SAVED" live="status">
             Your preferences are saved.
@@ -185,6 +179,18 @@ export function NotificationForm({ settings, onSaved, className }: NotificationF
         />
       </form>
     </Panel>
+  )
+}
+
+/** What the server said of a save it refused, as a whole. */
+export function NotSaved({ lines }: { lines: readonly string[] }) {
+  if (lines.length === 0) return null
+  return (
+    <Notice status="critical" word="NOT SAVED" live="alert">
+      {lines.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+    </Notice>
   )
 }
 

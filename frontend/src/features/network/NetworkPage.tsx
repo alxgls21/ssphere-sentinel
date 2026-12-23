@@ -10,10 +10,12 @@ import { useListSeries } from '@/hooks/useListSeries'
 import { useLiveResource } from '@/hooks/useLiveResource'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { formatInteger } from '@/lib/format'
-import { SearchField, Select, type SelectOption } from '@/ui/controls'
-import { HealthFilters, ListSkeleton, ListActions, NoMatches } from '@/ui/ListParts'
+import { selectOptions } from '@/ui/controls'
+import { ListSkeleton, ListActions, NoMatches, ShownCount, HealthListFilters } from '@/ui/ListParts'
 import { Panel } from '@/ui/Panel'
 import { EmptyState } from '@/ui/states'
+import { SEARCH_SETTLE_MS } from '@/lib/listQuery'
+import { listOutcome, listPanelProps } from '@/ui/panelProps'
 import { NetworkCards } from './NetworkCards'
 import { NetworkTable } from './NetworkTable'
 import {
@@ -23,20 +25,13 @@ import {
   STATUS_FILTERS,
   isDefaultView,
   requestOf,
-  type SortKey,
   targetPath,
   parseQuery,
   writeQuery,
 } from './networkModel'
 import { useTargetLimits } from './useTargetLimits'
 
-const SORT_OPTIONS: readonly SelectOption<SortKey>[] = SORT_KEYS.map((key) => ({
-  value: key,
-  label: SORT_LABEL[key],
-}))
-
-/** How long the search must hold still before it is asked for: a request per keystroke is noise. */
-const SEARCH_SETTLE_MS = 250
+const SORT_OPTIONS = selectOptions(SORT_KEYS, SORT_LABEL)
 
 /**
  * Network: every probe target in scope, worst first, a page at a time. Search, status filter, sort
@@ -82,9 +77,7 @@ export default function NetworkPage() {
     return <Navigate replace to={viewTo(targetPath(focus))} />
   }
 
-  const matching = list?.page.total ?? 0
-  const nothingThere = resource.status === 'success' && list !== undefined && list.scopeTotal === 0
-  const noMatch = list !== undefined && list.scopeTotal > 0 && matching === 0
+  const { nothingThere } = listOutcome(resource.status, list)
   const clear = () => update({ q: '', status: 'all' })
   const unobserved = list?.counts.unknown ?? 0
 
@@ -92,36 +85,20 @@ export default function NetworkPage() {
     <div className="flex min-h-full flex-col gap-3">
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 className="type-title">Network</h1>
-        <p className="type-data text-fg-muted" aria-live="polite">
-          {list ? `${formatInteger(matching)} of ${formatInteger(list.scopeTotal)} shown` : null}
-        </p>
+        <ShownCount list={list} />
       </header>
 
-      <search aria-label="Filter targets" className="flex flex-wrap items-center gap-2">
-        <SearchField
-          label="Search targets"
-          placeholder="Search name, address, circuit, site"
-          value={query.q}
-          onChange={(q) => update({ q })}
-          className="w-full sm:w-80"
-        />
-        <HealthFilters
-          filters={STATUS_FILTERS}
-          status={query.status}
-          counts={list?.counts}
-          onChange={(status) => update({ status })}
-        />
-        {/* A table sorts from its headers; a card list has none, so it gets a menu. */}
-        {wide ? null : (
-          <Select
-            label="Sort by"
-            value={query.sort}
-            onChange={(sort) => update({ sort, dir: FIRST_DIR[sort] })}
-            options={SORT_OPTIONS}
-            className="ml-auto"
-          />
-        )}
-      </search>
+      <HealthListFilters
+        what="targets"
+        placeholder="Search name, address, circuit, site"
+        query={query}
+        filters={STATUS_FILTERS}
+        counts={list?.counts}
+        sortOptions={SORT_OPTIONS}
+        firstDir={FIRST_DIR}
+        wide={wide}
+        update={update}
+      />
 
       <Panel
         index={1}
@@ -129,13 +106,7 @@ export default function NetworkPage() {
         features="network"
         scope="NOW"
         refreshMs={pollMs}
-        count={list ? matching : undefined}
-        status={resource.status}
-        refreshing={resource.isRefreshing && list !== undefined}
-        error={resource.error}
-        updatedAt={resource.updatedAt}
-        onRetry={resource.refetch}
-        isEmpty={nothingThere || noMatch}
+        {...listPanelProps(resource, list)}
         empty={
           nothingThere ? (
             <EmptyState

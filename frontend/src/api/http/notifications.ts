@@ -84,9 +84,18 @@ const BLOCKS: readonly ReceivingBlock[] = [
   'no_console_access',
 ]
 
+/** The preferences, the account's address and what the server can deliver: in both answers. */
+function parseDelivery(row: Record<string, unknown>) {
+  const email = record(row.email)
+  return {
+    preferences: parsePreferences(row.preferences),
+    account: { email: nullableText(record(row.account).email) },
+    email: { available: flag(email.available), deliverable: flag(email.deliverable) },
+  }
+}
+
 function parseUserNotifications(raw: unknown): UserNotifications {
   const row = record(raw)
-  const email = record(row.email)
   const user = record(row.user)
   return {
     generatedAt: time(row.generatedAt),
@@ -96,9 +105,7 @@ function parseUserNotifications(raw: unknown): UserNotifications {
       displayName: text(user.displayName),
       active: flag(user.active),
     },
-    preferences: parsePreferences(row.preferences),
-    account: { email: nullableText(record(row.account).email) },
-    email: { available: flag(email.available), deliverable: flag(email.deliverable) },
+    ...parseDelivery(row),
     receiving: flag(row.receiving),
     receivingBlockedBy:
       row.receivingBlockedBy === null ? null : oneOf(BLOCKS, row.receivingBlockedBy),
@@ -107,13 +114,10 @@ function parseUserNotifications(raw: unknown): UserNotifications {
 
 export function parseNotificationSettings(raw: unknown): NotificationSettings {
   const row = record(raw)
-  const email = record(row.email)
   const test = record(row.testEmail)
   return {
     generatedAt: time(row.generatedAt),
-    preferences: parsePreferences(row.preferences),
-    account: { email: nullableText(record(row.account).email) },
-    email: { available: flag(email.available), deliverable: flag(email.deliverable) },
+    ...parseDelivery(row),
     testEmail: {
       allowed: flag(test.allowed),
       latest: test.latest === null ? null : parseTestEmail(test.latest),

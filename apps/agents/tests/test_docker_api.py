@@ -1,11 +1,10 @@
-import json
 from datetime import timedelta
 
 from django.test import Client, SimpleTestCase, TestCase
-from django.urls import reverse
 from django.utils import timezone
 
 from apps.agents.services import create_agent
+from apps.agents.tests.helpers import post_heartbeat
 from apps.agents.tests.test_telemetry_api import valid_telemetry
 from apps.infrastructure.docker_reports import MAX_CONTAINERS_PER_REPORT
 from apps.infrastructure.models import (
@@ -45,7 +44,6 @@ def valid_container(**overrides):
 class AgentDockerAPITests(TestCase):
     def setUp(self):
         self.client = Client()
-        self.url = reverse("agent-heartbeat")
         self.server = Server.objects.create(
             name="docker-host",
             hostname="docker.local",
@@ -56,15 +54,7 @@ class AgentDockerAPITests(TestCase):
         )
 
     def _post(self, body=None):
-        headers = {"HTTP_AUTHORIZATION": f"Bearer {self.raw_token}"}
-        if body is None:
-            return self.client.post(self.url, **headers)
-        return self.client.post(
-            self.url,
-            data=json.dumps(body),
-            content_type="application/json",
-            **headers,
-        )
+        return post_heartbeat(self.client, self.raw_token, body)
 
     def test_heartbeat_without_docker_payload_remains_compatible(self):
         response = self._post()

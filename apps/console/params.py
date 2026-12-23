@@ -30,6 +30,7 @@ MAX_PAGE = 10_000
 MAX_SEARCH_LENGTH = 200
 MAX_SEARCH_WORDS = 8
 MAX_UUID_LENGTH = 36
+DIRECTIONS = ("asc", "desc")
 
 
 def canonical_uuid(raw) -> UUID | None:
@@ -74,6 +75,11 @@ class QueryParams:
         if raw not in choices:
             raise invalid(name, f"expected one of {', '.join(sorted(choices))}")
         return raw
+
+    def sorting(self, keys: Collection[str], directions: dict[str, str], default: str) -> tuple[str, str]:
+        """``sort`` (one of ``keys``) and ``dir``, which starts at the direction of its column (``directions``)."""
+        sort = self.choice("sort", keys, default)
+        return sort, self.choice("dir", DIRECTIONS, directions[sort])
 
     def integer(self, name: str, *, minimum: int, maximum: int, default: int) -> int:
         raw = self._values.get(name)

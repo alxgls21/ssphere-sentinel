@@ -21,6 +21,7 @@ import { formatClock, type Timezone } from '@/lib/format'
 import { TablePlace } from '@/ui/PlaceName'
 import { Tooltip } from '@/ui/controls'
 import { STATUS_EDGE, StatusTag } from '@/ui/status'
+import { CELL, HEAD, ROW } from '@/ui/tableClasses'
 import {
   SORT_LABEL,
   devicePath,
@@ -29,10 +30,6 @@ import {
   type SnmpQuery,
   type SortKey,
 } from './snmpModel'
-
-const HEAD =
-  'type-label sticky top-0 z-10 h-6 border-b border-border bg-raised text-left whitespace-nowrap text-fg-faint'
-const CELL = 'border-b border-border whitespace-nowrap'
 
 const SortHead = createSortHead<SortKey, SnmpQuery>(SORT_LABEL, nextSort)
 
@@ -97,11 +94,7 @@ export function SnmpTable({ rows, query, onSort, nowMs, tz }: SnmpTableProps) {
             const to = viewTo(devicePath(device.id))
             const response = responseCell(item)
             return (
-              <tr
-                key={device.id}
-                className="relative h-(--row-h) cursor-pointer transition-colors duration-(--dur-fast) hover:bg-hover"
-                onClick={open(to)}
-              >
+              <tr key={device.id} className={ROW} onClick={open(to)}>
                 {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- the status word inside is the text */}
                 <td className={cn(CELL, 'relative pr-2 pl-4')}>
                   <span

@@ -1,6 +1,5 @@
-import { ArrowLeft } from 'lucide-react'
 import { useCallback } from 'react'
-import { Link, useLocation, useParams, useSearchParams } from 'react-router'
+import { useLocation, useParams, useSearchParams } from 'react-router'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
 import type { DeviceDetail, DeviceListItem } from '@/api/types'
@@ -15,43 +14,19 @@ import {
   isCurrentDevice,
   snmpText,
 } from '@/lib/devices'
-import { PlaceName } from '@/ui/PlaceName'
 import { PanelBoundary } from '@/ui/PanelBoundary'
-import { EmptyState, Skeleton } from '@/ui/states'
+import { EmptyState, StateLine } from '@/ui/states'
 import { StatusTag } from '@/ui/status'
+import { BackLink } from '@/ui/BackLink'
+import { useListBack } from '@/hooks/useListBack'
+import { NotMonitored } from '@/ui/NotMonitored'
+import { resourcePanelProps } from '@/ui/panelProps'
+import { DetailLine, DetailTitle } from '@/ui/DetailHeader'
 import { DeviceSummaryPanel, InterfacesPanel, PollsPanel } from './DevicePanels'
 import { DeviceHistoryPanel, InterfaceHistoryPanel } from './HistoryPanels'
 
 /** The interface shown in the history panel lives in the URL, so a reload and a shared link show it. */
 const INTERFACE_PARAM = 'interface'
-
-function useBackTo() {
-  const view = useViewSearch()
-  const location = useLocation()
-  // Back to the list as it was left (search, filter, sort), not as it would be by default.
-  const list = (location.state as { list?: string } | null)?.list
-  return { pathname: '/snmp', search: list ?? view }
-}
-
-function NotFound({ id }: { id: string }) {
-  const back = useBackTo()
-  return (
-    <div className="rounded-sm border border-border bg-panel">
-      <EmptyState
-        title="Device not found"
-        hint={
-          <>
-            Nothing is monitored under <code className="type-data text-fg">{id}</code>. It may have
-            been removed, or it is outside the current scope.{' '}
-            <Link to={back} className="text-primary underline underline-offset-2">
-              Back to SNMP
-            </Link>
-          </>
-        }
-      />
-    </div>
-  )
-}
 
 /**
  * The one thing to know before reading any figure, for a device with no current poll: switched
@@ -61,10 +36,9 @@ function NotFound({ id }: { id: string }) {
 function StateNotice({ item, nowMs }: { item: DeviceListItem; nowMs: number }) {
   if (isCurrentDevice(item)) return null
   return (
-    <output className="type-body flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm border border-border bg-raised px-3 py-2">
-      <StatusTag status={item.health} word={deviceReasonWord(item.reason)} />
-      <span>{deviceReasonSentence(item, nowMs)}</span>
-    </output>
+    <StateLine status={item.health} word={deviceReasonWord(item.reason)}>
+      {deviceReasonSentence(item, nowMs)}
+    </StateLine>
   )
 }
 
@@ -136,12 +110,7 @@ function DevicePanels({ id, resource }: { id: string; resource: Resource<DeviceD
       ),
     [setParams, location.state],
   )
-  const data = {
-    status: resource.status,
-    error: resource.error,
-    updatedAt: resource.updatedAt,
-    onRetry: resource.refetch,
-  }
+  const data = resourcePanelProps(resource)
 
   return (
     <>
@@ -182,7 +151,7 @@ function DevicePanels({ id, resource }: { id: string; resource: Resource<DeviceD
 export default function DeviceDetailPage() {
   const api = useApi()
   const { id = '' } = useParams()
-  const back = useBackTo()
+  const back = useListBack('/snmp', useViewSearch())
   const resource = useLiveResource(
     `device:${id}`,
     `device:${id}`,
@@ -194,42 +163,29 @@ export default function DeviceDetailPage() {
   const nowMs = detail ? Date.parse(detail.generatedAt) : 0
 
   if (resource.error instanceof ApiError && resource.error.status === 404 && !detail) {
-    return <NotFound id={id} />
+    return <NotMonitored what="Device" id={id} back={back} list="SNMP" />
   }
 
   return (
     <div className="flex min-h-full flex-col gap-3">
       <header className="flex flex-col gap-1">
-        <Link
-          to={back}
-          className="type-data inline-flex w-fit items-center gap-1 rounded-sm text-fg-muted hover:text-fg"
-        >
-          <ArrowLeft aria-hidden="true" className="size-3.5" strokeWidth={1.5} />
-          SNMP
-        </Link>
+        <BackLink to={back}>SNMP</BackLink>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="type-title">
-            {item ? (
-              item.device.name
-            ) : resource.error ? (
-              'Device'
-            ) : (
-              <Skeleton className="h-5 w-40" />
-            )}
-          </h1>
+          <DetailTitle
+            name={item?.device.name}
+            fallback="Device"
+            failed={resource.error !== null}
+          />
           {item ? (
             <StatusTag status={item.health} word={deviceReasonWord(item.reason)} variant="tag" />
           ) : null}
         </div>
         {item ? (
-          <p className="type-data flex flex-wrap items-center gap-x-3 gap-y-0.5 text-fg-muted">
+          <DetailLine place={item}>
             <span>{DEVICE_TYPE_LABEL[item.device.type]}</span>
             <span>{item.device.address}</span>
             <span>{snmpText(item)}</span>
-            {item.siteName && item.customerName ? (
-              <PlaceName customer={item.customerName} site={item.siteName} className="type-body" />
-            ) : null}
-          </p>
+          </DetailLine>
         ) : null}
       </header>
 

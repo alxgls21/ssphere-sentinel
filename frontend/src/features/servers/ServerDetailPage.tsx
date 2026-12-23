@@ -1,5 +1,4 @@
-import { ArrowLeft } from 'lucide-react'
-import { Link, useLocation, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
 import type { ServerDetail, ServerListItem } from '@/api/types'
@@ -12,10 +11,14 @@ import type { Resource } from '@/hooks/useResource'
 import { useStale } from '@/hooks/useStale'
 import { cn } from '@/lib/cn'
 import { formatAge, formatClock, withAgo } from '@/lib/format'
-import { PlaceName } from '@/ui/PlaceName'
 import { PanelBoundary } from '@/ui/PanelBoundary'
-import { EmptyState, Skeleton } from '@/ui/states'
+import { StateLine } from '@/ui/states'
 import { STATUS_FRAME, STATUS_TINT, StatusTag } from '@/ui/status'
+import { BackLink } from '@/ui/BackLink'
+import { useListBack } from '@/hooks/useListBack'
+import { NotMonitored } from '@/ui/NotMonitored'
+import { resourcePanelProps } from '@/ui/panelProps'
+import { DetailLine, DetailTitle } from '@/ui/DetailHeader'
 import { AgentPanel } from './AgentPanel'
 import { ContainersPanel } from './ContainersPanel'
 import { HistoryPanel } from './HistoryPanel'
@@ -24,34 +27,6 @@ import { readingOf } from '@/lib/serverList'
 import { useResourceLimits } from '@/ui/meters'
 import { stateWord, heartbeatText, serverDisplay } from './serversModel'
 import { SummaryPanel } from './SummaryPanel'
-
-function useBackTo() {
-  const view = useViewSearch()
-  const location = useLocation()
-  // Back to the list as it was left (search, filter, sort), not as it would be by default.
-  const list = (location.state as { list?: string } | null)?.list
-  return { pathname: '/servers', search: list ?? view }
-}
-
-function NotFound({ id }: { id: string }) {
-  const back = useBackTo()
-  return (
-    <div className="rounded-sm border border-border bg-panel">
-      <EmptyState
-        title="Server not found"
-        hint={
-          <>
-            Nothing is monitored under <code className="type-data text-fg">{id}</code>. It may have
-            been removed, or it is outside the current scope.{' '}
-            <Link to={back} className="text-primary underline underline-offset-2">
-              Back to Servers
-            </Link>
-          </>
-        }
-      />
-    </div>
-  )
-}
 
 /** The offline, stale, missing or never-reported notice: the one thing to know before reading any number below. */
 function ReportingNotice({ item, nowMs }: { item: ServerListItem; nowMs: number }) {
@@ -79,31 +54,26 @@ function ReportingNotice({ item, nowMs }: { item: ServerListItem; nowMs: number 
   if (reading === 'stale' && server.telemetry) {
     const received = server.telemetry.receivedAt ?? server.telemetry.collectedAt
     return (
-      <output className="type-body flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm border border-border bg-raised px-3 py-2">
-        <StatusTag status="unknown" word="STALE" />
-        <span>
-          The agent still sends heartbeats, but its newest resource reading arrived at{' '}
-          {formatClock(Date.parse(received), tz)} ({withAgo(formatAge(received, nowMs))}), older
-          than the offline window. Readings below are the last received, not the present values, and
-          they take no part in this server's health.
-        </span>
-      </output>
+      <StateLine status="unknown" word="STALE">
+        The agent still sends heartbeats, but its newest resource reading arrived at{' '}
+        {formatClock(Date.parse(received), tz)} ({withAgo(formatAge(received, nowMs))}), older than
+        the offline window. Readings below are the last received, not the present values, and they
+        take no part in this server's health.
+      </StateLine>
     )
   }
   if (reading === 'missing') {
     return (
-      <output className="type-body flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm border border-border bg-raised px-3 py-2">
-        <StatusTag status="unknown" word="NO READING" />
-        <span>The agent reports, but no resource reading has arrived yet.</span>
-      </output>
+      <StateLine status="unknown" word="NO READING">
+        The agent reports, but no resource reading has arrived yet.
+      </StateLine>
     )
   }
   if (server.status === 'unknown') {
     return (
-      <output className="type-body flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm border border-border bg-raised px-3 py-2">
-        <StatusTag status="unknown" word="UNKNOWN" />
-        <span>This server is enrolled but has never reported: there is nothing to show yet.</span>
-      </output>
+      <StateLine status="unknown" word="UNKNOWN">
+        This server is enrolled but has never reported: there is nothing to show yet.
+      </StateLine>
     )
   }
   return null
@@ -140,10 +110,7 @@ function ServerPanels({ id, resource }: { id: string; resource: Resource<ServerD
           series={history.data}
           seriesStale={historyStale}
           className="lg:col-span-12"
-          status={resource.status}
-          error={resource.error}
-          updatedAt={resource.updatedAt}
-          onRetry={resource.refetch}
+          {...resourcePanelProps(resource)}
         />
       </PanelBoundary>
       <PanelBoundary title="Agent" index={2} features="servers" className="lg:col-span-12">
@@ -194,7 +161,7 @@ function ServerPanels({ id, resource }: { id: string; resource: Resource<ServerD
 export default function ServerDetailPage() {
   const api = useApi()
   const { id = '' } = useParams()
-  const back = useBackTo()
+  const back = useListBack('/servers', useViewSearch())
   const limits = useResourceLimits()
   const resource = useLiveResource(
     `server:${id}`,
@@ -207,42 +174,29 @@ export default function ServerDetailPage() {
   const nowMs = detail ? Date.parse(detail.generatedAt) : 0
 
   if (resource.error instanceof ApiError && resource.error.status === 404 && !detail) {
-    return <NotFound id={id} />
+    return <NotMonitored what="Server" id={id} back={back} list="Servers" />
   }
 
   return (
     <div className="flex min-h-full flex-col gap-3 lg:h-full lg:min-h-[34rem]">
       <header className="flex flex-col gap-1">
-        <Link
-          to={back}
-          className="type-data inline-flex w-fit items-center gap-1 rounded-sm text-fg-muted hover:text-fg"
-        >
-          <ArrowLeft aria-hidden="true" className="size-3.5" strokeWidth={1.5} />
-          Servers
-        </Link>
+        <BackLink to={back}>Servers</BackLink>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="type-title">
-            {item ? (
-              item.server.name
-            ) : resource.error ? (
-              'Server'
-            ) : (
-              <Skeleton className="h-5 w-40" />
-            )}
-          </h1>
+          <DetailTitle
+            name={item?.server.name}
+            fallback="Server"
+            failed={resource.error !== null}
+          />
           {item ? (
             <StatusTag status={serverDisplay(item)} word={stateWord(item, limits)} variant="tag" />
           ) : null}
         </div>
         {item ? (
-          <p className="type-data flex flex-wrap items-center gap-x-3 gap-y-0.5 text-fg-muted">
+          <DetailLine place={item}>
             <span>{item.server.hostname}</span>
             {item.server.ipAddress ? <span>{item.server.ipAddress}</span> : null}
             <span>{item.server.operatingSystem}</span>
-            {item.siteName && item.customerName ? (
-              <PlaceName customer={item.customerName} site={item.siteName} className="type-body" />
-            ) : null}
-          </p>
+          </DetailLine>
         ) : null}
       </header>
 

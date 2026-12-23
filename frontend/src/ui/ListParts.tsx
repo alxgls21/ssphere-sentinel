@@ -1,8 +1,9 @@
 import { sumCounts } from '@/lib/status'
 import { StatusGlyph } from '@/ui/status'
-import type { PageInfo, HealthStatus, StatusCounts } from '@/api/types'
+import type { ReactNode } from 'react'
+import type { PageInfo, HealthStatus, SortDirection, StatusCounts } from '@/api/types'
 import { formatInteger } from '@/lib/format'
-import { Button, Chip } from '@/ui/controls'
+import { Button, Chip, SearchField, Select, type SelectOption } from '@/ui/controls'
 import { EmptyState, Skeleton } from '@/ui/states'
 
 const SKELETON_ROWS = 8
@@ -83,6 +84,15 @@ export function ListActions({
   )
 }
 
+/** "12 of 40 shown", once the list has answered: the matches, out of everything in scope. */
+export function ShownCount({ list }: { list: { page: PageInfo; scopeTotal: number } | undefined }) {
+  return (
+    <p className="type-data text-fg-muted" aria-live="polite">
+      {list ? `${formatInteger(list.page.total)} of ${formatInteger(list.scopeTotal)} shown` : null}
+    </p>
+  )
+}
+
 const FILTER_LABEL = {
   all: 'ALL',
   critical: 'CRIT',
@@ -118,6 +128,81 @@ export function HealthFilters<T extends HealthStatus>({
         </Chip>
       ))}
     </fieldset>
+  )
+}
+
+/** A table sorts from its headers; a card list has none, so it gets this menu. */
+export function SortMenu<Key extends string>({
+  sort,
+  options,
+  firstDir,
+  update,
+}: {
+  sort: Key
+  options: readonly SelectOption<Key>[]
+  firstDir: Record<Key, SortDirection>
+  update: (patch: { sort: Key; dir: SortDirection }) => void
+}) {
+  return (
+    <Select
+      label="Sort by"
+      value={sort}
+      onChange={(next) => update({ sort: next, dir: firstDir[next] })}
+      options={options}
+      className="ml-auto"
+    />
+  )
+}
+
+/**
+ * The row above a list of monitored things: its search, the status filters with their counts and,
+ * where the list is drawn as cards, a sort menu. `children` come after the filters.
+ */
+export function HealthListFilters<T extends HealthStatus, Key extends string>({
+  what,
+  placeholder,
+  query,
+  filters,
+  counts,
+  sortOptions,
+  firstDir,
+  wide,
+  update,
+  children,
+}: {
+  /** What the list holds, in the plural: "servers". */
+  what: string
+  placeholder: string
+  query: { q: string; status: T | 'all'; sort: Key }
+  filters: readonly (T | 'all')[]
+  counts: StatusCounts | undefined
+  sortOptions: readonly SelectOption<Key>[]
+  firstDir: Record<Key, SortDirection>
+  /** The list is drawn as a table, which sorts from its headers. */
+  wide: boolean
+  update: (patch: { q?: string; status?: T | 'all'; sort?: Key; dir?: SortDirection }) => void
+  children?: ReactNode
+}) {
+  return (
+    <search aria-label={`Filter ${what}`} className="flex flex-wrap items-center gap-2">
+      <SearchField
+        label={`Search ${what}`}
+        placeholder={placeholder}
+        value={query.q}
+        onChange={(q) => update({ q })}
+        className="w-full sm:w-80"
+      />
+      <HealthFilters
+        filters={filters}
+        status={query.status}
+        counts={counts}
+        onChange={(status) => update({ status })}
+      />
+      {children}
+      {wide ? null : (
+        <SortMenu sort={query.sort} options={sortOptions} firstDir={firstDir} update={update} />
+      )}
+    </search>
   )
 }
 

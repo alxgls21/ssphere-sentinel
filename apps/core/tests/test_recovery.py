@@ -15,7 +15,7 @@ from unittest import mock
 
 from django.test import SimpleTestCase
 
-from sentinel import db_roles, recovery
+from sentinel import database, db_roles, recovery
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -62,7 +62,7 @@ class EndpointTests(SimpleTestCase):
                              "-c statement_timeout=5s -c default_transaction_read_only=on -c role=sentinel_owner")
             self.assertIsNone(options())
         with mock.patch.dict("os.environ", {}, clear=True):
-            self.assertEqual(recovery.Endpoint(read_only=True).settings(), {"PGOPTIONS": recovery.READ_ONLY})
+            self.assertEqual(recovery.Endpoint(read_only=True).settings(), {"PGOPTIONS": database.READ_ONLY})
 
     def test_in_a_compose_project_the_programs_run_in_the_db_container_over_its_socket(self):
         endpoint = recovery.Endpoint(compose_dir="/srv/old", user="sentinel_migrate", role="sentinel_owner", read_only=True)

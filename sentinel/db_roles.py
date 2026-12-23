@@ -191,18 +191,18 @@ from dataclasses import dataclass
 from sentinel.database import (
     BOOTSTRAP_PASSWORD,
     MAX_SERVER_VERSION,
+    MIGRATION_PASSWORD,
     MIGRATION_ROLE,
     MIGRATIONS_TABLE,
     MIN_SERVER_VERSION,
     OWNER_ROLE,
     PROVISIONING_LOCK,
     RESTRICTED_SCHEMA,
+    RUNTIME_PASSWORD,
     RUNTIME_ROLE,
 )
 
 DATABASE_SETTING = "POSTGRES_DB"
-RUNTIME_PASSWORD_SETTING = "SENTINEL_DB_PASSWORD"
-MIGRATION_PASSWORD_SETTING = "SENTINEL_DB_MIGRATE_PASSWORD"
 
 SCHEMA = "public"
 SEARCH_PATH = "public, pg_temp"
@@ -1464,10 +1464,10 @@ def apply_program(
     (random by default); ``salts`` (runtime, migration) are for tests.
     """
     database = validate_database(database)
-    validate_password(RUNTIME_PASSWORD_SETTING, runtime_password)
-    validate_password(MIGRATION_PASSWORD_SETTING, migration_password)
+    validate_password(RUNTIME_PASSWORD, runtime_password)
+    validate_password(MIGRATION_PASSWORD, migration_password)
     if runtime_password == migration_password:
-        raise InputError(f"{RUNTIME_PASSWORD_SETTING} and {MIGRATION_PASSWORD_SETTING} must differ")
+        raise InputError(f"{RUNTIME_PASSWORD} and {MIGRATION_PASSWORD} must differ")
     tables = validate_tables(adopt_tables)
     runtime_salt, migration_salt = salts or (None, None)
     runtime_verifier = scram_verifier(runtime_password, salt=runtime_salt)
@@ -1542,23 +1542,23 @@ def compose_settings(config: Mapping) -> dict[str, str | None]:
         found = environment(service).get(name)
         return found if isinstance(found, str) else ""
 
-    owned = {"web": RUNTIME_PASSWORD_SETTING, "migrate": MIGRATION_PASSWORD_SETTING}
-    owned |= {service: RUNTIME_PASSWORD_SETTING for service in COMPOSE_WORKERS if service in services}
+    owned = {"web": RUNTIME_PASSWORD, "migrate": MIGRATION_PASSWORD}
+    owned |= {service: RUNTIME_PASSWORD for service in COMPOSE_WORKERS if service in services}
     for service, own in owned.items():
-        for name in (BOOTSTRAP_PASSWORD, RUNTIME_PASSWORD_SETTING, MIGRATION_PASSWORD_SETTING):
+        for name in (BOOTSTRAP_PASSWORD, RUNTIME_PASSWORD, MIGRATION_PASSWORD):
             if name != own and value(service, name).strip():
                 raise InputError(f"the {service} service would get {name}, which belongs elsewhere (docs/server-deployment.md)")
     for service in owned.keys() - {"web", "migrate"}:
-        if value(service, RUNTIME_PASSWORD_SETTING) != value("web", RUNTIME_PASSWORD_SETTING):
-            raise InputError(f"the {service} service would log in with another {RUNTIME_PASSWORD_SETTING} than web")
+        if value(service, RUNTIME_PASSWORD) != value("web", RUNTIME_PASSWORD):
+            raise InputError(f"the {service} service would log in with another {RUNTIME_PASSWORD} than web")
     database = value("db", DATABASE_SETTING)
     for service in owned:
         if value(service, DATABASE_SETTING) != database:
             raise InputError(f"{DATABASE_SETTING} of the {service} service differs from the db service's")
     return {
         DATABASE_SETTING: database or None,
-        RUNTIME_PASSWORD_SETTING: value("web", RUNTIME_PASSWORD_SETTING) or None,
-        MIGRATION_PASSWORD_SETTING: value("migrate", MIGRATION_PASSWORD_SETTING) or None,
+        RUNTIME_PASSWORD: value("web", RUNTIME_PASSWORD) or None,
+        MIGRATION_PASSWORD: value("migrate", MIGRATION_PASSWORD) or None,
     }
 
 
@@ -1611,8 +1611,8 @@ def main(argv: Sequence[str], environ: Mapping[str, str], stdout=None, stderr=No
         if arguments.command == "apply":
             program = apply_program(
                 environ.get(DATABASE_SETTING),
-                environ.get(RUNTIME_PASSWORD_SETTING),
-                environ.get(MIGRATION_PASSWORD_SETTING),
+                environ.get(RUNTIME_PASSWORD),
+                environ.get(MIGRATION_PASSWORD),
                 arguments.adopt_table,
                 nonce=arguments.nonce,
             )

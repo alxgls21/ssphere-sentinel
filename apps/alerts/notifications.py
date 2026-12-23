@@ -80,6 +80,7 @@ from apps.alerts.models import (
 )
 from apps.alerts.runtime import failure_fields
 from apps.console.access import USE_CONSOLE, Visibility
+from apps.console.permissions import SEND_TEST_EMAIL
 
 logger = logging.getLogger("apps.alerts.notifier")
 
@@ -109,7 +110,6 @@ TEMPORARY = {
 AUTHENTICATION_REQUIRED = 530
 # Failures of the connection, not of one email: the rest of the run is put off too.
 CONNECTION_LEVEL = {DeliveryFailure.CONNECTION, DeliveryFailure.TIMEOUT, DeliveryFailure.TLS, DeliveryFailure.AUTHENTICATION}
-
 
 
 # Control characters, lone surrogates, and line and paragraph separators.
@@ -537,7 +537,6 @@ def deliver(now: datetime, *, limit: int = BATCH, should_stop: Callable[[], bool
 
 # -- test emails (asked for in the console, sent here) ----------------------------------
 
-SEND_TEST_EMAIL = "alerts.send_test_email"
 # At most one a minute per user, one open at a time, and given up after ten minutes.
 TEST_EMAIL_EVERY = timedelta(minutes=1)
 TEST_EMAIL_EXPIRY = timedelta(minutes=10)

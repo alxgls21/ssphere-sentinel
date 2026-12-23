@@ -24,6 +24,29 @@ interface FieldProps {
 const asList = (error: FieldProps['error']): readonly string[] =>
   error === null || error === undefined ? [] : typeof error === 'string' ? [error] : error
 
+/** The errors under a checkbox or a set of choices, in words. */
+function PlainErrors({
+  id,
+  errors,
+  className,
+}: {
+  id: string
+  errors: readonly string[]
+  className?: string
+}) {
+  if (errors.length === 0) return null
+  return (
+    <ul id={id} className={cn('type-body flex flex-col gap-0.5', className, STATUS_TEXT.critical)}>
+      {errors.map((message) => (
+        <li key={message}>
+          <span className="sr-only">Error: </span>
+          {message}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /**
  * A labelled control with its hint and its errors: the label is a real <label>, the hint and the
  * errors are named by aria-describedby, and an error is a mark and words, never color alone.
@@ -220,19 +243,7 @@ export function Checkbox({
           {description}
         </p>
       ) : null}
-      {errors.length > 0 ? (
-        <ul
-          id={`${id}-error`}
-          className={cn('type-body flex flex-col gap-0.5 pl-6', STATUS_TEXT.critical)}
-        >
-          {errors.map((message) => (
-            <li key={message}>
-              <span className="sr-only">Error: </span>
-              {message}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <PlainErrors id={`${id}-error`} errors={errors} className="pl-6" />
     </div>
   )
 }
@@ -309,16 +320,7 @@ export function RadioGroup<T extends string>({
           </div>
         )
       })}
-      {errors.length > 0 ? (
-        <ul id={errorId} className={cn('type-body flex flex-col gap-0.5', STATUS_TEXT.critical)}>
-          {errors.map((message) => (
-            <li key={message}>
-              <span className="sr-only">Error: </span>
-              {message}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <PlainErrors id={errorId} errors={errors} />
     </fieldset>
   )
 }

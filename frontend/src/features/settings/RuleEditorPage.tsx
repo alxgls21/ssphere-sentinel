@@ -1,6 +1,5 @@
-import { ArrowLeft } from 'lucide-react'
 import { useContext, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
 import type {
@@ -21,6 +20,8 @@ import { Panel } from '@/ui/Panel'
 import { Button } from '@/ui/controls'
 import { EmptyState, Notice, Skeleton } from '@/ui/states'
 import { StatusTag } from '@/ui/status'
+import { BackLink } from '@/ui/BackLink'
+import { pendingPanelProps } from '@/ui/panelProps'
 import { ChangeConfirm } from './ChangeConfirm'
 import { RuleForm } from './RuleForm'
 import {
@@ -346,13 +347,7 @@ export default function RuleEditorPage() {
   return (
     <div className="flex flex-col gap-3">
       <header className="flex flex-col gap-1">
-        <Link
-          to={backLink}
-          className="type-data inline-flex w-fit items-center gap-1 rounded-sm text-fg-muted hover:text-fg"
-        >
-          <ArrowLeft aria-hidden="true" className="size-3.5" strokeWidth={1.5} />
-          Alert rules
-        </Link>
+        <BackLink to={backLink}>Alert rules</BackLink>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="type-title">
             {creating ? (
@@ -407,8 +402,7 @@ export default function RuleEditorPage() {
           title="Rule"
           features="settings"
           scope="NOW"
-          status={loading ? (failed ? 'error' : 'loading') : 'success'}
-          error={loading ? failed : null}
+          {...pendingPanelProps(loading, failed)}
           onRetry={reload}
           skeleton={<div className="h-64" />}
           className="max-w-4xl"

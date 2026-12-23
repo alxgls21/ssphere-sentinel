@@ -117,6 +117,7 @@ from apps.console.access import Scope, Visibility
 from apps.console.http import ApiError, console_api
 from apps.console.listing import apply_search, name_order, page_envelope
 from apps.console.params import PAGE_PARAMS, SCOPE_PARAMS, PageRequest, QueryParams
+from apps.console.permissions import ACKNOWLEDGE_INCIDENTS
 from apps.console.serializers import iso, iso_or_none, latest
 from apps.infrastructure.liveness import offline_threshold_seconds
 from apps.infrastructure.models import DockerContainer, Server
@@ -126,7 +127,6 @@ from apps.snmp.models import Interface
 
 logger = logging.getLogger("apps.console")
 
-ACKNOWLEDGE = "alerts.acknowledge_incident"
 Status = Incident.Status
 STATUSES = (Status.ACTIVE, Status.ACKNOWLEDGED, Status.RECOVERED, Status.CLOSED)
 STATUS_FILTERS = {
@@ -141,7 +141,6 @@ STATUS_FILTERS = {
 SEVERITY_FILTERS = ("all", *Severity.values)
 KIND_FILTERS = ("all", *EntityKind.values)
 SORT_KEYS = ("opened", "started", "severity", "status", "name")
-DIRECTIONS = ("asc", "desc")
 DEFAULT_DIRECTION = {"opened": "desc", "started": "desc", "severity": "desc", "status": "desc", "name": "asc"}
 LIST_PARAMS = ("q", "status", "severity", "kind", "sort", "dir", *SCOPE_PARAMS, *PAGE_PARAMS)
 SEARCH_FIELDS = ("entity_label", "entity_ref", "rule__name", "site__name", "site__customer__name")
@@ -247,8 +246,7 @@ def incident_list(request):
     status = params.choice("status", tuple(STATUS_FILTERS), "all")
     severity = params.choice("severity", SEVERITY_FILTERS, "all")
     kind = params.choice("kind", KIND_FILTERS, "all")
-    sort = params.choice("sort", SORT_KEYS, "opened")
-    direction = params.choice("dir", DIRECTIONS, DEFAULT_DIRECTION[sort])
+    sort, direction = params.sorting(SORT_KEYS, DEFAULT_DIRECTION, "opened")
     page = PageRequest.from_params(params)
 
     in_scope = visible_incidents(request.visibility, scope)
@@ -272,7 +270,7 @@ def incident_list(request):
             .order_by(*order)
             .values(*FIELDS)[page.offset : page.offset + page.size]
         )
-        may_acknowledge = request.user.has_perm(ACKNOWLEDGE)
+        may_acknowledge = request.user.has_perm(ACKNOWLEDGE_INCIDENTS)
         items = [serialize(row, may_acknowledge=may_acknowledge) for row in rows]
     return JsonResponse(page_envelope(now, items, page, total=total, counts=counts, scope_total=scope_total))
 
@@ -307,7 +305,7 @@ def detail_payload(request, incident_id: UUID, now: datetime) -> dict:
     )
     return {
         "generatedAt": iso(now),
-        "item": serialize(row, may_acknowledge=request.user.has_perm(ACKNOWLEDGE)),
+        "item": serialize(row, may_acknowledge=request.user.has_perm(ACKNOWLEDGE_INCIDENTS)),
         "rule": {
             "id": str(row["rule_id"]),
             "name": row["rule__name"],
@@ -341,7 +339,7 @@ def incident_acknowledge(request, incident_id: UUID):
     QueryParams(request, ())
     # Visibility first: a hidden incident is a 404 whatever the user's permissions.
     incident = request.visibility.get(Incident.objects.all(), incident_id)
-    if not request.user.has_perm(ACKNOWLEDGE):
+    if not request.user.has_perm(ACKNOWLEDGE_INCIDENTS):
         raise ApiError(403, "forbidden", "This account may not acknowledge incidents.")
     # One conditional update, its event and its audit entry, together: the first acknowledgement is the only one.
     with transaction.atomic():

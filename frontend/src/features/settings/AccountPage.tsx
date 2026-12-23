@@ -8,6 +8,7 @@ import { FormNotice } from '@/ui/FormNotice'
 import { Panel } from '@/ui/Panel'
 import { Button, FieldInput } from '@/ui/controls'
 import { Notice } from '@/ui/states'
+import { SaveFormFrame } from '@/ui/SaveFormFrame'
 import { NotPermitted } from './AdminParts'
 import { MIN_PASSWORD_LENGTH, validatePassword } from './usersModel'
 
@@ -84,15 +85,7 @@ export default function AccountPage() {
         {user ? <p className="type-data text-fg-muted">{user.username}</p> : null}
       </header>
       <Panel title="Password" features="settings" scope="NOW" className="max-w-4xl">
-        <form
-          className="flex flex-col gap-4"
-          noValidate
-          aria-busy={form.saving}
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (!form.saving) void submit()
-          }}
-        >
+        <SaveFormFrame busy={form.saving} onSubmit={submit}>
           <FormNotice
             ref={summary}
             invalid={form.invalid}
@@ -155,7 +148,7 @@ export default function AccountPage() {
               Ends your other sessions; this one goes on.
             </span>
           </div>
-        </form>
+        </SaveFormFrame>
       </Panel>
     </div>
   )

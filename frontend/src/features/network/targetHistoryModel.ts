@@ -12,6 +12,7 @@ import {
 } from '@/lib/format'
 import { RANGE_WORDS } from '@/lib/range'
 import { LOSS_LABEL } from '@/lib/targets'
+import { historyTableOf } from '@/charts/historyTable'
 
 /**
  * Everything the target history chart says in words and numbers, from one place: tooltip, spoken
@@ -143,22 +144,14 @@ export function historyTable(
   tz: Timezone,
 ): ChartTableModel {
   const specs = historySpecs(protocol)
-  return {
-    caption: `History of ${name}, ${RANGE_WORDS[range]}, newest first`,
-    columns: [
-      { label: `Time (${timezoneLabel(tz)})` },
-      ...specs.map(({ label }) => ({ label, numeric: true })),
-      { label: 'Measurements', numeric: true },
+  return historyTableOf(
+    `History of ${name}, ${RANGE_WORDS[range]}, newest first`,
+    tz,
+    series.t,
+    [...specs.map(({ label }) => label), 'Measurements'],
+    (index) => [
+      ...specs.map(({ id }) => valueText(series, id, index)),
+      String(series.measurements[index] ?? 0),
     ],
-    rows: series.t
-      .map((time, index) => ({
-        key: String(time),
-        header: formatHistoryTime(time, tz),
-        cells: [
-          ...specs.map(({ id }) => valueText(series, id, index)),
-          String(series.measurements[index] ?? 0),
-        ],
-      }))
-      .reverse(),
-  }
+  )
 }

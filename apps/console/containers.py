@@ -43,7 +43,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from django.db.models import Count, F
+from django.db.models import Count
 from django.http import JsonResponse
 from django.utils import timezone
 
@@ -54,14 +54,13 @@ from apps.console.health import (
     empty_counts,
 )
 from apps.console.http import console_api
-from apps.console.listing import filter_list, name_order, page_envelope
+from apps.console.listing import filter_list, name_order, nulls_last, page_envelope, severity_order
 from apps.console.params import PAGE_PARAMS, SCOPE_PARAMS, PageRequest, QueryParams
 from apps.console.serializers import iso, iso_or_none
 from apps.infrastructure.models import DockerContainer
 
 STATUS_FILTERS = ("all", "critical", "warning", "unknown", "idle", "healthy")
 SORT_KEYS = ("status", "name", "server", "started")
-DIRECTIONS = ("asc", "desc")
 DEFAULT_DIRECTION = {"status": "desc", "name": "asc", "server": "asc", "started": "desc"}
 LIST_PARAMS = ("q", "status", "sort", "dir", "server", *SCOPE_PARAMS, *PAGE_PARAMS)
 SEARCH_FIELDS = (
@@ -167,10 +166,8 @@ def ordering(sort: str, direction: str):
     if sort == "server":
         return [name_order("server__name", descending=not ascending), by_name, *last]
     if sort == "started":
-        column = F("started_at")
-        return [column.asc(nulls_last=True) if ascending else column.desc(nulls_last=True), by_name, by_server, *last]
-    # status: rank 0 is the worst, so worst first ("desc") is ascending by rank.
-    return [F("severity").desc() if ascending else F("severity").asc(), by_name, by_server, *last]
+        return [nulls_last("started_at", direction), by_name, by_server, *last]
+    return [severity_order(direction), by_name, by_server, *last]
 
 
 @console_api()
@@ -181,8 +178,7 @@ def container_list(request):
     server_id = params.uuid("server")
     words = params.search()
     status = params.choice("status", STATUS_FILTERS, "all")
-    sort = params.choice("sort", SORT_KEYS, "status")
-    direction = params.choice("dir", DIRECTIONS, DEFAULT_DIRECTION[sort])
+    sort, direction = params.sorting(SORT_KEYS, DEFAULT_DIRECTION, "status")
     page = PageRequest.from_params(params)
 
     in_scope = visible_containers(request.visibility, now, scope)

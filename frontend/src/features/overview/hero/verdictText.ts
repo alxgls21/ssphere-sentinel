@@ -1,6 +1,6 @@
 import type { StatusCounts } from '@/api/types'
 import type { Freshness } from '@/app/live'
-import type { FeatureId } from '@/config/features'
+import { PROVENANCE_SPOKEN, type FeatureId, type Provenance } from '@/config/features'
 import { describeCounts, nonZeroCounts, spokenStatus } from '@/lib/blocks'
 import { EMPTY, formatInteger } from '@/lib/format'
 import { healthOf, needsAttention } from '@/lib/status'
@@ -51,6 +51,10 @@ interface VerdictContext {
   hasData: boolean
   freshness: Freshness
 }
+
+/** The verdict as a screen reader hears its button, with where the numbers come from when that matters. */
+export const verdictName = (summary: string, provenance: Provenance): string =>
+  `Fleet status: ${summary}${PROVENANCE_SPOKEN[provenance] ? `, ${PROVENANCE_SPOKEN[provenance]}` : ''}`
 
 export function describeVerdict(
   verdict: Verdict,

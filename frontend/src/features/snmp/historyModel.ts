@@ -12,6 +12,7 @@ import {
   type Timezone,
 } from '@/lib/format'
 import { RANGE_WORDS } from '@/lib/range'
+import { historyTableOf } from '@/charts/historyTable'
 
 /**
  * Everything the SNMP history charts say in words and numbers, from one place: tooltip, spoken
@@ -124,20 +125,13 @@ export function deviceTable(
   range: RangeKey,
   tz: Timezone,
 ): ChartTableModel {
-  return {
-    caption: `Poll history of ${name}, ${RANGE_WORDS[range]}, newest first`,
-    columns: [
-      { label: `Time (${timezoneLabel(tz)})` },
-      ...DEVICE_SPECS.map(({ label }) => ({ label, numeric: true })),
-    ],
-    rows: series.t
-      .map((time, index) => ({
-        key: String(time),
-        header: formatHistoryTime(time, tz),
-        cells: DEVICE_SPECS.map(({ id }) => deviceText(series, id, index)),
-      }))
-      .reverse(),
-  }
+  return historyTableOf(
+    `Poll history of ${name}, ${RANGE_WORDS[range]}, newest first`,
+    tz,
+    series.t,
+    DEVICE_SPECS.map(({ label }) => label),
+    (index) => DEVICE_SPECS.map(({ id }) => deviceText(series, id, index)),
+  )
 }
 
 /* -------------------------------------------------------------- interface */
@@ -251,24 +245,15 @@ export function interfaceTable(
   range: RangeKey,
   tz: Timezone,
 ): ChartTableModel {
-  return {
-    caption: `Traffic history of ${name}, ${RANGE_WORDS[range]}, newest first`,
-    columns: [
-      { label: `Time (${timezoneLabel(tz)})` },
-      ...INTERFACE_SPECS.map(({ label }) => ({ label, numeric: true })),
-      { label: 'Usable samples', numeric: true },
-      { label: 'Samples without a rate', numeric: true },
+  return historyTableOf(
+    `Traffic history of ${name}, ${RANGE_WORDS[range]}, newest first`,
+    tz,
+    series.t,
+    [...INTERFACE_SPECS.map(({ label }) => label), 'Usable samples', 'Samples without a rate'],
+    (index) => [
+      ...INTERFACE_SPECS.map(({ id }) => interfaceText(series, id, index)),
+      String(series.validSamples[index] ?? 0),
+      String(series.invalidSamples[index] ?? 0),
     ],
-    rows: series.t
-      .map((time, index) => ({
-        key: String(time),
-        header: formatHistoryTime(time, tz),
-        cells: [
-          ...INTERFACE_SPECS.map(({ id }) => interfaceText(series, id, index)),
-          String(series.validSamples[index] ?? 0),
-          String(series.invalidSamples[index] ?? 0),
-        ],
-      }))
-      .reverse(),
-  }
+  )
 }

@@ -15,7 +15,7 @@ import {
 import { PlaceName } from '@/ui/PlaceName'
 import { Sparkline } from '@/ui/meters'
 import { STATUS_EDGE, StatusTag } from '@/ui/status'
-import { agentText, latencyCell, lossCell, targetPath } from './networkModel'
+import { agentText, latencyCell, lossCell, targetPath, latencyTrend } from './networkModel'
 
 /**
  * The same list for a phone: one card per target, still a list of links. Name and status lead,
@@ -44,8 +44,7 @@ export function NetworkCards({
         const { target } = item
         const latency = latencyCell(item, nowMs, limits)
         const loss = lossCell(item, nowMs, limits)
-        const trend = trends?.items.find((entry) => entry.targetId === target.id)
-        const peak = Math.max(1, ...(trend?.latencyMs ?? []).map((value) => value ?? 0))
+        const { trend, peak } = latencyTrend(trends, target.id)
         return (
           <li key={target.id} className="relative border-b border-border last:border-b-0">
             <span

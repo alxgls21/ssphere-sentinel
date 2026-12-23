@@ -8,18 +8,15 @@ sections own has to stay exactly as the first request left it; the one thing
 this request refreshes is the liveness that every heartbeat records.
 """
 
-import json
 import uuid
 from datetime import timedelta
-from io import StringIO
 
-from django.core.management import call_command
 from django.test import Client, TestCase, override_settings
-from django.urls import reverse
 from django.utils import timezone
 
 from apps.agents.models import Agent
 from apps.agents.services import create_agent
+from apps.agents.tests.helpers import accepted_heartbeat
 from apps.agents.tests.test_docker_api import valid_container, valid_docker
 from apps.agents.tests.test_telemetry_api import valid_telemetry
 from apps.infrastructure.models import (
@@ -29,6 +26,7 @@ from apps.infrastructure.models import (
     ServerTelemetry,
     ServerTelemetrySample,
 )
+from apps.infrastructure.tests.docker import purge_absent_containers
 from apps.network.models import NetworkMeasurement, NetworkTarget
 from apps.network.tests.test_api import valid_measurement
 from apps.snmp.models import DevicePoll
@@ -41,7 +39,6 @@ LIVENESS = {"last_seen_at", "status", "updated_at"}
 class SnmpOnlyHeartbeatTests(TestCase):
     def setUp(self):
         self.client = Client()
-        self.url = reverse("agent-heartbeat")
         self.server = Server.objects.create(name="edge-1", hostname="edge-1.local")
         self.agent, self.token = create_agent(server=self.server, name="edge-agent")
         self.device = make_device(self.agent)
@@ -51,11 +48,7 @@ class SnmpOnlyHeartbeatTests(TestCase):
         self.now = timezone.now()
 
     def post(self, body):
-        response = self.client.post(
-            self.url, data=json.dumps(body), content_type="application/json", HTTP_AUTHORIZATION=f"Bearer {self.token}"
-        )
-        self.assertEqual(response.status_code, 200, response.content)
-        return response.json()
+        return accepted_heartbeat(self, self.token, body)
 
     def ago(self, **delta):
         return (self.now - timedelta(**delta)).isoformat()
@@ -168,9 +161,7 @@ class SnmpOnlyHeartbeatTests(TestCase):
             set(DockerContainer.objects.filter(present=False, last_seen_at__lt=long_ago + timedelta(days=1)).values_list("pk", flat=True)),
             eligible,
         )
-        out = StringIO()
-        call_command("purge_absent_docker_containers", stdout=out, stderr=out)
-        self.assertIn("Deleted 1 absent container(s)", out.getvalue())
+        self.assertIn("Deleted 1 absent container(s)", purge_absent_containers())
         self.assertEqual(list(DockerContainer.objects.values_list("container_id", flat=True)), ["a" * 64])
 
     def test_the_network_measurements_are_not_touched(self):

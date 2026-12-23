@@ -1,9 +1,7 @@
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import type { SortDirection } from '@/api/types'
 import { cn } from '@/lib/cn'
-
-const HEAD =
-  'type-label sticky top-0 z-10 h-6 border-b border-border bg-raised text-left whitespace-nowrap text-fg-faint'
+import { HEAD } from '@/ui/tableClasses'
 
 interface SortHeadProps<Query, Key extends string> {
   sortKey: Key

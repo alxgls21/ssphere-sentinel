@@ -98,8 +98,8 @@ from apps.console.health import (
 )
 from apps.console.history import DEFAULT_RANGE, RANGES, bounds, bucket_starts_ms, window
 from apps.console.http import console_api
-from apps.console.listing import filter_list, name_order, page_envelope
-from apps.console.params import PAGE_PARAMS, SCOPE_PARAMS, PageRequest, QueryParams
+from apps.console.listing import HealthList, age_order, list_response, name_order, nulls_last, severity_order
+from apps.console.params import QueryParams
 from apps.console.serializers import agent_server_names, assigned_agent_payload, iso
 from apps.inventory.models import Device
 from apps.snmp.models import (
@@ -113,9 +113,7 @@ from apps.snmp.models import (
 
 STATUS_FILTERS = ("all", "critical", "warning", "unknown", "idle", "healthy")
 SORT_KEYS = ("status", "name", "response", "polled")
-DIRECTIONS = ("asc", "desc")
 DEFAULT_DIRECTION = {"status": "desc", "name": "asc", "response": "desc", "polled": "desc"}
-LIST_PARAMS = ("q", "status", "sort", "dir", *SCOPE_PARAMS, *PAGE_PARAMS)
 SEARCH_FIELDS = ("name", "management_address", "snmp_state__sys_name", "site__name", "site__customer__name")
 # The only columns ever read for a device: never the credential profile.
 FIELDS = (
@@ -221,18 +219,15 @@ def ordering(sort: str, direction: str, now: datetime):
     if sort == "name":
         return {}, [name_order("name", descending=not ascending), "pk"]
     if sort == "status":
-        return {}, [F("severity").desc() if ascending else F("severity").asc(), *tie]
+        return {}, [severity_order(direction), *tie]
     if sort == "polled":
-        oldest = F("snmp_state__last_poll_at").asc(nulls_last=True)
-        newest = F("snmp_state__last_poll_at").desc(nulls_last=True)
-        return {}, [newest if ascending else oldest, *tie]
+        return {}, [age_order("snmp_state__last_poll_at", direction), *tie]
     value = Case(
         When(current_poll(now) & Q(snmp_state__reachable=True), then=F("snmp_state__response_ms")),
         default=None,
         output_field=FloatField(),
     )
-    column = F("_sort_value")
-    return {"_sort_value": value}, [column.asc(nulls_last=True) if ascending else column.desc(nulls_last=True), *tie]
+    return {"_sort_value": value}, [nulls_last("_sort_value", direction), *tie]
 
 
 # -- rates ---------------------------------------------------------------------
@@ -365,26 +360,12 @@ def serialize_rows(visibility: Visibility, rows: list[dict], now: datetime, scop
     return [serialize(row, counts[row["id"]], servers, now) for row in rows]
 
 
+LIST = HealthList(snmp_devices, ordering, STATUS_FILTERS, SORT_KEYS, DEFAULT_DIRECTION, SEARCH_FIELDS, FIELDS, serialize_rows)
+
+
 @console_api()
 def device_list(request):
-    now = timezone.now()
-    params = QueryParams(request, LIST_PARAMS)
-    scope = params.scope(request.visibility)
-    words = params.search()
-    status = params.choice("status", STATUS_FILTERS, "all")
-    sort = params.choice("sort", SORT_KEYS, "status")
-    direction = params.choice("dir", DIRECTIONS, DEFAULT_DIRECTION[sort])
-    page = PageRequest.from_params(params)
-
-    in_scope = snmp_devices(request.visibility, now, scope)
-    rows, counts, total, scope_total = filter_list(in_scope, words=words, fields=SEARCH_FIELDS, status=status)
-
-    items: list[dict] = []
-    if page.offset < total:
-        annotations, order = ordering(sort, direction, now)
-        rows = list(rows.annotate(**annotations).order_by(*order).values(*FIELDS)[page.offset : page.offset + page.size])
-        items = serialize_rows(request.visibility, rows, now, scope)
-    return JsonResponse(page_envelope(now, items, page, total=total, counts=counts, scope_total=scope_total))
+    return list_response(LIST, request)
 
 
 @console_api()

@@ -13,9 +13,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.deployment.helpers import write_executable
+from tests.deployment.helpers import ROOT, write_executable
 
-ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "install.sh"
 BASH = shutil.which("bash") or "/bin/bash"
 SPEC = importlib.util.spec_from_file_location("release_bundle", ROOT / ".github" / "scripts" / "release_bundle.py")

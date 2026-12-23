@@ -1,12 +1,5 @@
 import type { Freshness } from '@/app/live'
-
-/** "52s", "2m", "3h", "2d": one unit, as short as the chip can afford. */
-export function compactAge(seconds: number): string {
-  if (seconds < 60) return `${seconds}s`
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`
-  if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h`
-  return `${Math.floor(seconds / 86_400)}d`
-}
+import { compactAge } from '@/lib/format'
 
 interface FreshnessText {
   /** What the chip shows. It ticks every second, so it is hidden from assistive technology. */

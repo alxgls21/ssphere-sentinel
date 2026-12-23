@@ -1,11 +1,9 @@
-import type { SentinelApi } from '../client'
 import type {
   TargetAgentEntry,
   TargetAvailability,
   TargetConfig,
   TargetDeleted,
   TargetDetail,
-  TargetInput,
   TargetList,
   TargetListItem,
   TargetListOptions,
@@ -23,6 +21,9 @@ import {
   seriesReader,
   listSeriesReader,
   parseStandardList,
+  deleteWriter,
+  updateWriter,
+  createWriter,
 } from './lists'
 import {
   HEALTH,
@@ -38,9 +39,10 @@ import {
   text,
   time,
   whole,
+  seriesFrame,
+  placeNames,
 } from './parse'
 import { body } from './records'
-import type { Transport } from './transport'
 
 /**
  * The console API's network targets: the list (`targets/`), one target with its recent
@@ -107,8 +109,7 @@ function parseItem(raw: unknown): TargetListItem {
     stale: flag(row.stale),
     health: oneOf(HEALTH, row.health),
     reason: oneOf(REASON, row.reason),
-    ...(row.customerName === undefined ? {} : { customerName: text(row.customerName) }),
-    ...(row.siteName === undefined ? {} : { siteName: text(row.siteName) }),
+    ...placeNames(row),
   }
 }
 
@@ -190,33 +191,16 @@ function targetBody(input: TargetPatch): Record<string, unknown> {
 /** A target id is a path segment: it is encoded, never trusted. */
 const targetPath = (id: string) => `targets/${encodeURIComponent(id)}/`
 
-export const createTarget =
-  (transport: Transport): SentinelApi['createTarget'] =>
-  async (input: TargetInput, options) =>
-    parseTargetDetail(
-      await transport.post('targets/', targetBody(input), { signal: options?.signal }),
-    )
+export const createTarget = createWriter('targets/', targetBody, parseTargetDetail)
 
-export const updateTarget =
-  (transport: Transport): SentinelApi['updateTarget'] =>
-  async (id, patch, options) =>
-    parseTargetDetail(
-      await transport.patch(targetPath(id), targetBody(patch), { signal: options?.signal }),
-    )
+export const updateTarget = updateWriter(targetPath, targetBody, parseTargetDetail)
 
-export const deleteTarget =
-  (transport: Transport): SentinelApi['deleteTarget'] =>
-  async (id, options) =>
-    parseTargetDeleted(await transport.delete(targetPath(id), { signal: options?.signal }))
+export const deleteTarget = deleteWriter(targetPath, parseTargetDeleted)
 
 export function parseTargetSeries(raw: unknown): TargetSeries {
-  const row = record(raw)
-  const t = array(row.t).map(number)
-  const column = parallel(t)
+  const { row, column, head } = seriesFrame(raw)
   return {
-    generatedAt: time(row.generatedAt),
-    bucketMs: number(row.bucketMs),
-    t,
+    ...head,
     latencyMs: column(row.latencyMs, nullableNumber),
     latencyMaxMs: column(row.latencyMaxMs, nullableNumber),
     lossPercent: column(row.lossPercent, nullableNumber),

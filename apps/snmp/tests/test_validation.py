@@ -4,7 +4,7 @@ import uuid
 
 from django.test import TestCase, override_settings
 
-from apps.snmp.models import MAX_BIGINT
+from apps.core.validation import BIGINT_MAX
 from apps.snmp.reports import (
     MAX_INTERFACES_PER_POLL,
     MAX_INTERFACES_PER_REPORT,
@@ -345,12 +345,12 @@ class CounterValidationTests(ValidationTestCase):
                 self.assertIsNone(validated.interval_seconds)
 
     def test_counter_values_up_to_the_storage_limit_are_accepted(self):
-        raw = {**counters()["raw"], "in_octets": MAX_BIGINT, "out_octets": MAX_BIGINT - 1}
-        delta = {**counters()["delta"], "in_octets": MAX_BIGINT}
+        raw = {**counters()["raw"], "in_octets": BIGINT_MAX, "out_octets": BIGINT_MAX - 1}
+        delta = {**counters()["delta"], "in_octets": BIGINT_MAX}
         self.assert_accepted(self.poll_with(counters(raw=raw, delta=delta)))
 
     def test_counter_values_beyond_the_storage_limit_are_rejected(self):
-        raw = {**counters()["raw"], "in_octets": MAX_BIGINT + 1}
+        raw = {**counters()["raw"], "in_octets": BIGINT_MAX + 1}
         self.assert_rejected(self.poll_with(counters(raw=raw, delta={"in_octets": 1})), "raw in_octets")
 
     def test_counter_width_limits_the_values(self):

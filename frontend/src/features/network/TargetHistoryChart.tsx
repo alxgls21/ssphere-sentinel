@@ -3,11 +3,12 @@ import type { IncidentItem, RangeKey, TargetProtocol, TargetSeries } from '@/api
 import { usePrefs } from '@/app/prefs'
 import { ChartFrame, type ChartNavigation } from '@/charts/ChartFrame'
 import type { LegendEntry } from '@/charts/ChartLegend'
-import { incidentSentence, incidentSpans } from '@/charts/incidentSpans'
+import { incidentSentence } from '@/charts/incidentSpans'
 import { cssColor } from '@/charts/theme'
 import type { ChartEnv } from '@/charts/useECharts'
 import { useSeriesVisibility } from '@/charts/useSeriesVisibility'
 import type { TargetLimits } from '@/lib/targets'
+import { useIncidentSpans } from '@/charts/useIncidentSpans'
 import {
   HISTORY_IDS,
   describeSample,
@@ -47,18 +48,7 @@ export default function TargetHistoryChart({
   const { tz } = usePrefs()
   const visibility = useSeriesVisibility(HISTORY_IDS)
   const { hidden } = visibility
-  const spans = useMemo(() => {
-    const first = series.t[0]
-    const last = series.t[series.t.length - 1]
-    if (first === undefined || last === undefined) return []
-    return incidentSpans(
-      incidents,
-      targetId,
-      first - series.bucketMs / 2,
-      last + series.bucketMs / 2,
-      incidentsAtMs || last,
-    )
-  }, [incidents, targetId, series, incidentsAtMs])
+  const spans = useIncidentSpans(series, targetId, incidents, incidentsAtMs)
 
   const legend = useMemo<readonly LegendEntry[]>(
     () =>

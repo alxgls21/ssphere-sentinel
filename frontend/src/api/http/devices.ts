@@ -30,11 +30,12 @@ import {
   nullableTime,
   number,
   oneOf,
-  parallel,
   record,
   text,
   time,
   whole,
+  seriesFrame,
+  placeNames,
 } from './parse'
 import type { Transport } from './transport'
 
@@ -115,8 +116,7 @@ function parseItem(raw: unknown): DeviceListItem {
     health: oneOf(HEALTH, row.health),
     reason: oneOf(DEVICE_REASON, row.reason),
     interfaces: { total: whole(interfaces.total), counts: parseCounts(interfaces.counts) },
-    ...(row.customerName === undefined ? {} : { customerName: text(row.customerName) }),
-    ...(row.siteName === undefined ? {} : { siteName: text(row.siteName) }),
+    ...placeNames(row),
   }
 }
 
@@ -199,13 +199,9 @@ export function parseDeviceDetail(raw: unknown): DeviceDetail {
 }
 
 export function parseDeviceSeries(raw: unknown): DeviceSeries {
-  const row = record(raw)
-  const t = array(row.t).map(number)
-  const column = parallel(t)
+  const { row, column, head } = seriesFrame(raw)
   return {
-    generatedAt: time(row.generatedAt),
-    bucketMs: number(row.bucketMs),
-    t,
+    ...head,
     responseMs: column(row.responseMs, nullableNumber),
     reachablePolls: column(row.reachablePolls, (sample) => whole(sample)),
     failedPolls: column(row.failedPolls, (sample) => whole(sample)),
@@ -213,13 +209,9 @@ export function parseDeviceSeries(raw: unknown): DeviceSeries {
 }
 
 export function parseInterfaceSeries(raw: unknown): InterfaceSeries {
-  const row = record(raw)
-  const t = array(row.t).map(number)
-  const column = parallel(t)
+  const { row, column, head } = seriesFrame(raw)
   return {
-    generatedAt: time(row.generatedAt),
-    bucketMs: number(row.bucketMs),
-    t,
+    ...head,
     inBps: column(row.inBps, nullableNumber),
     outBps: column(row.outBps, nullableNumber),
     inBpsMax: column(row.inBpsMax, nullableNumber),

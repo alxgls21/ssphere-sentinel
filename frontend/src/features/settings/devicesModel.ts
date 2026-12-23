@@ -12,6 +12,7 @@ import type {
 } from '@/api/types'
 import type { FieldErrors } from '@/hooks/useSaveForm'
 import { isOneOf, nextListSort, setQueryParam, wholePage } from '@/lib/listQuery'
+import { checkName, checkAddress } from '@/lib/forms'
 import { ADMIN_PAGE_SIZE, tooLong, wholeField } from './adminModel'
 
 /**
@@ -213,12 +214,8 @@ const PROFILE = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/
 /** `hadSnmp`: the device already has a configuration, so a blank profile keeps it. */
 export function validateDevice(draft: DeviceDraft, hadSnmp: boolean): FieldErrors<DeviceField> {
   const errors: FieldErrors<DeviceField> = {}
-  if (draft.name.trim() === '') errors.name = ['Required.']
-  else if (draft.name.trim().length > DEVICE_LIMITS.name)
-    errors.name = [tooLong(DEVICE_LIMITS.name)]
-  if (draft.address.trim() === '') errors.address = ['Required.']
-  else if (/\s/.test(draft.address.trim()) || draft.address.trim().length > DEVICE_LIMITS.address)
-    errors.address = ['Expected a host name or an IP address.']
+  checkName(errors, draft.name, DEVICE_LIMITS.name)
+  checkAddress(errors, draft.address, DEVICE_LIMITS.address)
   if (draft.description.length > DEVICE_LIMITS.description)
     errors.description = [tooLong(DEVICE_LIMITS.description)]
   if (draft.snmp) {

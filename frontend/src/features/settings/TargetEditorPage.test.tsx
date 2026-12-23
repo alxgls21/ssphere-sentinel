@@ -1,4 +1,4 @@
-import { where } from '@/test/queries'
+import { summaryFocused, where } from '@/test/queries'
 import { RoutePathAndState as Where } from '@/test/routes'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -154,6 +154,7 @@ describe('a new target', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('port')
     expect(field('Port')).toHaveAccessibleDescription(/A TCP target needs a port/)
     expect(createTarget).not.toHaveBeenCalled()
+    await summaryFocused()
     await user.type(field('Port'), '53')
     await user.selectOptions(field('Agent'), 'a1')
     await user.selectOptions(field('Site'), 's2')

@@ -34,45 +34,78 @@ const legendOf = (specs: readonly HistorySpec<string>[]): readonly LegendEntry[]
     color: cssColor(color),
   }))
 
-const DEVICE_LEGEND = legendOf(DEVICE_SPECS)
-const INTERFACE_LEGEND = legendOf(INTERFACE_SPECS)
+type Common = Omit<Parameters<typeof buildDeviceOption>[0], 'series'>
 
-/**
- * Chart internals of the SNMP history panels. The React.lazy chunk: the only path that pulls the
- * chart runtime, so the shell and the rest of the page paint first. All behavior (legend, crosshair,
- * keyboard cursor, table twin) comes from ChartFrame.
- */
-export function DeviceHistoryChart({
+/** What differs between the history of a device and the history of one of its interfaces. */
+interface HistoryKind<Series> {
+  ids: readonly string[]
+  legend: readonly LegendEntry[]
+  cursorLabel: string
+  build: (input: Common & { series: Series }) => ReturnType<typeof buildDeviceOption>
+  describe: (series: Series, index: number, tz: Common['tz']) => string
+  table: (
+    name: string,
+    series: Series,
+    range: RangeKey,
+    tz: Common['tz'],
+  ) => ReturnType<typeof deviceTable>
+  summarize: (name: string, series: Series, range: RangeKey) => string
+}
+
+const DEVICE: HistoryKind<DeviceSeries> = {
+  ids: DEVICE_HISTORY_IDS,
+  legend: legendOf(DEVICE_SPECS),
+  cursorLabel: 'Device history cursor',
+  build: buildDeviceOption,
+  describe: describeDeviceBucket,
+  table: deviceTable,
+  summarize: summarizeDevice,
+}
+
+const INTERFACE: HistoryKind<InterfaceSeries> = {
+  ids: INTERFACE_HISTORY_IDS,
+  legend: legendOf(INTERFACE_SPECS),
+  cursorLabel: 'Interface history cursor',
+  build: buildInterfaceOption,
+  describe: describeInterfaceBucket,
+  table: interfaceTable,
+  summarize: summarizeInterface,
+}
+
+interface HistoryChartProps<Series> {
+  name: string
+  series: Series
+  range: RangeKey
+}
+
+function HistoryChart<Series extends { t: readonly number[] }>({
+  kind,
   name,
   series,
   range,
-}: {
-  name: string
-  series: DeviceSeries
-  range: RangeKey
-}) {
+}: HistoryChartProps<Series> & { kind: HistoryKind<Series> }) {
   const { tz } = usePrefs()
-  const visibility = useSeriesVisibility(DEVICE_HISTORY_IDS)
+  const visibility = useSeriesVisibility(kind.ids)
   const { hidden } = visibility
   const build = useCallback(
-    ({ tokens, height }: ChartEnv) => buildDeviceOption({ series, tz, hidden, tokens, height }),
-    [series, tz, hidden],
+    ({ tokens, height }: ChartEnv) => kind.build({ series, tz, hidden, tokens, height }),
+    [kind, series, tz, hidden],
   )
   const navigation = useMemo<ChartNavigation>(
     () => ({
       count: series.t.length,
       pointAt: (chart, index) => snmpCursorPoint(chart, series.t[index] ?? 0),
-      describe: (index) => describeDeviceBucket(series, index, tz),
+      describe: (index) => kind.describe(series, index, tz),
     }),
-    [series, tz],
+    [kind, series, tz],
   )
-  const table = useMemo(() => deviceTable(name, series, range, tz), [name, series, range, tz])
+  const table = useMemo(() => kind.table(name, series, range, tz), [kind, name, series, range, tz])
   return (
     <ChartFrame
-      summary={summarizeDevice(name, series, range)}
-      cursorLabel="Device history cursor"
+      summary={kind.summarize(name, series, range)}
+      cursorLabel={kind.cursorLabel}
       build={build}
-      legend={DEVICE_LEGEND}
+      legend={kind.legend}
       visibility={visibility}
       table={table}
       navigation={navigation}
@@ -81,41 +114,15 @@ export function DeviceHistoryChart({
   )
 }
 
-export function InterfaceHistoryChart({
-  name,
-  series,
-  range,
-}: {
-  name: string
-  series: InterfaceSeries
-  range: RangeKey
-}) {
-  const { tz } = usePrefs()
-  const visibility = useSeriesVisibility(INTERFACE_HISTORY_IDS)
-  const { hidden } = visibility
-  const build = useCallback(
-    ({ tokens, height }: ChartEnv) => buildInterfaceOption({ series, tz, hidden, tokens, height }),
-    [series, tz, hidden],
-  )
-  const navigation = useMemo<ChartNavigation>(
-    () => ({
-      count: series.t.length,
-      pointAt: (chart, index) => snmpCursorPoint(chart, series.t[index] ?? 0),
-      describe: (index) => describeInterfaceBucket(series, index, tz),
-    }),
-    [series, tz],
-  )
-  const table = useMemo(() => interfaceTable(name, series, range, tz), [name, series, range, tz])
-  return (
-    <ChartFrame
-      summary={summarizeInterface(name, series, range)}
-      cursorLabel="Interface history cursor"
-      build={build}
-      legend={INTERFACE_LEGEND}
-      visibility={visibility}
-      table={table}
-      navigation={navigation}
-      heightPx={SNMP_CHART_HEIGHT_PX}
-    />
-  )
+/**
+ * Chart internals of the SNMP history panels. The React.lazy chunk: the only path that pulls the
+ * chart runtime, so the shell and the rest of the page paint first. All behavior (legend, crosshair,
+ * keyboard cursor, table twin) comes from ChartFrame.
+ */
+export function DeviceHistoryChart(props: HistoryChartProps<DeviceSeries>) {
+  return <HistoryChart kind={DEVICE} {...props} />
+}
+
+export function InterfaceHistoryChart(props: HistoryChartProps<InterfaceSeries>) {
+  return <HistoryChart kind={INTERFACE} {...props} />
 }

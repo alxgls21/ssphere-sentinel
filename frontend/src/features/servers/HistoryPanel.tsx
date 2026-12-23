@@ -6,6 +6,7 @@ import { useProvenance } from '@/hooks/useProvenance'
 import type { Resource } from '@/hooks/useResource'
 import { Panel } from '@/ui/Panel'
 import { EmptyState, Skeleton } from '@/ui/states'
+import { reloadingPanelProps } from '@/ui/panelProps'
 import { hasHistory } from './historyModel'
 
 // The chart runtime is its own chunk: the page paints before any chart code arrives.
@@ -53,11 +54,7 @@ export function HistoryPanel({
       scope={range}
       className={className}
       refreshMs={pollMs}
-      status={resource.status}
-      refreshing={resource.isRefreshing && series !== undefined}
-      error={resource.error}
-      updatedAt={resource.updatedAt}
-      onRetry={resource.refetch}
+      {...reloadingPanelProps(resource)}
       isEmpty={series !== undefined && !hasHistory(series)}
       empty={
         <EmptyState

@@ -3,7 +3,7 @@ import type { SentinelEvent } from '@/api/types'
 import { usePrefs } from '@/app/prefs'
 import { EventLine } from './EventLine'
 import { buildTail, countUnseen } from './eventModel'
-import { lineTarget } from './lineKeys'
+import { moveLineFocus } from './lineKeys'
 import { Pill } from './Pill'
 import { useReadHold } from './useReadHold'
 
@@ -62,12 +62,8 @@ export function EventLog({
     if (scroller.current) scroller.current.scrollTop = 0
   }
 
-  const moveBetweenLines = (event: KeyboardEvent<HTMLLIElement>, from: number) => {
-    const to = lineTarget(event.key, from, lines.length - 1)
-    if (to === null) return
-    event.preventDefault()
-    rows.current[to]?.focus()
-  }
+  const moveBetweenLines = (event: KeyboardEvent<HTMLLIElement>, from: number) =>
+    moveLineFocus(event, from, rows.current, lines.length - 1)
 
   return (
     <div className="relative h-full min-h-30" {...handlers}>

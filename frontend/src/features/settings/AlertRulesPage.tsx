@@ -6,11 +6,8 @@ import { ApiError } from '@/api/errors'
 import type {
   AlertRule,
   ChangeEffects,
-  IncidentKindFilter,
   IncidentSeverityFilter,
   RuleEnabledFilter,
-  RuleScopeFilter,
-  RuleSortKey,
 } from '@/api/types'
 import { useAuth } from '@/app/auth/auth'
 import { usePrefs } from '@/app/prefs'
@@ -20,13 +17,14 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useResource } from '@/hooks/useResource'
 import { describeWriteFailure } from '@/lib/forms'
-import { formatInteger } from '@/lib/format'
 import { effectsSentence, previewChange, valuesOf, type ChangePreview } from '@/lib/ruleChanges'
-import { Button, Chip, SearchField, Select, type SelectOption } from '@/ui/controls'
+import { Button, Chip, SearchField, Select, selectOptions } from '@/ui/controls'
 import { buttonStyle } from '@/ui/controls/buttonStyle'
-import { ListSkeleton, ListActions, NoMatches } from '@/ui/ListParts'
+import { ListSkeleton, ListActions, NoMatches, ShownCount, SortMenu } from '@/ui/ListParts'
 import { Panel } from '@/ui/Panel'
 import { EmptyState, Notice } from '@/ui/states'
+import { SEARCH_SETTLE_MS } from '@/lib/listQuery'
+import { listOutcome, listPanelProps } from '@/ui/panelProps'
 import { ChangeConfirm } from './ChangeConfirm'
 import { RulesCards } from './RulesCards'
 import { RulesTable } from './RulesTable'
@@ -49,21 +47,9 @@ import {
 } from './rulesModel'
 import { NEW_RULE_PATH } from './sections'
 
-const SORT_OPTIONS: readonly SelectOption<RuleSortKey>[] = SORT_KEYS.map((key) => ({
-  value: key,
-  label: SORT_LABEL[key],
-}))
-const KIND_OPTIONS: readonly SelectOption<IncidentKindFilter>[] = KIND_FILTERS.map((kind) => ({
-  value: kind,
-  label: KIND_LABEL[kind],
-}))
-const SCOPE_OPTIONS: readonly SelectOption<RuleScopeFilter>[] = SCOPE_FILTERS.map((scope) => ({
-  value: scope,
-  label: SCOPE_LABEL[scope],
-}))
-
-/** How long the search must hold still before it is asked for. */
-const SEARCH_SETTLE_MS = 250
+const SORT_OPTIONS = selectOptions(SORT_KEYS, SORT_LABEL)
+const KIND_OPTIONS = selectOptions(KIND_FILTERS, KIND_LABEL)
+const SCOPE_OPTIONS = selectOptions(SCOPE_FILTERS, SCOPE_LABEL)
 
 /**
  * What switching a rule off ends, as the API has always stated it. Used only until the options (which
@@ -179,18 +165,14 @@ export default function AlertRulesPage() {
     )
   }
 
-  const matching = list?.page.total ?? 0
-  const nothingThere = resource.status === 'success' && list !== undefined && list.scopeTotal === 0
-  const noMatch = list !== undefined && list.scopeTotal > 0 && matching === 0
+  const { nothingThere } = listOutcome(resource.status, list)
   const clear = () => update({ q: '', enabled: 'all', kind: 'all', severity: 'all', scope: 'all' })
 
   return (
     <div className="flex min-h-full flex-col gap-3">
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="type-title">Alert rules</h2>
-        <p className="type-data text-fg-muted" aria-live="polite">
-          {list ? `${formatInteger(matching)} of ${formatInteger(list.scopeTotal)} shown` : null}
-        </p>
+        <ShownCount list={list} />
         {capabilities.createAlertRules ? (
           <Link to={viewTo(NEW_RULE_PATH)} className={`${buttonStyle('primary')} ml-auto`}>
             New rule
@@ -266,12 +248,11 @@ export default function AlertRulesPage() {
             ))}
           </fieldset>
           {wide ? null : (
-            <Select
-              label="Sort by"
-              value={query.sort}
-              onChange={(sort) => update({ sort, dir: FIRST_DIR[sort] })}
+            <SortMenu
+              sort={query.sort}
               options={SORT_OPTIONS}
-              className="ml-auto"
+              firstDir={FIRST_DIR}
+              update={update}
             />
           )}
         </div>
@@ -300,13 +281,7 @@ export default function AlertRulesPage() {
         title="Rules"
         features="settings"
         scope="NOW"
-        count={list ? matching : undefined}
-        status={resource.status}
-        refreshing={resource.isRefreshing && list !== undefined}
-        error={resource.error}
-        updatedAt={resource.updatedAt}
-        onRetry={resource.refetch}
-        isEmpty={nothingThere || noMatch}
+        {...listPanelProps(resource, list)}
         empty={
           nothingThere ? (
             <EmptyState

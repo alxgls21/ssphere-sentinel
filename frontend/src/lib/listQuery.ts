@@ -3,6 +3,9 @@ import type { PageInfo, SortDirection } from '@/api/types'
 /** The console API accepts pages 1 through 10,000. */
 const MAX_PAGE = 10_000
 
+/** How long a search must hold still before it is asked for: a request per keystroke is noise. */
+export const SEARCH_SETTLE_MS = 250
+
 export const positiveWhole = (value: number | undefined, fallback: number): number =>
   value !== undefined && Number.isInteger(value) && value >= 1 ? value : fallback
 
@@ -99,6 +102,46 @@ export function basicList<Status extends string, Key extends string>(
       parseBasicListQuery(params, statuses, keys, defaults, firstDir),
     writeQuery: (params: URLSearchParams, query: Query) =>
       writeBasicListQuery(params, query, defaults, firstDir),
+    nextSort: (query: Query, key: Key) => nextListSort(query, key, firstDir),
+  }
+}
+
+export interface SortedListQuery<Key extends string> {
+  q: string
+  sort: Key
+  dir: SortDirection
+  /** 1-based. */
+  page: number
+}
+
+/** The same for a list that is searched, sorted and paged, with no status filter. */
+export function sortedList<Key extends string>(
+  keys: readonly Key[],
+  defaults: SortedListQuery<Key>,
+  firstDir: Record<Key, SortDirection>,
+) {
+  type Query = SortedListQuery<Key>
+  return {
+    parseQuery: (params: URLSearchParams): Query => {
+      const sort = params.get('sort')
+      const dir = params.get('dir')
+      const key = isOneOf(keys, sort) ? sort : defaults.sort
+      return {
+        q: params.get('q') ?? '',
+        sort: key,
+        dir: dir === 'asc' || dir === 'desc' ? dir : firstDir[key],
+        page: wholePage(params.get('page')),
+      }
+    },
+    /** Writes a query into URL params, omitting defaults to keep links short. Other params are kept. */
+    writeQuery: (params: URLSearchParams, query: Query): URLSearchParams => {
+      const next = new URLSearchParams(params)
+      setQueryParam(next, 'q', query.q, query.q.trim() === '')
+      setQueryParam(next, 'sort', query.sort, query.sort === defaults.sort)
+      setQueryParam(next, 'dir', query.dir, query.dir === firstDir[query.sort])
+      setQueryParam(next, 'page', String(query.page), query.page === defaults.page)
+      return next
+    },
     nextSort: (query: Query, key: Key) => nextListSort(query, key, firstDir),
   }
 }

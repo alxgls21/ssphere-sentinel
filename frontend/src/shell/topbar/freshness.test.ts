@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { compactAge, describeFreshness } from './freshness'
+import { compactAge } from '@/lib/format'
+import { describeFreshness } from './freshness'
 
 describe('compactAge', () => {
   it.each([

@@ -1,19 +1,17 @@
 import { useId } from 'react'
 import { useDelayedFlag } from '@/hooks/useDelayedFlag'
-import { PROVENANCE_SPOKEN } from '@/config/features'
 import { useProvenance } from '@/hooks/useProvenance'
 import { cn } from '@/lib/cn'
 import { emptyCounts } from '@/lib/status'
 import { Tooltip } from '@/ui/controls'
 import { SegmentedBar } from '@/ui/meters'
 import { Skeleton } from '@/ui/states'
-import { STATUS_FRAME, STATUS_TEXT, StatusGlyph, StatusTag } from '@/ui/status'
+import { STATUS_TEXT, StatusGlyph, StatusTag } from '@/ui/status'
 import { CountList } from './CountList'
-import { focusAttentionPanel } from './focusAttention'
 import { useFleetStatus } from './fleetStatus'
 import { listedCounts } from './tileText'
-import { VERDICT_FRAME, VerdictDecor } from './verdictFrame'
-import { VERDICT_FEATURES, describeVerdict } from './verdictText'
+import { VerdictButton, VerdictLoading } from './verdictFrame'
+import { VERDICT_FEATURES, describeVerdict, verdictName } from './verdictText'
 
 const COUNTED_STATUSES = ['critical', 'warning', 'unknown', 'healthy'] as const
 
@@ -61,10 +59,9 @@ export function VerdictHero({ className }: VerdictHeroProps) {
 
   if (loading) {
     return (
-      <div aria-busy="true" className={cn(VERDICT_FRAME, SURFACE, 'border-border', className)}>
-        <span className="sr-only">Loading fleet status</span>
+      <VerdictLoading surface={SURFACE} className={className}>
         {showSkeleton ? <HeroSkeleton /> : null}
-      </div>
+      </VerdictLoading>
     )
   }
 
@@ -74,25 +71,17 @@ export function VerdictHero({ className }: VerdictHeroProps) {
   const dim = stale || noData
   // Old numbers under a NO DATA word would read as a verdict: draw an empty bar and no counts.
   const counted = noData ? emptyCounts() : { ...verdict.counts, idle: 0 }
-  const name = `Fleet status: ${text.summary}${PROVENANCE_SPOKEN[provenance] ? `, ${PROVENANCE_SPOKEN[provenance]}` : ''}`
+  const name = verdictName(text.summary, provenance)
 
   return (
     <Tooltip content={<span className="type-body">{text.scope}</span>}>
-      <button
-        type="button"
-        onClick={focusAttentionPanel}
+      <VerdictButton
+        verdict={verdict}
+        surface={SURFACE}
+        className={className}
         aria-label={name}
         aria-describedby={descriptionId}
-        data-verdict={verdict.state}
-        className={cn(
-          VERDICT_FRAME,
-          SURFACE,
-          STATUS_FRAME[verdict.status],
-          'focus-visible:-outline-offset-2',
-          className,
-        )}
       >
-        <VerdictDecor status={verdict.status} />
         <span className={CONTENT}>
           <span className="flex min-w-0 items-center gap-3">
             {/* Large text and marks may dim (3:1 is enough at this size); small text never does. */}
@@ -131,7 +120,7 @@ export function VerdictHero({ className }: VerdictHeroProps) {
         <span id={descriptionId} className="sr-only">
           {text.scope} Enter opens Needs attention.
         </span>
-      </button>
+      </VerdictButton>
     </Tooltip>
   )
 }

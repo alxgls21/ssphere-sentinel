@@ -39,14 +39,14 @@ import logging
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
-from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS
 from django.db import transaction
 from django.http import JsonResponse
 from django.utils import timezone
 
 from apps.console import audit, targets
 from apps.console.enrollment import NOT_A_HOSTNAME, host_name
-from apps.console.fields import boolean, choice, integer, model_errors, reference, text, unknown_fields
+from apps.console.fields import boolean, choice, integer, reference, save_validated, text, unknown_fields
 from apps.console.http import console_api, json_object, validation_error
 from apps.console.params import QueryParams, canonical_uuid
 from apps.console.permissions import may_add_targets, may_change_targets, may_delete_targets, require
@@ -170,15 +170,6 @@ def target_values(target: NetworkTarget) -> dict:
     return {body: getattr(target, model) for body, model in BODY_FIELDS.items()}
 
 
-def save(target: NetworkTarget) -> None:
-    """Save (validated by the model) in a savepoint; a 400 with what is wrong, field by field."""
-    try:
-        with transaction.atomic():
-            target.save()
-    except ValidationError as error:
-        raise validation_error(model_errors(error, ERROR_FIELDS)) from None
-
-
 def visible_target(request, target_id: UUID) -> NetworkTarget:
     """The target, its row held until the end of the transaction; 404 when unknown or hidden."""
     return request.visibility.get(NetworkTarget.objects.select_for_update(no_key=True), target_id)
@@ -208,7 +199,7 @@ def create_target(request):
     values = parse_target(request.visibility, json_object(request, max_bytes=MAX_BODY_BYTES), creating=True)
     target = NetworkTarget(**values)
     with transaction.atomic():
-        save(target)
+        save_validated(target, ERROR_FIELDS)
         audit.record(
             user,
             action="target_created",
@@ -236,7 +227,7 @@ def change_target(request, target_id: UUID):
             setattr(target, field, value)
         after = target_values(target)
         if after != before:
-            save(target)
+            save_validated(target, ERROR_FIELDS)
             diff = audit.changes(before, after)
             common = {"target_type": audit.TARGET, "target_id": target.pk, "target_name": target.name}
             switched = diff.pop("enabled", None)

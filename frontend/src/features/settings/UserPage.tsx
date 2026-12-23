@@ -1,14 +1,19 @@
 import { useContext, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
 import type { Account, AccountDetail, ScopeOptions, UserRole } from '@/api/types'
 import { useAuth } from '@/app/auth/auth'
 import { usePrefs } from '@/app/prefs'
 import { ShellContext } from '@/app/shell'
-import { useViewSearch, useViewTo } from '@/app/viewSearch'
+import { useViewSearch } from '@/app/viewSearch'
 import { useResource } from '@/hooks/useResource'
-import { createDraftEditor, useSaveForm } from '@/hooks/useSaveForm'
+import {
+  createDraftEditor,
+  useSaveForm,
+  invalidFields,
+  withFieldRefusal,
+} from '@/hooks/useSaveForm'
 import { formatAgo, formatClock } from '@/lib/format'
 import { Fact } from '@/ui/Fact'
 import { FormNotice } from '@/ui/FormNotice'
@@ -16,8 +21,12 @@ import { Panel } from '@/ui/Panel'
 import { Button, Checkbox, FieldInput, FieldSelect } from '@/ui/controls'
 import { EmptyState, Notice, Skeleton } from '@/ui/states'
 import { StatusTag } from '@/ui/status'
-import { BackLink, FlashNotice, NotPermitted, type Flash } from './AdminParts'
-import { useArrivalState, useListBack } from './adminHooks'
+import { BackLink } from '@/ui/BackLink'
+import { useListBack } from '@/hooks/useListBack'
+import { SaveFormFrame } from '@/ui/SaveFormFrame'
+import { pendingPanelProps } from '@/ui/panelProps'
+import { FlashNotice, NotPermitted, type Flash } from './AdminParts'
+import { useArrivalState, useOpenCreated } from './adminHooks'
 import {
   ACCOUNT_FIELDS,
   EMPTY_ACCOUNT,
@@ -36,13 +45,9 @@ import {
 } from './usersModel'
 import { UserNotificationsPanel } from './UserNotificationsPanel'
 import { userPath } from './sections'
+import { REFUSAL } from './adminModel'
 
-const NOT_PERMITTED = (
-  <NotPermitted
-    what="manage accounts"
-    hint="Accounts, roles, grants, passwords and lockouts are offered to administrators only. The server checks it on every request."
-  />
-)
+const NOT_PERMITTED = <NotPermitted {...REFUSAL.users} />
 
 /** The customers and the sites an account is granted: one checkbox each, named with the customer. */
 function Grants({
@@ -119,10 +124,7 @@ function Editor({ account, scope, onSaved, onCreated }: EditorProps) {
   )
   const summary = useRef<HTMLDivElement>(null)
   const form = useSaveForm(ACCOUNT_FIELDS, shell?.announce, summary)
-  const taken =
-    form.failure?.code === 'user_exists' && form.failure.message ? [form.failure.message] : null
-  const errors = { ...form.errors, ...(taken ? { username: taken } : {}) }
-  const lines = taken ? [] : form.lines
+  const { errors, lines } = withFieldRefusal(form, 'user_exists', 'username')
   const changed = account ? accountPatch(draft, account) !== null : true
   const scoped = scopedRole(draft.role)
   const self = account?.self ?? false
@@ -148,23 +150,8 @@ function Editor({ account, scope, onSaved, onCreated }: EditorProps) {
     )
 
   return (
-    <form
-      className="flex flex-col gap-4"
-      noValidate
-      aria-busy={form.saving}
-      autoComplete="off"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (!form.saving) void submit()
-      }}
-    >
-      <FormNotice
-        ref={summary}
-        invalid={Object.keys(errors).filter(
-          (name) => (errors[name as keyof typeof errors]?.length ?? 0) > 0,
-        )}
-        lines={lines}
-      />
+    <SaveFormFrame busy={form.saving} onSubmit={submit} autoComplete="off">
+      <FormNotice ref={summary} invalid={invalidFields(errors)} lines={lines} />
       <div className="grid gap-4 md:grid-cols-2">
         <FieldInput
           label="User name"
@@ -292,7 +279,7 @@ function Editor({ account, scope, onSaved, onCreated }: EditorProps) {
           <span className="type-body text-fg-muted">Nothing changed yet.</span>
         ) : null}
       </div>
-    </form>
+    </SaveFormFrame>
   )
 }
 
@@ -333,16 +320,7 @@ function PasswordPanel({
     )
   }
   return (
-    <form
-      className="flex flex-col gap-4"
-      noValidate
-      aria-busy={form.saving}
-      autoComplete="off"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (!form.saving) void submit()
-      }}
-    >
+    <SaveFormFrame busy={form.saving} onSubmit={submit} autoComplete="off">
       <FormNotice ref={summary} invalid={form.invalid} lines={form.lines} word="NOT SET">
         {done ? (
           <Notice status="healthy" word="PASSWORD SET" live="status">
@@ -380,7 +358,7 @@ function PasswordPanel({
         </Button>
         <span className="type-body text-fg-muted">Ends every session of the account at once.</span>
       </div>
-    </form>
+    </SaveFormFrame>
   )
 }
 
@@ -472,12 +450,11 @@ export default function UserPage() {
   const { id } = useParams()
   const creating = id === undefined
   const userId = Number(id)
-  const navigate = useNavigate()
-  const viewTo = useViewTo()
   const view = useViewSearch()
   const { capabilities } = useAuth()
   const may = capabilities.manageUsers
   const back = useListBack('/settings/users', view)
+  const openCreated = useOpenCreated(back)
   const arrival = useArrivalState<{ created?: boolean }>()
 
   const detail = useResource(`user:${id ?? 'new'}:${may}`, async (signal) =>
@@ -562,8 +539,7 @@ export default function UserPage() {
           title="Account"
           features="settings"
           scope="NOW"
-          status={loading ? (failed ? 'error' : 'loading') : 'success'}
-          error={loading ? failed : null}
+          {...pendingPanelProps(loading, failed)}
           onRetry={() => {
             scope.refetch()
             detail.refetch()
@@ -577,11 +553,7 @@ export default function UserPage() {
               account={account}
               scope={scope.data}
               onSaved={answered}
-              onCreated={(next) =>
-                void navigate(viewTo(userPath(next.item.id)), {
-                  state: { created: true, list: back.search },
-                })
-              }
+              onCreated={(next) => openCreated(userPath(next.item.id))}
             />
           ) : null}
         </Panel>

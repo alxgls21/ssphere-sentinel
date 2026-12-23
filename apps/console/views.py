@@ -19,9 +19,9 @@ from apps.console.http import (
     begin_console_session,
     console_api,
     has_console_session,
-    storable_text,
 )
 from apps.console.serializers import scope_payload, session_payload
+from apps.core.validation import storable_text
 
 logger = logging.getLogger("apps.console")
 

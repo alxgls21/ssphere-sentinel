@@ -8,6 +8,7 @@ import { TablePlace } from '@/ui/PlaceName'
 import { Tooltip } from '@/ui/controls'
 import { useResourceLimits } from '@/ui/meters'
 import { STATUS_EDGE, StatusTag } from '@/ui/status'
+import { CELL, HEAD, ROW } from '@/ui/tableClasses'
 import { LoadCell } from './LoadCell'
 import { LoadTrend } from './LoadTrend'
 import {
@@ -25,10 +26,6 @@ import {
   type ServersQuery,
   type SortKey,
 } from './serversModel'
-
-const HEAD =
-  'type-label sticky top-0 z-10 h-6 border-b border-border bg-raised text-left whitespace-nowrap text-fg-faint'
-const CELL = 'border-b border-border whitespace-nowrap'
 
 const SortHead = createSortHead<SortKey, ServersQuery>(SORT_LABEL, nextSort)
 
@@ -109,7 +106,7 @@ export function ServersTable({
             return (
               <tr
                 key={server.id}
-                className="relative h-(--row-h) cursor-pointer transition-colors duration-(--dur-fast) hover:bg-hover"
+                className={ROW}
                 onClick={(event) => {
                   if ((event.target as HTMLElement).closest('a,button')) return
                   void navigate(to, { state: { list: location.search } })

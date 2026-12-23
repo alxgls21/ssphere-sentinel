@@ -12,24 +12,16 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useResource } from '@/hooks/useResource'
 import { cn } from '@/lib/cn'
-import { formatInteger } from '@/lib/format'
 import { SearchField } from '@/ui/controls'
 import { buttonStyle } from '@/ui/controls/buttonStyle'
-import { ListSkeleton, ListActions, NoMatches } from '@/ui/ListParts'
+import { ListSkeleton, ListActions, NoMatches, ShownCount } from '@/ui/ListParts'
 import { Panel } from '@/ui/Panel'
 import { createSortHead } from '@/ui/SortHead'
 import { EmptyState } from '@/ui/states'
-import {
-  AgeCell,
-  CELL,
-  FlashNotice,
-  HEAD,
-  NAME_LINK,
-  ROW,
-  SEARCH_SETTLE_MS,
-  NotPermitted,
-  type Flash,
-} from './AdminParts'
+import { CELL, HEAD, NAME_LINK, ROW } from '@/ui/tableClasses'
+import { SEARCH_SETTLE_MS } from '@/lib/listQuery'
+import { listOutcome, listPanelProps } from '@/ui/panelProps'
+import { AgeCell, FlashNotice, NotPermitted, type Flash } from './AdminParts'
 import { useArrivalState } from './adminHooks'
 import {
   RECORD_SORT_LABEL,
@@ -38,6 +30,7 @@ import {
   recordsRequest,
   writeRecordsQuery,
   type RecordsQuery,
+  REFUSAL,
 } from './adminModel'
 import { NEW_CUSTOMER_PATH, customerPath } from './sections'
 
@@ -192,25 +185,16 @@ export default function CustomersPage() {
 
   const forbidden = resource.error instanceof ApiError && resource.error.status === 403
   if (!may || forbidden) {
-    return (
-      <NotPermitted
-        what="change customers and sites"
-        hint="The console offers this only to an account that may change alert rules and may change customers and sites, with access to every customer. The server checks it on every request."
-      />
-    )
+    return <NotPermitted {...REFUSAL.customers} />
   }
 
-  const matching = list?.page.total ?? 0
-  const nothingThere = resource.status === 'success' && list !== undefined && list.scopeTotal === 0
-  const noMatch = list !== undefined && list.scopeTotal > 0 && matching === 0
+  const { nothingThere } = listOutcome(resource.status, list)
 
   return (
     <div className="flex min-h-full flex-col gap-3">
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="type-title">Customers & sites</h2>
-        <p className="type-data text-fg-muted" aria-live="polite">
-          {list ? `${formatInteger(matching)} of ${formatInteger(list.scopeTotal)} shown` : null}
-        </p>
+        <ShownCount list={list} />
         <Link to={viewTo(NEW_CUSTOMER_PATH)} className={`${buttonStyle('primary')} ml-auto`}>
           New customer
         </Link>
@@ -232,13 +216,7 @@ export default function CustomersPage() {
         title="Customers"
         features="settings"
         scope="NOW"
-        count={list ? matching : undefined}
-        status={resource.status}
-        refreshing={resource.isRefreshing && list !== undefined}
-        error={resource.error}
-        updatedAt={resource.updatedAt}
-        onRetry={resource.refetch}
-        isEmpty={nothingThere || noMatch}
+        {...listPanelProps(resource, list)}
         empty={
           nothingThere ? (
             <EmptyState

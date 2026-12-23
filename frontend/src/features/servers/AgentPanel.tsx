@@ -14,6 +14,7 @@ import { Panel } from '@/ui/Panel'
 import { Button } from '@/ui/controls'
 import { Notice } from '@/ui/states'
 import { StatusTag } from '@/ui/status'
+import { resourcePanelProps } from '@/ui/panelProps'
 import { AgentEnrollment } from './AgentEnrollment'
 import { AGENT_ENV_FILE } from './enrollment'
 
@@ -134,10 +135,7 @@ export function AgentPanel({ index, serverId, serverName, resource, className }:
       features="servers"
       scope="NOW"
       className={className}
-      status={resource.status}
-      error={resource.error}
-      updatedAt={resource.updatedAt}
-      onRetry={resource.refetch}
+      {...resourcePanelProps(resource)}
       skeleton={<div className="h-16" />}
     >
       {shown ? (

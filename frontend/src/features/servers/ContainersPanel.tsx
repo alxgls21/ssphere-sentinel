@@ -9,10 +9,8 @@ import { EmptyState, SkeletonRows } from '@/ui/states'
 import { ContainerStateTag } from '@/ui/ContainerStateTag'
 import { STATUS_EDGE } from '@/ui/status'
 import { sortContainers, startedText } from '@/lib/containers'
-
-const HEAD =
-  'type-label sticky top-0 z-10 h-6 border-b border-border bg-raised text-left whitespace-nowrap text-fg-faint'
-const CELL = 'border-b border-border whitespace-nowrap'
+import { CELL, HEAD } from '@/ui/tableClasses'
+import { reloadingPanelProps } from '@/ui/panelProps'
 
 function ContainerTable({ rows, nowMs }: { rows: readonly ServerContainer[]; nowMs: number }) {
   return (
@@ -93,11 +91,7 @@ export function ContainersPanel({ index, resource, hostOffline, className }: Con
       scope="NOW"
       className={className}
       count={resource.data ? rows.length : undefined}
-      status={resource.status}
-      refreshing={resource.isRefreshing && resource.data !== undefined}
-      error={resource.error}
-      updatedAt={resource.updatedAt}
-      onRetry={resource.refetch}
+      {...reloadingPanelProps(resource)}
       isEmpty={resource.data !== undefined && rows.length === 0}
       empty={
         <EmptyState

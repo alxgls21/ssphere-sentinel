@@ -92,7 +92,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 
 from apps.console import audit as trail
-from apps.console.http import ApiError, console_api, json_object, validation_error
+from apps.console.http import ApiError, console_api, first_or_404, json_object, validation_error
 from apps.console.listing import apply_search, name_order, page_envelope
 from apps.console.params import PAGE_PARAMS, PageRequest, QueryParams, canonical_uuid
 from apps.console.permissions import may_add_domains, may_delete_domains, may_verify_domains, may_view_domains, require
@@ -115,7 +115,6 @@ MAX_DOMAINS_PER_CUSTOMER = 500
 MAX_BODY_BYTES = 4096
 STATUS_FILTERS = ("all", *DomainStatus.values)
 SORT_KEYS = ("name", "customer", "status", "created")
-DIRECTIONS = ("asc", "desc")
 DEFAULT_DIRECTION = {"name": "asc", "customer": "asc", "status": "asc", "created": "desc"}
 LIST_PARAMS = ("q", "status", "customer", "sort", "dir", *PAGE_PARAMS)
 SEARCH_FIELDS = ("name", "display_name", "customer__name")
@@ -183,10 +182,7 @@ def visible_domains(request):
 
 
 def domain_or_404(queryset, domain_id):
-    domain = queryset.filter(pk=domain_id).first()
-    if domain is None:
-        raise ApiError(404, "not_found", "Not found.")
-    return domain
+    return first_or_404(queryset.filter(pk=domain_id))
 
 
 def ordering(sort: str, direction: str) -> list:
@@ -214,8 +210,7 @@ def domain_list(request):
     words = params.search()
     status = params.choice("status", STATUS_FILTERS, "all")
     customer = params.uuid("customer")
-    sort = params.choice("sort", SORT_KEYS, "name")
-    direction = params.choice("dir", DIRECTIONS, DEFAULT_DIRECTION[sort])
+    sort, direction = params.sorting(SORT_KEYS, DEFAULT_DIRECTION, "name")
     page = PageRequest.from_params(params)
 
     if customer is not None:
@@ -238,9 +233,7 @@ def domain_list(request):
 
 
 def detail_payload(domain_id, now) -> dict:
-    row = MonitoredDomain.objects.filter(pk=domain_id).values(*FIELDS, "token").first()
-    if row is None:
-        raise ApiError(404, "not_found", "Not found.")
+    row = first_or_404(MonitoredDomain.objects.filter(pk=domain_id).values(*FIELDS, "token"))
     expire_verifications(now, domain_id=domain_id)
     latest = DomainVerification.objects.filter(domain_id=domain_id).order_by("-created_at", "-pk").first()
     item = serialize(row)
@@ -412,9 +405,7 @@ def verification_item(request, domain_id: UUID, verification_id: UUID):
     domain = domain_or_404(visible_domains(request), domain_id)
     QueryParams(request, ())
     expire_verifications(now, domain_id=domain.pk)
-    row = DomainVerification.objects.filter(pk=verification_id, domain=domain).first()
-    if row is None:
-        raise ApiError(404, "not_found", "Not found.")
+    row = first_or_404(DomainVerification.objects.filter(pk=verification_id, domain=domain))
     return JsonResponse(
         {"generatedAt": iso(now), "item": serialize_verification(row), "verifier": {"state": verifier_state(now)}}
     )

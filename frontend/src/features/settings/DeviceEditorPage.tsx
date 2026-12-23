@@ -1,5 +1,5 @@
 import { useContext, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
 import type {
@@ -14,7 +14,12 @@ import { useAuth } from '@/app/auth/auth'
 import { ShellContext } from '@/app/shell'
 import { useViewSearch, useViewTo } from '@/app/viewSearch'
 import { useResource } from '@/hooks/useResource'
-import { createDraftEditor, useSaveForm } from '@/hooks/useSaveForm'
+import {
+  createDraftEditor,
+  useSaveForm,
+  invalidFields,
+  withFieldRefusal,
+} from '@/hooks/useSaveForm'
 import { cn } from '@/lib/cn'
 import { DeleteConfirm } from '@/ui/DeleteConfirm'
 import { FormNotice } from '@/ui/FormNotice'
@@ -22,9 +27,13 @@ import { Panel } from '@/ui/Panel'
 import { Button, Checkbox, FieldInput, FieldSelect, FieldTextArea } from '@/ui/controls'
 import { EmptyState, Notice, Skeleton } from '@/ui/states'
 import { STATUS_TEXT, StatusTag } from '@/ui/status'
-import { BackLink, NotPermitted } from './AdminParts'
-import { useArrivalState, useListBack } from './adminHooks'
-import { agentChoices, siteChoices } from './adminModel'
+import { BackLink } from '@/ui/BackLink'
+import { useListBack } from '@/hooks/useListBack'
+import { SaveFormFrame } from '@/ui/SaveFormFrame'
+import { pendingPanelProps } from '@/ui/panelProps'
+import { NotPermitted } from './AdminParts'
+import { useArrivalState, useDeleteRecord, useOpenCreated } from './adminHooks'
+import { agentChoices, siteChoices, REFUSAL } from './adminModel'
 import {
   DEVICE_FIELDS,
   DEVICE_LIMITS,
@@ -61,10 +70,7 @@ function Editor({ device, scope, agents, onSaved, onCreated }: EditorProps) {
   const [draft, setDraft] = useState<DeviceDraft>(() => (device ? deviceDraft(device) : NEW_DEVICE))
   const summary = useRef<HTMLDivElement>(null)
   const form = useSaveForm(DEVICE_FIELDS, shell?.announce, summary)
-  const taken =
-    form.failure?.code === 'device_exists' && form.failure.message ? [form.failure.message] : null
-  const errors = { ...form.errors, ...(taken ? { name: taken } : {}) }
-  const lines = taken ? [] : form.lines
+  const { errors, lines } = withFieldRefusal(form, 'device_exists', 'name')
   const hadSnmp = device?.snmp !== null && device?.snmp !== undefined
   const changed = device ? devicePatch(draft, device) !== null : true
   const locked = form.saving
@@ -90,23 +96,8 @@ function Editor({ device, scope, agents, onSaved, onCreated }: EditorProps) {
     )
 
   return (
-    <form
-      className="flex flex-col gap-4"
-      noValidate
-      aria-busy={locked}
-      autoComplete="off"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (!locked) void submit()
-      }}
-    >
-      <FormNotice
-        ref={summary}
-        invalid={Object.keys(errors).filter(
-          (name) => (errors[name as keyof typeof errors]?.length ?? 0) > 0,
-        )}
-        lines={lines}
-      />
+    <SaveFormFrame busy={locked} onSubmit={submit} autoComplete="off">
+      <FormNotice ref={summary} invalid={invalidFields(errors)} lines={lines} />
       <div className="grid gap-4 md:grid-cols-2">
         <FieldInput
           label="Name"
@@ -260,7 +251,7 @@ function Editor({ device, scope, agents, onSaved, onCreated }: EditorProps) {
           <span className="type-body text-fg-muted">Nothing changed yet.</span>
         ) : null}
       </div>
-    </form>
+    </SaveFormFrame>
   )
 }
 
@@ -273,13 +264,12 @@ export default function DeviceEditorPage() {
   const api = useApi()
   const { id } = useParams()
   const creating = id === undefined
-  const navigate = useNavigate()
   const viewTo = useViewTo()
   const view = useViewSearch()
-  const shell = useContext(ShellContext)
   const { capabilities } = useAuth()
   const may = capabilities.manageDevices
   const back = useListBack('/settings/devices', view)
+  const openCreated = useOpenCreated(back)
   const arrival = useArrivalState<{ created?: boolean }>()
 
   const detail = useResource(`inventory-device:${id ?? 'new'}:${may}`, async (signal) =>
@@ -300,16 +290,10 @@ export default function DeviceEditorPage() {
   const device = current?.item
 
   const [confirm, setConfirm] = useState(false)
-  const [deleting, setDeleting] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
+  const { deleting, problem, run: runDelete } = useDeleteRecord('Device', '/settings/devices')
 
   if (!may) {
-    return (
-      <NotPermitted
-        what="change devices"
-        hint="The console offers this only to an account that may change alert rules and may change devices and their SNMP configuration, with access to every customer. The server checks it on every request."
-      />
-    )
+    return <NotPermitted {...REFUSAL.devices} />
   }
 
   const notFound =
@@ -324,25 +308,7 @@ export default function DeviceEditorPage() {
 
   const remove = async () => {
     if (!device) return
-    setDeleting(true)
-    setProblem(null)
-    try {
-      const gone = await api.deleteInventoryDevice(device.id)
-      shell?.announce(`Device “${gone.deleted.name}” deleted.`)
-      void navigate(viewTo('/settings/devices'), {
-        replace: true,
-        state: { deleted: gone.deleted.name },
-      })
-    } catch (error) {
-      setProblem(
-        error instanceof ApiError
-          ? error.message
-          : 'The device could not be deleted: the server could not be reached.',
-      )
-      shell?.announce('The device was not deleted.')
-    } finally {
-      setDeleting(false)
-    }
+    await runDelete(() => api.deleteInventoryDevice(device.id))
   }
 
   return (
@@ -402,8 +368,7 @@ export default function DeviceEditorPage() {
           title="Device"
           features="settings"
           scope="NOW"
-          status={loading ? (failed ? 'error' : 'loading') : 'success'}
-          error={loading ? failed : null}
+          {...pendingPanelProps(loading, failed)}
           onRetry={reload}
           skeleton={<div className="h-64" />}
           className="max-w-4xl"
@@ -415,11 +380,7 @@ export default function DeviceEditorPage() {
               scope={scope.data}
               agents={agents.data.items}
               onSaved={(next) => setSaved({ at: id, detail: next })}
-              onCreated={(next) =>
-                void navigate(viewTo(deviceEditorPath(next.item.id)), {
-                  state: { created: true, list: back.search },
-                })
-              }
+              onCreated={(next) => openCreated(deviceEditorPath(next.item.id))}
             />
           ) : null}
         </Panel>

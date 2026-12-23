@@ -13,8 +13,12 @@ import unicodedata
 from collections.abc import Collection
 from uuid import UUID
 
-from apps.console.http import storable_text
+from django.core.exceptions import ValidationError
+from django.db import transaction
+
+from apps.console.http import validation_error
 from apps.console.params import canonical_uuid
+from apps.core.validation import storable_text
 
 
 def controls(value: str, *, allowed: str = "") -> bool:
@@ -109,3 +113,12 @@ def model_errors(error, names: dict[str, str]) -> dict[str, list[str]]:
             if message not in fields.setdefault(name, []):
                 fields[name].append(message)
     return fields
+
+
+def save_validated(instance, names: dict[str, str]) -> None:
+    """Save (validated by the model) in a savepoint; a 400 with what is wrong, field by field (``names`` as in ``model_errors``)."""
+    try:
+        with transaction.atomic():
+            instance.save()
+    except ValidationError as error:
+        raise validation_error(model_errors(error, names)) from None

@@ -10,14 +10,13 @@ older than ``SENTINEL_OFFLINE_THRESHOLD``. A report that fits again applies
 like any newer one.
 """
 
-import json
 from datetime import timedelta
 
 from django.conf import settings
-from django.urls import reverse
 from django.utils import timezone
 
 from apps.agents.services import create_agent
+from apps.agents.tests.helpers import accepted_heartbeat
 from apps.agents.tests.test_docker_api import valid_container, valid_docker
 from apps.agents.tests.test_telemetry_api import valid_telemetry
 from apps.console.tests.helpers import ConsoleDataTestCase, make_user
@@ -31,7 +30,6 @@ class DockerOmissionApiTests(ConsoleDataTestCase):
         site = Site.objects.create(customer=Customer.objects.create(name="Acme"), name="HQ")
         self.server = Server.objects.create(name="web", hostname="web.internal", site=site)
         _, self.token = create_agent(server=self.server, name="web-agent")
-        self.url = reverse("agent-heartbeat")
         self.user = make_user("ops", all_customers=True)
         self.threshold = settings.SENTINEL_OFFLINE_THRESHOLD
         self.elapsed = 0
@@ -41,11 +39,7 @@ class DockerOmissionApiTests(ConsoleDataTestCase):
         return timezone.now.return_value
 
     def heartbeat(self, **sections):
-        response = self.client.post(
-            self.url, data=json.dumps(sections), content_type="application/json", HTTP_AUTHORIZATION=f"Bearer {self.token}"
-        )
-        self.assertEqual(response.status_code, 200, response.content)
-        return response.json()
+        return accepted_heartbeat(self, self.token, sections)
 
     def report(self, *containers, at=0):
         return valid_docker(collected_at=(self.now + timedelta(seconds=at)).isoformat(), containers=list(containers))

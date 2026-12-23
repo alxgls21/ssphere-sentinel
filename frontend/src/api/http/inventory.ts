@@ -3,16 +3,26 @@ import type {
   DeviceType,
   InventoryDevice,
   InventoryDeviceDetail,
-  InventoryDeviceInput,
   InventoryDeviceListOptions,
   InventoryDevicePatch,
   SnmpInput,
   SnmpSettings,
   SnmpVersion,
 } from '../types'
-import { flag, oneOf, parseMonitoringAgent, record, text, time, whole, nullableText } from './parse'
+import {
+  flag,
+  oneOf,
+  parseMonitoringAgent,
+  record,
+  text,
+  time,
+  whole,
+  nullableText,
+  placeNames,
+} from './parse'
 import { body, notAll, pageText, parseDeleted, parseRecordList, searchText } from './records'
 import type { Transport } from './transport'
+import { detailReader, deleteWriter, updateWriter, createWriter } from './lists'
 
 /**
  * The console API's inventory of devices (`inventory/devices/`, `inventory/devices/<id>/`): every
@@ -46,8 +56,7 @@ export function parseInventoryDevice(raw: unknown): InventoryDevice {
     enabled: flag(row.enabled),
     description: text(row.description),
     siteId: nullableText(row.siteId),
-    ...(row.customerName === undefined ? {} : { customerName: text(row.customerName) }),
-    ...(row.siteName === undefined ? {} : { siteName: text(row.siteName) }),
+    ...placeNames(row),
     agentAssigned: flag(row.agentAssigned),
     agent: parseMonitoringAgent(row.agent),
     snmp: parseSnmp(row.snmp),
@@ -115,26 +124,18 @@ export const listInventoryDevices =
       parseInventoryDevice,
     )
 
-export const getInventoryDevice =
-  (transport: Transport): SentinelApi['getInventoryDevice'] =>
-  async (id, options) =>
-    parseInventoryDeviceDetail(await transport.get(devicePath(id), { signal: options?.signal }))
+export const getInventoryDevice = detailReader(devicePath, parseInventoryDeviceDetail)
 
-export const createInventoryDevice =
-  (transport: Transport): SentinelApi['createInventoryDevice'] =>
-  async (input: InventoryDeviceInput, options) =>
-    parseInventoryDeviceDetail(
-      await transport.post('inventory/devices/', deviceBody(input), { signal: options?.signal }),
-    )
+export const createInventoryDevice = createWriter(
+  'inventory/devices/',
+  deviceBody,
+  parseInventoryDeviceDetail,
+)
 
-export const updateInventoryDevice =
-  (transport: Transport): SentinelApi['updateInventoryDevice'] =>
-  async (id, patch, options) =>
-    parseInventoryDeviceDetail(
-      await transport.patch(devicePath(id), deviceBody(patch), { signal: options?.signal }),
-    )
+export const updateInventoryDevice = updateWriter(
+  devicePath,
+  deviceBody,
+  parseInventoryDeviceDetail,
+)
 
-export const deleteInventoryDevice =
-  (transport: Transport): SentinelApi['deleteInventoryDevice'] =>
-  async (id, options) =>
-    parseDeleted(await transport.delete(devicePath(id), { signal: options?.signal }))
+export const deleteInventoryDevice = deleteWriter(devicePath, parseDeleted)

@@ -1,3 +1,5 @@
+import { SaveFormFrame } from '@/ui/SaveFormFrame'
+import { resourcePanelProps } from '@/ui/panelProps'
 import { ServerFields } from './ServerFields'
 import { useContext, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -9,7 +11,12 @@ import { ShellContext } from '@/app/shell'
 import { useViewTo } from '@/app/viewSearch'
 import type { Resource } from '@/hooks/useResource'
 import { useResource } from '@/hooks/useResource'
-import { createDraftEditor, useSaveForm } from '@/hooks/useSaveForm'
+import {
+  createDraftEditor,
+  useSaveForm,
+  invalidFields,
+  withFieldRefusal,
+} from '@/hooks/useSaveForm'
 import { EMPTY } from '@/lib/format'
 import { DeleteConfirm } from '@/ui/DeleteConfirm'
 import { Fact } from '@/ui/Fact'
@@ -41,10 +48,7 @@ function EditForm({
   const [draft, setDraft] = useState<ServerDraft>(() => draftFromServer(item.server))
   const summary = useRef<HTMLDivElement>(null)
   const form = useSaveForm(SERVER_FIELDS, shell?.announce, summary)
-  const taken =
-    form.failure?.code === 'server_exists' && form.failure.message ? [form.failure.message] : null
-  const errors = { ...form.errors, ...(taken ? { name: taken } : {}) }
-  const lines = taken ? [] : form.lines
+  const { errors, lines } = withFieldRefusal(form, 'server_exists', 'name')
   const changed = toPatch(draft, item.server) !== null
   const locked = form.saving
 
@@ -64,22 +68,8 @@ function EditForm({
     )
 
   return (
-    <form
-      className="flex flex-col gap-4"
-      noValidate
-      aria-busy={locked}
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (!locked) void submit()
-      }}
-    >
-      <FormNotice
-        ref={summary}
-        invalid={Object.keys(errors).filter(
-          (name) => (errors[name as keyof typeof errors]?.length ?? 0) > 0,
-        )}
-        lines={lines}
-      />
+    <SaveFormFrame busy={locked} onSubmit={submit}>
+      <FormNotice ref={summary} invalid={invalidFields(errors)} lines={lines} />
       <ServerFields draft={draft} edit={edit} errors={errors} locked={locked} scope={scope} />
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" variant="primary" disabled={locked || !changed} aria-busy={locked}>
@@ -90,7 +80,7 @@ function EditForm({
         </Button>
         {!changed ? <span className="type-body text-fg-muted">Nothing changed yet.</span> : null}
       </div>
-    </form>
+    </SaveFormFrame>
   )
 }
 
@@ -145,10 +135,7 @@ export function ServerConfigPanel({ index, resource, className }: ServerConfigPa
       features="servers"
       scope="NOW"
       className={className}
-      status={resource.status}
-      error={resource.error}
-      updatedAt={resource.updatedAt}
-      onRetry={resource.refetch}
+      {...resourcePanelProps(resource)}
       skeleton={<div className="h-16" />}
     >
       {item ? (

@@ -10,6 +10,7 @@ import {
   timeExtent,
   historyLayout,
   historyBar,
+  historyLineStyle,
 } from '@/charts/timeSeries'
 import { formatLatency, type Timezone } from '@/lib/format'
 import { DEFAULT_TARGET_LIMITS, type TargetLimits } from '@/lib/targets'
@@ -89,14 +90,7 @@ export function buildTargetOption({
         z: 3,
         data,
         // A bucket with nothing to average is a gap, never an interpolated line.
-        smooth: false,
-        connectNulls: false,
-        showSymbol: false,
-        symbol: 'circle',
-        symbolSize: px(8),
-        lineStyle: { width: 2, color: stroke, join: 'round', cap: 'round' },
-        itemStyle: { color: stroke, borderColor: colors.panel, borderWidth: 2 },
-        emphasis: { scale: false, lineStyle: { width: 2 } },
+        ...historyLineStyle(stroke, colors.panel, scale),
       },
     ]
   })

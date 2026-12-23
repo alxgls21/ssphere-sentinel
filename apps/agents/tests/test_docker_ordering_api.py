@@ -1,12 +1,11 @@
 """Out-of-order Docker reports through the agent endpoint, and what the console then shows."""
 
-import json
 from datetime import timedelta
 
-from django.urls import reverse
 from django.utils import timezone
 
 from apps.agents.services import create_agent
+from apps.agents.tests.helpers import accepted_heartbeat
 from apps.agents.tests.test_docker_api import valid_container, valid_docker
 from apps.agents.tests.test_telemetry_api import valid_telemetry
 from apps.console.tests.helpers import ConsoleDataTestCase, make_user
@@ -25,17 +24,12 @@ class DockerOrderingApiTests(ConsoleDataTestCase):
         self.db = Server.objects.create(name="db", hostname="db.internal", site=self.globex_site)
         _, self.web_token = create_agent(server=self.web, name="web-agent")
         _, self.db_token = create_agent(server=self.db, name="db-agent")
-        self.url = reverse("agent-heartbeat")
 
     def ago(self, seconds):
         return (self.now - timedelta(seconds=seconds)).isoformat()
 
     def heartbeat(self, token, body):
-        response = self.client.post(
-            self.url, data=json.dumps(body), content_type="application/json", HTTP_AUTHORIZATION=f"Bearer {token}"
-        )
-        self.assertEqual(response.status_code, 200, response.content)
-        return response.json()
+        return accepted_heartbeat(self, token, body)
 
     def docker(self, *containers, collected_ago=0, **overrides):
         return {"docker": valid_docker(collected_at=self.ago(collected_ago), containers=list(containers), **overrides)}

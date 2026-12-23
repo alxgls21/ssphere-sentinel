@@ -7,7 +7,7 @@ import type {
   SortDirection,
 } from '@/api/types'
 import type { DisplayStatus } from '@/lib/status'
-import { isOneOf, nextListSort, setQueryParam, wholePage } from '@/lib/listQuery'
+import { basicList, statusListRequest, type BasicListQuery } from '@/lib/listQuery'
 import { ADMIN_PAGE_SIZE } from './adminModel'
 
 /**
@@ -16,13 +16,7 @@ import { ADMIN_PAGE_SIZE } from './adminModel'
  * in a sentence. Pure, so it is tested without a screen.
  */
 
-export interface DomainsQuery {
-  q: string
-  status: DomainStatusFilter
-  sort: DomainSortKey
-  dir: SortDirection
-  page: number
-}
+export type DomainsQuery = BasicListQuery<DomainStatusFilter, DomainSortKey>
 
 const DEFAULT_DOMAINS_QUERY: DomainsQuery = {
   q: '',
@@ -53,44 +47,14 @@ export const DOMAIN_STATUSES: readonly DomainStatus[] = [
 ]
 const FILTERS: readonly DomainStatusFilter[] = ['all', ...DOMAIN_STATUSES]
 
-export function parseDomainsQuery(params: URLSearchParams): DomainsQuery {
-  const sort = params.get('sort')
-  const dir = params.get('dir')
-  const status = params.get('status')
-  const key = isOneOf(DOMAIN_SORT_KEYS, sort) ? sort : DEFAULT_DOMAINS_QUERY.sort
-  return {
-    q: params.get('q') ?? '',
-    status: isOneOf(FILTERS, status) ? status : 'all',
-    sort: key,
-    dir: dir === 'asc' || dir === 'desc' ? dir : DOMAIN_FIRST_DIR[key],
-    page: wholePage(params.get('page')),
-  }
-}
+export const {
+  parseQuery: parseDomainsQuery,
+  writeQuery: writeDomainsQuery,
+  nextSort: nextDomainsSort,
+} = basicList(FILTERS, DOMAIN_SORT_KEYS, DEFAULT_DOMAINS_QUERY, DOMAIN_FIRST_DIR)
 
-/** Writes a query into URL params, omitting defaults. Other params are kept. */
-export function writeDomainsQuery(params: URLSearchParams, query: DomainsQuery): URLSearchParams {
-  const next = new URLSearchParams(params)
-  setQueryParam(next, 'q', query.q, query.q.trim() === '')
-  setQueryParam(next, 'status', query.status, query.status === 'all')
-  setQueryParam(next, 'sort', query.sort, query.sort === DEFAULT_DOMAINS_QUERY.sort)
-  setQueryParam(next, 'dir', query.dir, query.dir === DOMAIN_FIRST_DIR[query.sort])
-  setQueryParam(next, 'page', String(query.page), query.page === 1)
-  return next
-}
-
-export const nextDomainsSort = (
-  query: DomainsQuery,
-  key: DomainSortKey,
-): Pick<DomainsQuery, 'sort' | 'dir'> => nextListSort(query, key, DOMAIN_FIRST_DIR)
-
-export const domainsRequest = (query: DomainsQuery, q: string): DomainListOptions => ({
-  q,
-  status: query.status,
-  sort: query.sort,
-  dir: query.dir,
-  page: query.page,
-  pageSize: ADMIN_PAGE_SIZE,
-})
+export const domainsRequest = (query: DomainsQuery, q: string): DomainListOptions =>
+  statusListRequest(query, q, ADMIN_PAGE_SIZE)
 
 export const STATUS_WORD: Record<DomainStatus, string> = {
   pending: 'PENDING',

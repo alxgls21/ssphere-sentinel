@@ -260,6 +260,20 @@ export function historyLayout(left: number, minGrid: number, grids = 3) {
 }
 
 /** Count bars are rounded at the data end and square at the baseline. */
+/** How a history line is drawn: straight between samples, broken at a gap, a mark only under the cursor. */
+export function historyLineStyle(stroke: string, panel: string, scale: number) {
+  return {
+    smooth: false,
+    connectNulls: false,
+    showSymbol: false,
+    symbol: 'circle',
+    symbolSize: 8 * scale,
+    lineStyle: { width: 2, color: stroke, join: 'round', cap: 'round' },
+    itemStyle: { color: stroke, borderColor: panel, borderWidth: 2 },
+    emphasis: { scale: false, lineStyle: { width: 2 } },
+  } satisfies LineSeriesOption
+}
+
 export function historyBar(
   id: string,
   grid: number,

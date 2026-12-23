@@ -71,7 +71,7 @@ from django.utils import timezone
 
 from apps.console import audit
 from apps.console.access import Scope, Visibility
-from apps.console.fields import boolean, choice, integer, model_errors, reference, text, unknown_fields
+from apps.console.fields import boolean, choice, integer, model_errors, reference, save_validated, text, unknown_fields
 from apps.console.http import ApiError, console_api, json_object, validation_error
 from apps.console.listing import apply_search, name_order
 from apps.console.params import PAGE_PARAMS, SCOPE_PARAMS, PageRequest, QueryParams
@@ -93,7 +93,6 @@ TYPES = tuple(Device.DeviceType.values)
 VERSIONS = tuple(SnmpConfig.Version.values)
 SNMP_FILTERS = ("all", "configured", "none")
 SORT_KEYS = ("name", "type", "address", "created")
-DIRECTIONS = ("asc", "desc")
 DEFAULT_DIRECTION = {"name": "asc", "type": "asc", "address": "asc", "created": "desc"}
 LIST_PARAMS = ("q", "snmp", "sort", "dir", *SCOPE_PARAMS, *PAGE_PARAMS)
 SEARCH_FIELDS = ("name", "management_address", "description", "site__name", "site__customer__name")
@@ -228,8 +227,7 @@ def device_collection(request):
     scope = params.scope(request.visibility)
     words = params.search()
     snmp = params.choice("snmp", SNMP_FILTERS, "all")
-    sort = params.choice("sort", SORT_KEYS, "name")
-    direction = params.choice("dir", DIRECTIONS, DEFAULT_DIRECTION[sort])
+    sort, direction = params.sorting(SORT_KEYS, DEFAULT_DIRECTION, "name")
     page = PageRequest.from_params(params)
     in_scope = visible_devices(request.visibility, scope)
     matching = apply_search(in_scope, words, SEARCH_FIELDS)
@@ -357,14 +355,6 @@ def save_device(device: Device) -> None:
         raise ApiError(409, "device_exists", NAME_TAKEN[0]) from None
 
 
-def save_config(config: SnmpConfig) -> None:
-    try:
-        with transaction.atomic():
-            config.save()
-    except ValidationError as error:
-        raise validation_error(model_errors(error, SNMP_ERROR_FIELDS)) from None
-
-
 # -- writing -------------------------------------------------------------------------------
 
 
@@ -379,7 +369,7 @@ def create_device(request):
     with transaction.atomic():
         save_device(device)
         if config is not None:
-            save_config(config)
+            save_validated(config, SNMP_ERROR_FIELDS)
         changed = audit.changes({}, device_values(device, config))
         if config is not None:
             changed["credentialProfileChanged"] = {"before": None, "after": True}
@@ -419,7 +409,7 @@ def change_device(request, device_id: UUID):
         if after != before or profile_changed:
             save_device(device)
             if config is not None:
-                save_config(config)
+                save_validated(config, SNMP_ERROR_FIELDS)
             changed = audit.changes(before, after)
             if profile_changed:
                 changed["credentialProfileChanged"] = {"before": None, "after": True}

@@ -8,6 +8,7 @@ import { engineNeedsAttention, incidentPath } from '@/lib/incidents'
 import { EngineStatusLine, IncidentStatusTag } from '@/ui/incidents'
 import { Panel } from '@/ui/Panel'
 import { StatusGlyph } from '@/ui/status'
+import { reloadingPanelProps } from '@/ui/panelProps'
 
 /**
  * Rows the panel lists: the few that matter most. The Alerts screen holds the rest. The panel is
@@ -69,11 +70,7 @@ export function ActiveAlertsPanel({ className }: { className?: string }) {
       scope="NOW"
       refreshMs={pollMs}
       count={data ? data.open : undefined}
-      status={overview.status}
-      refreshing={overview.isRefreshing && data !== undefined}
-      error={overview.error}
-      updatedAt={overview.updatedAt}
-      onRetry={overview.refetch}
+      {...reloadingPanelProps(overview)}
       footer={
         <>
           {more > 0 ? (

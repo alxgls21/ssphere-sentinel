@@ -12,14 +12,15 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useListSeries } from '@/hooks/useListSeries'
 import { useLiveResource } from '@/hooks/useLiveResource'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
-import { formatInteger } from '@/lib/format'
 import { NEW_SERVER_PATH } from '@/lib/paths'
-import { HealthFilters, ListSkeleton, ListActions, NoMatches } from '@/ui/ListParts'
+import { ListSkeleton, ListActions, NoMatches, ShownCount, HealthListFilters } from '@/ui/ListParts'
 import { Panel } from '@/ui/Panel'
-import { Button, SearchField, Select, type SelectOption } from '@/ui/controls'
+import { Button, selectOptions } from '@/ui/controls'
 import { buttonStyle } from '@/ui/controls/buttonStyle'
 import { limitsOrigin, useResourceLimits } from '@/ui/meters'
 import { EmptyState, Notice } from '@/ui/states'
+import { SEARCH_SETTLE_MS } from '@/lib/listQuery'
+import { listPanelProps } from '@/ui/panelProps'
 import { ServerCards } from './ServerCards'
 import { ServersTable } from './ServersTable'
 import {
@@ -30,18 +31,11 @@ import {
   STATUS_FILTERS,
   isDefaultView,
   serverPath,
-  type SortKey,
   parseQuery,
   writeQuery,
 } from './serversModel'
 
-const SORT_OPTIONS: readonly SelectOption<SortKey>[] = SORT_KEYS.map((key) => ({
-  value: key,
-  label: SORT_LABEL[key],
-}))
-
-/** How long the search must hold still before it is asked for: a request per keystroke is noise. */
-const SEARCH_SETTLE_MS = 250
+const SORT_OPTIONS = selectOptions(SORT_KEYS, SORT_LABEL)
 
 /**
  * Servers: every monitored host, worst first, a page at a time. Search, status filter,
@@ -110,9 +104,7 @@ export default function ServersListPage() {
     <div className="flex min-h-full flex-col gap-3">
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 className="type-title">Servers</h1>
-        <p className="type-data text-fg-muted" aria-live="polite">
-          {list ? `${formatInteger(matching)} of ${formatInteger(list.scopeTotal)} shown` : null}
-        </p>
+        <ShownCount list={list} />
         {mayAdd ? (
           <Link to={viewTo(NEW_SERVER_PATH)} className={`${buttonStyle('primary')} ml-auto`}>
             Add server
@@ -139,31 +131,17 @@ export default function ServersListPage() {
         </Notice>
       ) : null}
 
-      <search aria-label="Filter servers" className="flex flex-wrap items-center gap-2">
-        <SearchField
-          label="Search servers"
-          placeholder="Search name, address, OS, site"
-          value={query.q}
-          onChange={(q) => update({ q })}
-          className="w-full sm:w-80"
-        />
-        <HealthFilters
-          filters={STATUS_FILTERS}
-          status={query.status}
-          counts={list?.counts}
-          onChange={(status) => update({ status })}
-        />
-        {/* A table sorts from its headers; a card list has none, so it gets a menu. */}
-        {wide ? null : (
-          <Select
-            label="Sort by"
-            value={query.sort}
-            onChange={(sort) => update({ sort, dir: FIRST_DIR[sort] })}
-            options={SORT_OPTIONS}
-            className="ml-auto"
-          />
-        )}
-      </search>
+      <HealthListFilters
+        what="servers"
+        placeholder="Search name, address, OS, site"
+        query={query}
+        filters={STATUS_FILTERS}
+        counts={list?.counts}
+        sortOptions={SORT_OPTIONS}
+        firstDir={FIRST_DIR}
+        wide={wide}
+        update={update}
+      />
 
       <Panel
         index={1}
@@ -171,12 +149,7 @@ export default function ServersListPage() {
         features="servers"
         scope="NOW"
         refreshMs={pollMs}
-        count={list ? matching : undefined}
-        status={resource.status}
-        refreshing={resource.isRefreshing && list !== undefined}
-        error={resource.error}
-        updatedAt={resource.updatedAt}
-        onRetry={resource.refetch}
+        {...listPanelProps(resource, list)}
         isEmpty={nothingMonitored || noMatch}
         empty={
           nothingMonitored ? (

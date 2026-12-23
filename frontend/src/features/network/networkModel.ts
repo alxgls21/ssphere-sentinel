@@ -9,6 +9,7 @@ import type {
   SortDirection,
   TargetListItem,
   TargetListOptions,
+  TargetListSeries,
   TargetSortKey,
   TargetStatusFilter,
 } from '@/api/types'
@@ -76,6 +77,12 @@ export const requestOf = (query: NetworkQuery, q: string): TargetListOptions =>
 export { targetPath } from '@/lib/paths'
 
 export { agentServerPath } from '@/lib/paths'
+
+/** A target's trend in the list's series, and the top of its latency scale (never under 1 ms). */
+export function latencyTrend(trends: TargetListSeries | undefined, targetId: string) {
+  const trend = trends?.items.find((entry) => entry.targetId === targetId)
+  return { trend, peak: Math.max(1, ...(trend?.latencyMs ?? []).map((value) => value ?? 0)) }
+}
 
 /* -------------------------------------------------------------- the values */
 

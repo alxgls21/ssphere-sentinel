@@ -60,7 +60,7 @@ from django.utils import timezone
 from apps.alerts.models import AlertRule, Incident
 from apps.console import audit
 from apps.console.fields import model_errors, reference, text, unknown_fields
-from apps.console.http import ApiError, console_api, json_object, validation_error
+from apps.console.http import ApiError, console_api, first_or_404, json_object, validation_error
 from apps.console.listing import apply_search, name_order
 from apps.console.params import PAGE_PARAMS, PageRequest, QueryParams
 from apps.console.permissions import (
@@ -85,7 +85,6 @@ NOTES_MAX_LENGTH = 2000
 # The longest name and notes, each character escaped as JSON may (\uXXXX).
 MAX_BODY_BYTES = 16 * 1024
 SORT_KEYS = ("name", "created")
-DIRECTIONS = ("asc", "desc")
 DEFAULT_DIRECTION = {"name": "asc", "created": "desc"}
 CUSTOMER_LIST_PARAMS = ("q", "sort", "dir", *PAGE_PARAMS)
 SITE_LIST_PARAMS = ("q", "customer", "sort", "dir", *PAGE_PARAMS)
@@ -190,8 +189,7 @@ def paged(params: QueryParams, queryset, search_fields, order_fields, serialize,
     """One page of ``queryset`` (already visible), searched, sorted and counted."""
     now = timezone.now()
     words = params.search()
-    sort = params.choice("sort", SORT_KEYS, "name")
-    direction = params.choice("dir", DIRECTIONS, DEFAULT_DIRECTION[sort])
+    sort, direction = params.sorting(SORT_KEYS, DEFAULT_DIRECTION, "name")
     page = PageRequest.from_params(params)
     matching = apply_search(queryset, words, search_fields)
     total = matching.count()
@@ -205,17 +203,13 @@ def paged(params: QueryParams, queryset, search_fields, order_fields, serialize,
 
 def customer_payload(visibility, customer_id, now) -> dict:
     customer = visibility.customers().filter(pk=customer_id)
-    row = customer_counts(customer).first()
-    if row is None:
-        raise ApiError(404, "not_found", "Not found.")
+    row = first_or_404(customer_counts(customer))
     sites = site_counts(visibility.sites().filter(customer_id=customer_id)).order_by(name_order("name"), "pk")
     return {"generatedAt": iso(now), "item": serialize_customer(row), "sites": [serialize_site(site) for site in sites]}
 
 
 def site_payload(visibility, site_id, now) -> dict:
-    row = site_counts(visibility.sites().filter(pk=site_id)).first()
-    if row is None:
-        raise ApiError(404, "not_found", "Not found.")
+    row = first_or_404(site_counts(visibility.sites().filter(pk=site_id)))
     return {"generatedAt": iso(now), "item": serialize_site(row)}
 
 
@@ -336,9 +330,7 @@ def change_customer(request, customer_id: UUID):
     QueryParams(request, ())
     values = parse_customer(json_object(request, max_bytes=MAX_BODY_BYTES), partial=True)
     with transaction.atomic():
-        customer = Customer.objects.select_for_update(no_key=True).filter(pk__in=request.visibility.customers().values("pk"), pk=customer_id).first()
-        if customer is None:
-            raise ApiError(404, "not_found", "Not found.")
+        customer = first_or_404(Customer.objects.select_for_update(no_key=True).filter(pk__in=request.visibility.customers().values("pk"), pk=customer_id))
         before = customer_values(customer)
         for field, value in values.items():
             setattr(customer, field, value)
@@ -363,9 +355,7 @@ def delete_customer(request, customer_id: UUID):
     QueryParams(request, ())
     no_body(request)
     with transaction.atomic():
-        customer = Customer.objects.select_for_update().filter(pk__in=request.visibility.customers().values("pk"), pk=customer_id).first()
-        if customer is None:
-            raise ApiError(404, "not_found", "Not found.")
+        customer = first_or_404(Customer.objects.select_for_update().filter(pk__in=request.visibility.customers().values("pk"), pk=customer_id))
         held = {
             "sites": Site.objects.filter(customer=customer).count(),
             "domains": MonitoredDomain.objects.filter(customer=customer).count(),
@@ -449,9 +439,7 @@ def change_site(request, site_id: UUID):
     QueryParams(request, ())
     values = parse_site(json_object(request, max_bytes=MAX_BODY_BYTES), partial=True)
     with transaction.atomic():
-        site = Site.objects.select_for_update(no_key=True).filter(pk__in=request.visibility.sites().values("pk"), pk=site_id).first()
-        if site is None:
-            raise ApiError(404, "not_found", "Not found.")
+        site = first_or_404(Site.objects.select_for_update(no_key=True).filter(pk__in=request.visibility.sites().values("pk"), pk=site_id))
         before = site_values(site)
         for field, value in values.items():
             setattr(site, field, value)
@@ -476,9 +464,7 @@ def delete_site(request, site_id: UUID):
     QueryParams(request, ())
     no_body(request)
     with transaction.atomic():
-        site = Site.objects.select_for_update().filter(pk__in=request.visibility.sites().values("pk"), pk=site_id).first()
-        if site is None:
-            raise ApiError(404, "not_found", "Not found.")
+        site = first_or_404(Site.objects.select_for_update().filter(pk__in=request.visibility.sites().values("pk"), pk=site_id))
         held = {
             "servers": Server.objects.filter(site=site).count(),
             "devices": Device.objects.filter(site=site).count(),

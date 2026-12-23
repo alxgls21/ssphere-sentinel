@@ -55,10 +55,8 @@ the agent's identity, ``AGENT_FIELDS``).
 from __future__ import annotations
 
 from datetime import datetime
-from typing import NamedTuple
 from uuid import UUID
 
-from django.db.models import F
 from django.http import JsonResponse
 from django.utils import timezone
 
@@ -70,14 +68,13 @@ from apps.console.health import (
     empty_counts,
     server_load,
 )
-from apps.console.listing import filter_list, name_order, page_envelope
-from apps.console.params import MAX_PAGE_SIZE, PAGE_PARAMS, SCOPE_PARAMS, PageRequest, QueryParams
+from apps.console.listing import HealthList, age_order, list_response, name_order, nulls_last, severity_order
+from apps.console.params import QueryParams
 from apps.console.serializers import iso, iso_or_none
 from apps.infrastructure.models import Server
 
 STATUS_FILTERS = ("all", "critical", "warning", "unknown", "healthy")
 SORT_KEYS = ("status", "name", "cpu", "memory", "disk", "uptime", "seen")
-DIRECTIONS = ("asc", "desc")
 # The direction a column starts at when ``dir`` is omitted.
 DEFAULT_DIRECTION = {
     "status": "desc",
@@ -88,7 +85,6 @@ DEFAULT_DIRECTION = {
     "uptime": "desc",
     "seen": "desc",
 }
-LIST_PARAMS = ("q", "status", "sort", "dir", *SCOPE_PARAMS, *PAGE_PARAMS)
 SEARCH_FIELDS = (
     "name",
     "hostname",
@@ -152,19 +148,12 @@ def ordering(sort: str, direction: str, now: datetime):
     if sort == "name":
         return {}, [name_order("name", descending=not ascending), "pk"]
     if sort == "status":
-        # Rank 0 is the worst: "desc" (worst first) is ascending by rank.
-        return {}, [F("severity").desc() if ascending else F("severity").asc(), *tie]
+        return {}, [severity_order(direction), *tie]
     if sort == "seen":
-        # By age: the longest silent (the oldest heartbeat) is the largest.
-        oldest = F("last_seen_at").asc(nulls_last=True)
-        newest = F("last_seen_at").desc(nulls_last=True)
-        return {}, [newest if ascending else oldest, *tie]
+        # The longest silent (the oldest heartbeat) is the largest.
+        return {}, [age_order("last_seen_at", direction), *tie]
     key = f"_sort_{sort}"
-    column = F(key)
-    return (
-        {key: server_load(LOAD_COLUMNS[sort], now)},
-        [column.asc(nulls_last=True) if ascending else column.desc(nulls_last=True), *tie],
-    )
+    return {key: server_load(LOAD_COLUMNS[sort], now)}, [nulls_last(key, direction), *tie]
 
 
 def serialize(row: dict, container_counts: dict[str, int]) -> dict:
@@ -227,51 +216,19 @@ def agent_of(server_id: UUID) -> dict | None:
     return agent_payload(row) if row is not None else None
 
 
-class ListPage(NamedTuple):
-    """The rows of one page of ``GET /servers/`` for a request's parameters, in the list's order."""
-
-    rows: list[dict]
-    page: PageRequest
-    total: int
-    counts: dict[str, int]
-    scope_total: int
-    scope: Scope | None
+def serialize_rows(visibility: Visibility, rows: list[dict], now: datetime, scope: Scope | None = None) -> list[dict]:
+    """The items of one page: the container counts of its servers in one query."""
+    per_server = container_counts_by_server(visibility, [row["id"] for row in rows], now, scope=scope)
+    return [serialize(row, per_server.get(row["id"], empty_counts())) for row in rows]
 
 
-def list_page(params: QueryParams, visibility: Visibility, now: datetime, *, max_page_size: int = MAX_PAGE_SIZE) -> ListPage:
-    """What the list shows for ``params``: also the rows of ``GET /servers/series/``, which must be the same."""
-    scope = params.scope(visibility)
-    words = params.search()
-    status = params.choice("status", STATUS_FILTERS, "all")
-    sort = params.choice("sort", SORT_KEYS, "status")
-    direction = params.choice("dir", DIRECTIONS, DEFAULT_DIRECTION[sort])
-    page = PageRequest.from_params(params, maximum=max_page_size)
-
-    in_scope = visible_servers(visibility, now, scope)
-    rows, counts, total, scope_total = filter_list(in_scope, words=words, fields=SEARCH_FIELDS, status=status)
-    page_rows: list[dict] = []
-    if page.offset < total:
-        annotations, order = ordering(sort, direction, now)
-        page_rows = list(
-            rows.annotate(**annotations)
-            .order_by(*order)
-            .values(*FIELDS)[page.offset : page.offset + page.size]
-        )
-    return ListPage(page_rows, page, total, counts, scope_total, scope)
+# ``GET /servers/`` and the rows of ``GET /servers/series/`` (``apps.console.history``).
+LIST = HealthList(visible_servers, ordering, STATUS_FILTERS, SORT_KEYS, DEFAULT_DIRECTION, SEARCH_FIELDS, FIELDS, serialize_rows)
 
 
 def server_list(request):
     """``GET /servers/``: the body of ``apps.console.enrollment.server_collection`` (which also takes the POST)."""
-    now = timezone.now()
-    listed = list_page(QueryParams(request, LIST_PARAMS), request.visibility, now)
-    items: list[dict] = []
-    if listed.rows:
-        ids = [row["id"] for row in listed.rows]
-        per_server = container_counts_by_server(request.visibility, ids, now, scope=listed.scope)
-        items = [serialize(row, per_server.get(row["id"], empty_counts())) for row in listed.rows]
-    return JsonResponse(
-        page_envelope(now, items, listed.page, total=listed.total, counts=listed.counts, scope_total=listed.scope_total)
-    )
+    return list_response(LIST, request)
 
 
 def detail_payload(visibility: Visibility, server_id: UUID, now: datetime) -> dict:
