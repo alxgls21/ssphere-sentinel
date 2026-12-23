@@ -443,7 +443,6 @@ class RestrictionCacheAndBoundaryTests(TestCase):
         self.assertEqual(names(visibility.filter(Device.objects.all(), scope=mismatched)), [])
 
     def test_the_list_is_used_up_to_the_limit_and_a_subquery_beyond_it(self):
-        visibility = Visibility.for_user(self.user)  # sees 3 sites
         for limit, expected in ((3, "ids"), (2, "subquery"), (4, "ids"), (0, "subquery")):
             with self.subTest(limit=limit), patch("apps.console.access.MAX_LITERAL_SITES", limit):
                 fresh = Visibility.for_user(self.user)

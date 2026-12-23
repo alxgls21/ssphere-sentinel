@@ -7,8 +7,6 @@ import { FeatureChip } from '@/ui/provenance/Chips'
 interface Gap {
   /** What is still missing before this screen can show real data (in the backend, or in the console API). */
   missing: readonly string[]
-  /** A document in the repository that describes the data (plain text: the console does not serve it). */
-  doc?: string
 }
 
 const GAPS: Partial<Record<NavItem['id'], Gap>> = {
@@ -66,15 +64,6 @@ export function ScreenPlaceholder({ item }: { item: NavItem }) {
               <li key={line}>{line}</li>
             ))}
           </ul>
-        </section>
-      ) : null}
-
-      {gap?.doc ? (
-        <section className="flex flex-col gap-1">
-          <h2 className="type-label text-fg-muted">Documentation</h2>
-          <p className="type-body text-fg-muted">
-            See <code className="type-data text-fg">{gap.doc}</code> in the repository.
-          </p>
         </section>
       ) : null}
 

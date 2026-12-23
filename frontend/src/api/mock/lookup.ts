@@ -1,11 +1,4 @@
-import type {
-  Customer,
-  DockerContainer,
-  HealthStatus,
-  Server,
-  Site,
-  StatusCounts,
-} from '@/api/types'
+import type { Customer, DockerContainer, HealthStatus, Server, StatusCounts } from '@/api/types'
 import { containerHealth, countEntities, serverHealthWithResources } from '@/lib/status'
 import type { Fleet } from './fixtures'
 
@@ -46,7 +39,6 @@ export const placeNames = (place: Place): Pick<Place, 'customerName' | 'siteName
 
 export interface Lookup {
   serverById: Map<string, Server>
-  siteById: Map<string, Site>
   customerById: Map<string, Customer>
   /** Names for the SITE column. Empty when the entity belongs to no site. */
   placeOfSite: (siteId: string | null) => Place
@@ -70,7 +62,6 @@ export function makeLookup(fleet: Fleet): Lookup {
   }
   return {
     serverById,
-    siteById,
     customerById,
     placeOfSite,
     placeOfContainer: (container) =>

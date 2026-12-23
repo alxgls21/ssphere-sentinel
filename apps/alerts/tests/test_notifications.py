@@ -23,7 +23,6 @@ from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-import django
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core import mail
@@ -120,9 +119,7 @@ class FakeSMTP:
 
 def wire(message: mail.EmailMessage) -> bytes:
     """The bytes Django's SMTP backend would send for ``message``."""
-    if django.VERSION >= (6, 0):
-        return message.message(policy=email.policy.SMTP).as_bytes()
-    return message.message().as_bytes(linesep="\r\n")
+    return message.message(policy=email.policy.SMTP).as_bytes()
 
 
 def using(fake: FakeSMTP):
@@ -1288,8 +1285,8 @@ class SmtpSettingsTests(SimpleTestCase):
         smtp = "django.core.mail.backends.smtp.EmailBackend"
         options = {"host": "127.0.0.1", "port": listener.getsockname()[1], "timeout": 1}
         try:
-            # The real SMTP backend, which the test runner replaces (MAILERS on 6.1, EMAIL_BACKEND on 5.2).
-            with self.settings(EMAIL_BACKEND=smtp, MAILERS={"default": {"BACKEND": smtp, "OPTIONS": options}}):
+            # The real SMTP backend, which the test runner replaces (MAILERS).
+            with self.settings(MAILERS={"default": {"BACKEND": smtp, "OPTIONS": options}}):
                 connection = notifications.smtp_connection()
                 with self.assertRaises(smtplib.SMTPServerDisconnected) as raised:
                     connection.open()

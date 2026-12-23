@@ -252,7 +252,6 @@ export function usePaletteSource({
       'go-to': screenItems((screen) => open(screen.path), singleKeyShortcuts),
       actions,
       scenario: scenarios,
-      planned: [],
       help: helpItems(choosePrefix),
     }
   }, [

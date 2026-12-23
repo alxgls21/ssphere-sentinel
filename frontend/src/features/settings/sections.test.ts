@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NO_CAPABILITIES } from '@/api/auth'
+import { NO_CAPABILITIES, type SessionCapabilities } from '@/api/auth'
 import { can } from './testing'
 import {
   customerPath,
@@ -8,11 +8,15 @@ import {
   NEW_RULE_PATH,
   rulePath,
   SECTIONS,
-  sectionOffered,
   sitePath,
   targetEditorPath,
   userPath,
 } from './sections'
+
+const sectionOffered = (
+  id: (typeof SECTIONS)[number]['id'],
+  capabilities: SessionCapabilities,
+): boolean => SECTIONS.find((section) => section.id === id)?.offered(capabilities) ?? false
 
 describe('the sections of Settings', () => {
   it('are, in order: Notifications, Account, Alert rules, Customers & sites, Network targets, Devices, Domains, Users & access, Audit log, Email log, System', () => {

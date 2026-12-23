@@ -64,14 +64,6 @@ export function valuesOf(series: TargetSeries, id: TargetHistoryId): (number | n
 export const hasHistory = (series: TargetSeries): boolean =>
   series.measurements.some((count) => count > 0)
 
-/** Index of the newest bucket that has a measurement, or -1. */
-export function lastBucketIndex(series: TargetSeries): number {
-  for (let i = series.measurements.length - 1; i >= 0; i -= 1) {
-    if ((series.measurements[i] ?? 0) > 0) return i
-  }
-  return -1
-}
-
 const latencySpoken = (value: number | null | undefined) =>
   value == null ? 'no successful measurement' : `${value.toFixed(1)} milliseconds`
 

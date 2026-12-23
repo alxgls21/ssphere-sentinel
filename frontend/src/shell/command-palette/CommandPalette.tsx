@@ -110,7 +110,7 @@ function PaletteDialog({ open }: { open: boolean }) {
 const entityScopes: readonly Scope[] = ['all', 'entities', 'sites']
 
 function PaletteSession({ index }: { index: Resource<EntityIndex> }) {
-  const { closePalette, flashStatus } = useShell()
+  const { closePalette } = useShell()
   const [raw, setRaw] = useState('')
   const [chip, setChip] = useState<ScopeChip>('all')
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -154,11 +154,6 @@ function PaletteSession({ index }: { index: Resource<EntityIndex> }) {
   const optionId = (position: number) => `${listId}-option-${position}`
 
   const run = (item: PaletteItem) => {
-    if (item.run === null) {
-      closePalette()
-      flashStatus(`${item.title}: not available in the console yet`)
-      return
-    }
     // Run first: copying the link needs the user's gesture, which closing does not preserve.
     item.run()
     if (!item.keepOpen) closePalette()

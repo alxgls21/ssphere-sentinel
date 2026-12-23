@@ -27,7 +27,7 @@ import re
 import idna
 from publicsuffixlist import PublicSuffixList
 
-from apps.core.tokens import TOKEN_BYTES as TOKEN_BYTES, generate_token as new_token
+from apps.core.tokens import generate_token as new_token
 
 RECORD_LABEL = "_ssphere-sentinel"
 VALUE_PREFIX = "ssphere-verification="

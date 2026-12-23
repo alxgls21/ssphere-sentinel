@@ -317,8 +317,7 @@ SENTINEL_NOTIFICATION_MAX_AGE_HOURS = env_int("SENTINEL_NOTIFICATION_MAX_AGE_HOU
 if not 1 <= SENTINEL_NOTIFICATION_MAX_AGE_HOURS <= 168:
     raise RuntimeError("SENTINEL_NOTIFICATION_MAX_AGE_HOURS must be between 1 and 168")
 # The one mailer, Django's SMTP backend with the settings above; only the notifier
-# sends (apps.alerts.notifications). Django 6.1 reads MAILERS, Django 5.2 takes the
-# same options through get_connection(). Certificates are verified.
+# sends (apps.alerts.notifications). Certificates are verified.
 MAILERS = {
     "default": {
         "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
@@ -400,20 +399,6 @@ ROOT_URLCONF = "sentinel.urls"
 
 # CSRF rejections under /api/v1/console/ are JSON; everything else keeps Django's page.
 CSRF_FAILURE_VIEW = "apps.console.http.csrf_failure"
-
-TEMPLATES = [
-    {
-        "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
-        "APP_DIRS": True,
-        "OPTIONS": {
-            "context_processors": [
-                "django.template.context_processors.request",
-                "django.contrib.auth.context_processors.auth",
-            ],
-        },
-    },
-]
 
 WSGI_APPLICATION = "sentinel.wsgi.application"
 

@@ -157,7 +157,7 @@ def empty_counts() -> dict[str, int]:
 
 
 def offline_cutoff(now: datetime) -> datetime:
-    """Servers last seen before this are offline (``evaluate_effective_status`` uses the same rule)."""
+    """Servers last seen before this are offline."""
     return now - timedelta(seconds=offline_threshold_seconds())
 
 

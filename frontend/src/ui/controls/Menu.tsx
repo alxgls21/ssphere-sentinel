@@ -32,7 +32,6 @@ interface MenuProps {
   /** Shown inside the trigger button: an icon, text, or both. */
   trigger: ReactNode
   items: readonly MenuItem[]
-  variant?: 'secondary' | 'ghost'
   /** Styles the trigger button. */
   className?: string
 }
@@ -116,7 +115,7 @@ function toRows(items: readonly MenuItem[]): { rows: Row[]; entries: Entry[] } {
  * and returns focus to the trigger. Choosing an action closes the menu, toggling
  * a checkbox or radio keeps it open.
  */
-export function Menu({ label, trigger, items, variant = 'secondary', className }: MenuProps) {
+export function Menu({ label, trigger, items, className }: MenuProps) {
   const menuId = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
   /** The trigger and which end to focus, while open. */
@@ -139,7 +138,7 @@ export function Menu({ label, trigger, items, variant = 'secondary', className }
         aria-haspopup="menu"
         aria-expanded={opened !== null}
         aria-controls={opened ? menuId : undefined}
-        className={cn(buttonStyle(variant), className)}
+        className={cn(buttonStyle('secondary'), className)}
         onClick={(event) =>
           setOpened(opened ? null : { anchor: event.currentTarget, start: 'first' })
         }

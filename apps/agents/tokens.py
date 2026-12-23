@@ -11,7 +11,7 @@ import hmac
 
 from django.conf import settings
 
-from apps.core.tokens import TOKEN_BYTES as TOKEN_BYTES, generate_token as generate_token
+from apps.core.tokens import generate_token as generate_token
 
 
 def hash_token(raw_token: str) -> str:

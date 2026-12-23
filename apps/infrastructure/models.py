@@ -57,17 +57,6 @@ class Server(models.Model):
     def __str__(self) -> str:
         return self.name
 
-    @property
-    def effective_status(self) -> str:
-        """Current liveness derived from ``last_seen_at`` and the offline threshold.
-
-        Prefer this over the stored ``status`` field when deciding whether a
-        server is presently reachable. See ``apps.infrastructure.liveness``.
-        """
-        from apps.infrastructure.liveness import evaluate_effective_status
-
-        return evaluate_effective_status(self)
-
 
 class ServerTelemetry(models.Model):
     """Latest host telemetry snapshot for a server (not a full time-series).
@@ -176,8 +165,7 @@ class DockerContainer(models.Model):
 
     Rows are only written when a container appears, changes, or disappears.
     ``last_seen_at`` is therefore exact for absent containers, while a present
-    container was also seen at the server's ``DockerHostState.last_discovered_at``
-    (see ``effective_last_seen_at``).
+    container was also seen at the server's ``DockerHostState.last_discovered_at``.
     """
 
     class State(models.TextChoices):
@@ -237,17 +225,4 @@ class DockerContainer(models.Model):
     def __str__(self) -> str:
         marker = "" if self.present else " (absent)"
         return f"{self.name} [{self.container_id[:12]}]{marker}"
-
-    @property
-    def effective_last_seen_at(self):
-        """Latest time Docker discovery reported this container."""
-        if not self.present:
-            return self.last_seen_at
-        try:
-            discovered = self.server.docker_host.last_discovered_at
-        except DockerHostState.DoesNotExist:
-            discovered = None
-        if discovered is None or discovered < self.last_seen_at:
-            return self.last_seen_at
-        return discovered
 

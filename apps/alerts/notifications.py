@@ -131,9 +131,7 @@ def password_missing() -> bool:
 
 def smtp_connection():
     """Django's SMTP backend with the settings' options (``MAILERS``), not yet connected."""
-    if hasattr(mail, "mailers"):  # Django 6.1 and later
-        return mail.mailers.default
-    return mail.get_connection(**settings.MAILERS["default"]["OPTIONS"])
+    return mail.mailers.default
 
 
 # -- who is emailed ---------------------------------------------------------------

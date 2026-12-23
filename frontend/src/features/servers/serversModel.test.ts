@@ -3,7 +3,6 @@ import type { HealthStatus, ServerListItem, ServerStatus } from '@/api/types'
 import {
   DEFAULT_QUERY,
   countByHealth,
-  filterServers,
   heartbeatText,
   loadOf,
   matchesSearch,
@@ -16,6 +15,7 @@ import {
   stateWord,
   writeQuery,
 } from './serversModel'
+import { queryServers } from '@/lib/serverList'
 import { DEFAULT_RESOURCE_LIMITS } from '@/lib/thresholds'
 
 function item(
@@ -133,11 +133,13 @@ describe('search and filter', () => {
   })
 
   it('is case-insensitive', () => {
-    expect(names(filterServers(rows, { q: 'MERIDIAN', status: 'all' }))).toEqual(['ath-db-01'])
+    expect(names(rows.filter((row) => matchesSearch(row, 'MERIDIAN')))).toEqual(['ath-db-01'])
   })
 
   it('narrows by status, and counts every status', () => {
-    expect(names(filterServers(rows, { q: '', status: 'unknown' }))).toEqual(['core-ci-01'])
+    expect(names(queryServers(rows, '2026-10-12T14:00:00Z', { status: 'unknown' }).items)).toEqual([
+      'core-ci-01',
+    ])
     expect(countByHealth(rows)).toMatchObject({ healthy: 2, unknown: 1 })
   })
 })
@@ -243,12 +245,10 @@ describe('an offline server', () => {
       offline,
       item('c-ok'),
     ]
-    expect(
-      filterServers(rows, { q: '', status: 'critical' }).map((row) => row.server.name),
-    ).toEqual(['b-cpu', 'a-off'])
-    expect(filterServers(rows, { q: '', status: 'warning' }).map((row) => row.server.name)).toEqual(
-      ['b-warn'],
-    )
+    const narrowed = (status: 'critical' | 'warning') =>
+      names(queryServers(rows, '2026-10-12T14:00:00Z', { status, sort: 'name' }).items)
+    expect(narrowed('critical')).toEqual(['a-off', 'b-cpu'])
+    expect(narrowed('warning')).toEqual(['b-warn'])
     expect(countByHealth(rows)).toEqual({
       healthy: 1,
       warning: 1,

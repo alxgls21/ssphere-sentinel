@@ -12,7 +12,6 @@ const API_BASE = '/api/v1/console/'
 const REQUEST_TIMEOUT_MS = 15_000
 
 export interface TransportOptions {
-  baseUrl?: string
   fetchImpl?: typeof fetch
   timeoutMs?: number
   /** A request that needs a session came back 401 `unauthenticated`. */
@@ -106,7 +105,6 @@ async function readError(response: Response, signal: AbortSignal | undefined): P
 }
 
 export function createTransport({
-  baseUrl = API_BASE,
   fetchImpl = (input, init) => fetch(input, init),
   timeoutMs = REQUEST_TIMEOUT_MS,
   onUnauthenticated,
@@ -120,7 +118,7 @@ export function createTransport({
       if (value !== undefined) params.set(key, value)
     }
     const text = params.toString()
-    return `${baseUrl}${path}${text ? `?${text}` : ''}`
+    return `${API_BASE}${path}${text ? `?${text}` : ''}`
   }
 
   async function send<T>(

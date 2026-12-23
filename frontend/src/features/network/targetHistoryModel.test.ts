@@ -5,7 +5,6 @@ import {
   hasHistory,
   historySpecs,
   historyTable,
-  lastBucketIndex,
   summarizeHistory,
   tooltipContent,
   valuesOf,
@@ -53,7 +52,6 @@ describe('whether there is a history', () => {
       failed: [0, 0, 0, 2, 0, 0],
     })
     expect(hasHistory(onlyFailed)).toBe(true)
-    expect(lastBucketIndex(onlyFailed)).toBe(3)
   })
 
   it('is none for a target never measured, or empty buckets', () => {

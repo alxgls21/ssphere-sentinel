@@ -25,14 +25,6 @@ export interface TopologyQuery {
 export const LIMITS: readonly number[] = [250, 500, 1000, 2000]
 const DEFAULT_LIMIT = 1000
 
-export const DEFAULT_QUERY: TopologyQuery = {
-  containers: false,
-  interfaces: false,
-  limit: DEFAULT_LIMIT,
-  health: 'all',
-  view: 'map',
-}
-
 export const HEALTH_FILTERS: readonly (HealthStatus | 'all')[] = [
   'all',
   'critical',

@@ -36,7 +36,6 @@ function source(overrides: Partial<PaletteSource> = {}): PaletteSource {
     'go-to': screenItems(vi.fn(), true),
     actions: [action('a1', 'Refresh now')],
     scenario: [],
-    planned: [{ ...action('p1', 'Acknowledge alert'), group: 'planned', run: null }],
     help: helpItems(vi.fn()),
     ...overrides,
   }
@@ -240,20 +239,19 @@ describe('buildGroups with an empty query', () => {
       ['problems', ['broken']],
       ['go-to', expect.arrayContaining(['Overview', 'Alerts'])],
       ['actions', ['Refresh now']],
-      ['planned', ['Acknowledge alert']],
     ])
   })
 
   it('has no problems group when nothing needs attention', () => {
     const groups = buildGroups(source({ entities: [entities[0] as PaletteItem] }), query(''))
-    expect(groups.map((group) => group.id)).toEqual(['go-to', 'actions', 'planned'])
+    expect(groups.map((group) => group.id)).toEqual(['go-to', 'actions'])
   })
 
   it('lists each scope its own groups', () => {
     const groupIds = (scope: Scope) =>
       buildGroups(source({ entities, sites: [] }), query('', scope)).map((group) => group.id)
     expect(groupIds('goto')).toEqual(['go-to'])
-    expect(groupIds('actions')).toEqual(['actions', 'planned'])
+    expect(groupIds('actions')).toEqual(['actions'])
     expect(groupIds('entities')).toEqual(['entities'])
     expect(groupIds('help')).toEqual(['help'])
     expect(groupIds('sites')).toEqual([])
@@ -333,12 +331,6 @@ describe('buildGroups with text', () => {
     expect(buildGroups(source({ entities }), query('serv', 'entities')).map((g) => g.id)).toEqual([
       'entities',
     ])
-  })
-
-  it('includes disabled planned items, so they can be found and explained', () => {
-    const groups = buildGroups(source(), query('acknowledge'))
-    expect(ids(groups)).toEqual([['planned', ['Acknowledge alert']]])
-    expect(groups[0]?.items[0]?.run).toBeNull()
   })
 
   it('finds an action through its keywords', () => {

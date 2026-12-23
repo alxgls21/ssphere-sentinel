@@ -114,9 +114,6 @@ export const SECTIONS: readonly Section[] = [
   },
 ]
 
-export const sectionOffered = (id: SectionId, capabilities: SessionCapabilities): boolean =>
-  SECTIONS.find((section) => section.id === id)?.offered(capabilities) ?? false
-
 /** Where /settings goes: the first section this account is offered, or notifications. */
 export function defaultSection(capabilities: SessionCapabilities): Section {
   return (SECTIONS.find((section) => section.offered(capabilities)) ?? SECTIONS[0]) as Section

@@ -30,7 +30,6 @@ from apps.console.tests.helpers import (
     make_server,
     make_user,
 )
-from apps.infrastructure.liveness import evaluate_effective_status
 from apps.infrastructure.models import DockerContainer, Server
 
 OFFLINE_AFTER = 90
@@ -171,17 +170,6 @@ class ServerHealthTests(ConsoleDataTestCase):
             body = self.get(user, f"servers/{by_name[name].pk}/").json()
             expected_status, expected_health = reference_server(*grid[name])
             self.assertEqual((body["item"]["server"]["status"], body["item"]["health"]), (expected_status, expected_health))
-
-    def test_the_status_is_the_same_as_the_ones_the_server_model_computes(self):
-        """Liveness must not drift from ``apps.infrastructure.liveness`` (the heartbeat/admin rule)."""
-        self.build_grid()
-        user = make_user("ops", all_customers=True)
-        body = self.get(user, "servers/", pageSize=200).json()
-        stored = {server.name: server for server in Server.objects.all()}
-        for item in body["items"]:
-            model = evaluate_effective_status(stored[item["server"]["name"]], now=self.now, threshold_seconds=OFFLINE_AFTER)
-            expected = "warning" if model == "online" and stored[item["server"]["name"]].status == "warning" else model
-            self.assertEqual(item["server"]["status"], expected)
 
     def test_the_offline_boundary_is_inclusive_like_the_liveness_rule(self):
         make_server("on-the-line", now=self.now, seen_ago=OFFLINE_AFTER)

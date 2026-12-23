@@ -56,11 +56,6 @@ describe('StatusTag', () => {
     expect(container.firstElementChild?.className).not.toContain('bg-')
   })
 
-  it('draws the glyph at the requested size', () => {
-    const { container } = render(<StatusTag status="offline" glyphSize={16} />)
-    expect(container.querySelector('svg')).toHaveClass('size-4')
-  })
-
   it('never lets the word wrap', () => {
     const { container } = render(<StatusTag status="offline" word="OFFLINE" />)
     expect(container.firstElementChild).toHaveClass('whitespace-nowrap')

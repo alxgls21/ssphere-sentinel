@@ -1,15 +1,6 @@
 import { testCounts as counts } from '@/test/list'
 import { describe, expect, it } from 'vitest'
-import {
-  blockBar,
-  blockMeter,
-  describeCounts,
-  filledCells,
-  nonZeroCounts,
-  spokenStatus,
-} from './blocks'
-
-const run = (text: string, char: string) => [...text].filter((c) => c === char).length
+import { describeCounts, filledCells, nonZeroCounts, spokenStatus } from './blocks'
 
 describe('nonZeroCounts', () => {
   it('lists present statuses worst first: critical, warning, unknown, idle, healthy', () => {
@@ -58,58 +49,6 @@ describe('spokenStatus', () => {
   })
 })
 
-describe('blockBar', () => {
-  it('is 20 characters, worst first, with every non-zero status represented', () => {
-    const bar = blockBar(counts({ critical: 1, warning: 2, healthy: 13 }))
-    expect(bar).toHaveLength(20)
-    // 1.25 / 2.5 / 16.25 cells: the warning share has the largest remainder.
-    expect(bar).toBe('█▓▓▓' + '▁'.repeat(16))
-  })
-
-  it('orders all five statuses crit, warn, unknown, idle, ok', () => {
-    const bar = blockBar(counts({ healthy: 10, idle: 4, unknown: 2, warning: 2, critical: 2 }))
-    expect(bar).toHaveLength(20)
-    expect(bar.replace(/(.)\1*/g, '$1')).toBe('█▓▒░▁')
-  })
-
-  it('keeps one cell for a lone failure in a large fleet (the 3px minimum, in text)', () => {
-    const bar = blockBar(counts({ critical: 1, healthy: 123 }))
-    expect(bar).toBe('█' + '▁'.repeat(19))
-  })
-
-  it('never exceeds the cell count when many minimums are claimed at once', () => {
-    const bar = blockBar(counts({ critical: 1, warning: 1, unknown: 1, idle: 1, healthy: 1000 }))
-    expect(bar).toHaveLength(20)
-    expect(bar.replace(/(.)\1*/g, '$1')).toBe('█▓▒░▁')
-    expect(run(bar, '█')).toBe(1)
-  })
-
-  it('is always exactly the requested length', () => {
-    for (let healthy = 0; healthy <= 40; healthy += 1) {
-      for (let critical = 0; critical <= 4; critical += 1) {
-        for (const warning of [0, 1, 7]) {
-          const total = healthy + critical + warning
-          if (total === 0) continue
-          const bar = blockBar(counts({ healthy, critical, warning }))
-          expect(bar, `${healthy}/${critical}/${warning}`).toHaveLength(20)
-        }
-      }
-    }
-  })
-
-  it('renders an all-quiet fleet as quiet blocks and an empty one as a dotted track', () => {
-    expect(blockBar(counts({ healthy: 40 }))).toBe('▁'.repeat(20))
-    expect(blockBar(counts({}))).toBe('·'.repeat(20))
-  })
-
-  it('honours a custom width, dropping the healthiest statuses when it is too small', () => {
-    expect(blockBar(counts({ critical: 1, healthy: 1 }), 10)).toBe('█████▁▁▁▁▁')
-    const narrow = blockBar(counts({ critical: 1, warning: 1, unknown: 1, healthy: 9 }), 2)
-    expect(narrow).toBe('█▓')
-    expect(blockBar(counts({ healthy: 5 }), 0)).toBe('')
-  })
-})
-
 describe('filledCells', () => {
   it('lights a cell once the percentage is within half a cell of its upper bound', () => {
     expect(filledCells(0)).toBe(0)
@@ -138,23 +77,7 @@ describe('filledCells', () => {
   })
 })
 
-describe('blockMeter', () => {
-  it('draws filled blocks then empty ones, 20 in total', () => {
-    expect(blockMeter(82)).toBe('█'.repeat(16) + '░'.repeat(4))
-    expect(blockMeter(0)).toBe('░'.repeat(20))
-    expect(blockMeter(100)).toBe('█'.repeat(20))
-  })
-
-  it('is all empty when there is no sample', () => {
-    expect(blockMeter(null)).toBe('░'.repeat(20))
-  })
-
-  it('honours a custom cell count', () => {
-    expect(blockMeter(50, 10)).toBe('█████░░░░░')
-  })
-})
-
-describe('offline in the text twins', () => {
+describe('offline in the counts', () => {
   it('lists offline apart from the critical it is part of, directly after it', () => {
     const result = nonZeroCounts(
       counts({ healthy: 9, idle: 1, unknown: 2, warning: 3, critical: 4, offline: 1 }),
@@ -184,30 +107,5 @@ describe('offline in the text twins', () => {
 
   it('names the status the way ui/status does', () => {
     expect(spokenStatus('offline')).toBe('offline')
-  })
-
-  it('draws offline with a character of its own, between critical and warning', () => {
-    const bar = blockBar(
-      counts({ healthy: 10, idle: 2, unknown: 2, warning: 2, critical: 4, offline: 2 }),
-    )
-    expect(bar).toHaveLength(20)
-    expect(bar.replace(/(.)\1*/g, '$1')).toBe('█▞▓▒░▁')
-    const characters = ['█', '▞', '▓', '▒', '░', '▁']
-    expect(new Set(characters).size).toBe(characters.length)
-  })
-
-  it('keeps one cell for a lone offline server in a large fleet', () => {
-    const bar = blockBar(counts({ critical: 1, offline: 1, healthy: 123 }))
-    expect(bar).toBe('▞' + '▁'.repeat(19))
-  })
-
-  it('stays exactly the requested length however the cells are shared', () => {
-    for (let healthy = 0; healthy <= 30; healthy += 3) {
-      for (const offline of [0, 1, 2]) {
-        const total = healthy + 2 + offline
-        const bar = blockBar(counts({ healthy, critical: 2 + offline, offline, warning: 1 }), 20)
-        expect(bar, `${healthy}/${offline} of ${total}`).toHaveLength(20)
-      }
-    }
   })
 })

@@ -7,7 +7,6 @@ import {
   coverageText,
   endpointText,
   isCurrent,
-  lossSpoken,
   lossText,
   measuredAgo,
   observedText,
@@ -40,12 +39,6 @@ describe('the loss metric is named for what the protocol measures', () => {
     expect(lossText('icmp', 0)).toBe('0.0% lost')
     expect(lossText('tcp', null)).toBe('—')
     expect(lossText('tcp', 50)).not.toMatch(/packet|lost/i)
-  })
-
-  it('speaks it in full, per protocol', () => {
-    expect(lossSpoken('icmp', 2)).toBe('packet loss 2.0 percent')
-    expect(lossSpoken('tcp', 2)).toBe('failed connection attempts 2.0 percent')
-    expect(lossSpoken('tcp', null)).toBe('failed connection attempts not measured')
   })
 
   it('counts the probes of a round in the protocol’s own words', () => {

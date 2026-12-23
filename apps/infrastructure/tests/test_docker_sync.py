@@ -138,10 +138,8 @@ class DockerSyncTests(TestCase):
         # Last seen in the previous successful discovery, not when it vanished.
         self.assertEqual(gone.last_seen_at, previous)
         self.assertEqual(gone.received_at, third)
-        self.assertEqual(gone.effective_last_seen_at, previous)
         kept = rows[f"{1:064x}"]
         self.assertTrue(kept.present)
-        self.assertEqual(kept.effective_last_seen_at, third)
 
     def test_empty_successful_discovery_marks_all_absent(self):
         self._apply(report([container(i) for i in range(3)]), 0)

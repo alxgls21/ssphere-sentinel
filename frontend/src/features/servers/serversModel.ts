@@ -158,7 +158,6 @@ export const uptimeText = (item: ServerListItem): string => {
 
 export {
   countByHealth,
-  filterServers,
   loadOf,
   matchesSearch,
   reportsLoad,

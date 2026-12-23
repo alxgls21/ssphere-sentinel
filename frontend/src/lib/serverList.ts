@@ -79,13 +79,6 @@ const matchesStatus = (
   filter: NonNullable<ServerListOptions['status']>,
 ): boolean => filter === 'all' || item.health === filter
 
-export function filterServers(
-  items: readonly ServerListItem[],
-  query: { q: string; status: NonNullable<ServerListOptions['status']> },
-): ServerListItem[] {
-  return items.filter((item) => matchesStatus(item, query.status) && matchesSearch(item, query.q))
-}
-
 type SortKey = NonNullable<ServerListOptions['sort']>
 type SortDir = NonNullable<ServerListOptions['dir']>
 

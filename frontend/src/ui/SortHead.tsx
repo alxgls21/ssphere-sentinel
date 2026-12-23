@@ -11,7 +11,6 @@ interface SortHeadProps<Query, Key extends string> {
   onSort: (next: { sort: Key; dir: SortDirection }) => void
   className?: string
   title?: string
-  label?: string
 }
 
 /** A column header that sorts: a real button inside the th, with aria-sort on the th. */
@@ -25,7 +24,6 @@ export function createSortHead<Key extends string, Query extends { sort: Key; di
     onSort,
     className,
     title,
-    label,
   }: SortHeadProps<Query, Key>) {
     const active = query.sort === sortKey
     const Arrow = query.dir === 'asc' ? ChevronUp : ChevronDown
@@ -44,7 +42,7 @@ export function createSortHead<Key extends string, Query extends { sort: Key; di
             active && 'text-fg',
           )}
         >
-          {(label ?? labels[sortKey]).toUpperCase()}
+          {labels[sortKey].toUpperCase()}
           <span aria-hidden="true" className="inline-block size-3">
             {active ? <Arrow className="size-3" strokeWidth={1.5} /> : null}
           </span>

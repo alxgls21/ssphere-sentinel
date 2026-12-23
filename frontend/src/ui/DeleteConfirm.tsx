@@ -9,8 +9,6 @@ interface DeleteConfirmProps {
   name: string
   /** What goes with it and what stays, in the server's own terms. */
   children: ReactNode
-  /** What the confirm button says; "Delete <kind>" by default. */
-  confirmLabel?: string
   busy?: boolean
   /** Why the last attempt was refused (the server's message), shown inside until the next try. */
   problem?: string | null
@@ -28,7 +26,6 @@ export function DeleteConfirm({
   kind,
   name,
   children,
-  confirmLabel,
   busy = false,
   problem = null,
   onConfirm,
@@ -45,7 +42,7 @@ export function DeleteConfirm({
           Delete the {kind} “{name}”?
         </>
       }
-      confirmLabel={busy ? 'Deleting…' : (confirmLabel ?? `Delete ${kind}`)}
+      confirmLabel={busy ? 'Deleting…' : `Delete ${kind}`}
       busy={busy}
       onCancel={onCancel}
       onConfirm={onConfirm}

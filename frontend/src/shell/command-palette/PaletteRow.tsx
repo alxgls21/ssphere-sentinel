@@ -3,7 +3,6 @@ import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/cn'
 import { displayStatus } from '@/lib/status'
 import { Kbd } from '@/ui/controls'
-import { PlannedChip } from '@/ui/provenance/Chips'
 import { STATUS_NAME, StatusTag } from '@/ui/status'
 import type { PaletteItem } from './model'
 
@@ -18,13 +17,12 @@ interface PaletteRowProps {
 
 /**
  * One option: chevron (the single selection marker), icon, title, subtitle,
- * then a right slot (state tag, shortcut keycaps or a PLAN / PLANNED / CURRENT
+ * then a right slot (state tag, shortcut keycaps or a PLAN / CURRENT
  * tag). Focus stays in the input, so the row is never focused; the pointer
  * only moves the active row.
  */
 export function PaletteRow({ item, id, active, onActivate, onRun }: PaletteRowProps) {
   const Icon = item.icon
-  const inert = item.run === null
   const ref = useRef<HTMLButtonElement>(null)
   // Arrow keys can move the active row out of view; the pointer cannot, so this never fights it.
   useEffect(() => {
@@ -40,15 +38,11 @@ export function PaletteRow({ item, id, active, onActivate, onRun }: PaletteRowPr
       id={id}
       tabIndex={-1}
       aria-selected={active}
-      aria-disabled={inert || undefined}
       // A press must not pull focus out of the input.
       onMouseDown={(event) => event.preventDefault()}
       onPointerMove={onActivate}
       onClick={onRun}
-      className={cn(
-        'group flex h-(--row-h) w-full items-center gap-2 px-3 text-left aria-selected:bg-primary-tint',
-        inert ? 'text-fg-muted' : 'text-fg',
-      )}
+      className="group flex h-(--row-h) w-full items-center gap-2 px-3 text-left text-fg aria-selected:bg-primary-tint"
     >
       <ChevronRight
         size={16}
@@ -91,9 +85,6 @@ function RightSlot({ item }: { item: PaletteItem }) {
         <span className="type-tag rounded-sm border border-dashed border-border-strong px-1.5 py-0.5 text-fg-muted">
           Plan
         </span>
-      ) : null}
-      {item.badge === 'planned' ? (
-        <PlannedChip title="Not implemented in the backend yet." />
       ) : null}
       {item.badge === 'current' ? (
         <span className="type-tag inline-flex items-center gap-1 text-primary">

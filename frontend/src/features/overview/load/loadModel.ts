@@ -1,11 +1,7 @@
 import type { FleetLoadRow, LoadMetric } from '@/api/types'
 import { BLOCK_CELLS } from '@/lib/blocks'
 import { formatPercent, formatTime, type Timezone } from '@/lib/format'
-import {
-  DEFAULT_LIMITS_IN_FORCE,
-  limitsOrigin,
-  type ResourceLimitsInForce,
-} from '@/ui/meters/limits'
+import { limitsOrigin, type ResourceLimitsInForce } from '@/ui/meters/limits'
 
 /** Servers listed: the busiest few, because the point is where to look first. */
 export const LOAD_ROWS = 8
@@ -35,8 +31,6 @@ export const metricNoun = (metric: LoadMetric): string => METRICS[metric].noun
 /** The limits in force, and whose they are (the console's defaults or the server's): the footer says so. */
 export const thresholdNote = (limits: ResourceLimitsInForce): string =>
   `cell = ${100 / BLOCK_CELLS}% · warn at ${limits.warn} · crit at ${limits.crit} · ${limitsOrigin(limits)}`
-
-export const THRESHOLD_NOTE = thresholdNote(DEFAULT_LIMITS_IN_FORCE)
 
 const NAMED_EXCLUDED = 3
 

@@ -46,13 +46,6 @@ export function lossText(protocol: TargetProtocol, percent: number | null): stri
   return `${formatPercent(percent, percent < 10 ? 1 : 0)} ${protocol === 'icmp' ? 'lost' : 'failed'}`
 }
 
-/** One sentence of the value, for a screen reader: "packet loss 2.0 percent". */
-export function lossSpoken(protocol: TargetProtocol, percent: number | null): string {
-  return percent === null
-    ? `${LOSS_LABEL[protocol].toLowerCase()} not measured`
-    : `${LOSS_LABEL[protocol].toLowerCase()} ${percent.toFixed(1)} percent`
-}
-
 /** What the measurements of one round are made of, per protocol: "probe packets" or "connection attempts". */
 const PROBE_NOUN: Record<TargetProtocol, string> = {
   icmp: 'probe packets',

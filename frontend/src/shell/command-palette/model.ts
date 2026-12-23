@@ -6,8 +6,7 @@ import { compareSeverity, needsAttention } from '@/lib/status'
 import { containsScore, fuzzyScore } from './fuzzy'
 import type { ParsedQuery, Scope } from './query'
 
-type GroupId =
-  'problems' | 'entities' | 'sites' | 'go-to' | 'actions' | 'scenario' | 'planned' | 'help'
+type GroupId = 'problems' | 'entities' | 'sites' | 'go-to' | 'actions' | 'scenario' | 'help'
 
 const GROUP_LABEL: Record<GroupId, string> = {
   problems: 'Problems',
@@ -16,7 +15,6 @@ const GROUP_LABEL: Record<GroupId, string> = {
   'go-to': 'Go to',
   actions: 'Actions',
   scenario: 'Mock scenario',
-  planned: 'Planned',
   help: 'Help',
 }
 
@@ -36,12 +34,12 @@ export interface PaletteItem {
   /** A server whose agent stopped reporting: critical in `status`, tagged apart in the right slot. */
   offline?: boolean
   kind?: EntityIndexItem['kind']
-  /** Right-slot tag for things the backend does not do (or does not yet), or the active scenario. */
-  badge?: 'plan' | 'planned' | 'current'
+  /** Right-slot tag: a screen the backend does not implement yet, or the active scenario. */
+  badge?: 'plan' | 'current'
   /** Keycaps for the item's own shortcut. */
   hint?: readonly string[]
-  /** What Enter does. null: selectable but inert, it only explains itself (PLANNED items). */
-  run: (() => void) | null
+  /** What Enter does. */
+  run: () => void
   /** Keep the palette open after running (the help rows fill the input instead). */
   keepOpen?: boolean
 }
@@ -186,10 +184,10 @@ const statusOf = (item: PaletteItem): HealthStatus => item.status ?? 'healthy'
 
 /** Empty query: which groups each scope lists, in order. */
 const BROWSE: Record<Scope, readonly GroupId[]> = {
-  all: ['problems', 'go-to', 'actions', 'scenario', 'planned'],
+  all: ['problems', 'go-to', 'actions', 'scenario'],
   goto: ['go-to'],
   entities: ['entities', 'sites'],
-  actions: ['actions', 'scenario', 'planned'],
+  actions: ['actions', 'scenario'],
   sites: ['sites'],
   help: ['help'],
 }
@@ -197,7 +195,7 @@ const BROWSE: Record<Scope, readonly GroupId[]> = {
 /** Typed query: the same, except everything searchable is on offer (and problems are not). */
 const SEARCH: Record<Scope, readonly GroupId[]> = {
   ...BROWSE,
-  all: ['entities', 'sites', 'go-to', 'actions', 'scenario', 'planned'],
+  all: ['entities', 'sites', 'go-to', 'actions', 'scenario'],
 }
 
 function scoreItem(text: string, item: PaletteItem): number | null {

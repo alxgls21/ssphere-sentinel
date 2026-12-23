@@ -4,7 +4,6 @@ import { graphStyle, nodeData, toElements, type GraphTokens } from './graph'
 import { EDGES, NODES, node, topology } from './testing'
 import { layoutPositions } from './topologyLayout'
 import {
-  DEFAULT_QUERY,
   detailLinkOf,
   dimmedIds,
   healthCounts,
@@ -13,7 +12,17 @@ import {
   sameShape,
   shortKinds,
   writeQuery,
+  type TopologyQuery,
 } from './topologyModel'
+
+/** The view a bare URL means: no optional layers, the default node limit, every health, the map. */
+const DEFAULT_QUERY: TopologyQuery = {
+  containers: false,
+  interfaces: false,
+  limit: 1000,
+  health: 'all',
+  view: 'map',
+}
 
 const byId = (id: string) => NODES.find((entry) => entry.id === id)!
 

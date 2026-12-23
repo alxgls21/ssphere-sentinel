@@ -1,6 +1,6 @@
 import { cn } from '@/lib/cn'
 import type { DisplayStatus } from '@/lib/status'
-import { StatusGlyph, type GlyphSize } from './StatusGlyph'
+import { StatusGlyph } from './StatusGlyph'
 import { STATUS_TEXT, STATUS_TINT, STATUS_WORD } from './style'
 
 interface StatusTagProps {
@@ -13,18 +13,11 @@ interface StatusTagProps {
    * tag:   word on the status tint, a clean scan line down a table column.
    */
   variant?: 'plain' | 'tag'
-  glyphSize?: GlyphSize
   className?: string
 }
 
 /** Glyph + word + color: the only way to show a health state as text. Never color alone. */
-export function StatusTag({
-  status,
-  word,
-  variant = 'plain',
-  glyphSize = 10,
-  className,
-}: StatusTagProps) {
+export function StatusTag({ status, word, variant = 'plain', className }: StatusTagProps) {
   const text = word ?? STATUS_WORD[status]
   return (
     <span
@@ -36,7 +29,7 @@ export function StatusTag({
       )}
       data-status={status}
     >
-      <StatusGlyph status={status} size={glyphSize} />
+      <StatusGlyph status={status} size={10} />
       <span>{text}</span>
     </span>
   )

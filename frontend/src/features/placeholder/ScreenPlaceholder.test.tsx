@@ -89,16 +89,6 @@ describe('ScreenPlaceholder', () => {
     })
   })
 
-  it('mentions documentation only where a document exists', () => {
-    const documented = new Set<string>()
-    for (const item of SCREENS) {
-      const { unmount } = renderApp(<ScreenPlaceholder item={item} />)
-      if (screen.queryByRole('heading', { name: 'Documentation' })) documented.add(item.id)
-      unmount()
-    }
-    expect([...documented].sort()).toEqual([])
-  })
-
   it('links back to Overview, keeping the scope and range of the view', () => {
     const first = SCREENS[0] as (typeof SCREENS)[number]
     renderApp(<ScreenPlaceholder item={first} />, { route: '/docker?range=6h&customer=acme' })

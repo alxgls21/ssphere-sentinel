@@ -886,16 +886,9 @@ describe('new alert rule', () => {
     await user.type(combobox(), 'alert rule')
     const [top] = options()
     expect(top).toHaveAccessibleName(/^New alert rule/)
-    expect(top).not.toHaveAttribute('aria-disabled', 'true')
     await user.keyboard('{Enter}')
     expect(probe()).toMatch(/^\/settings\/alert-rules\/new\|paused=/)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  })
-
-  it('lists nothing as planned', async () => {
-    const { user } = setup({ auth: mayCreate })
-    await openLoaded(user)
-    expect(groupNames()).not.toContain('Planned')
   })
 })
 
